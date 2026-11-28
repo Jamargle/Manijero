@@ -29,6 +29,8 @@ import com.jamarglex.manijero.connection.ConnectionController
 import com.jamarglex.manijero.connection.ConnectionScreen
 import com.jamarglex.manijero.connection.ConnectionTools
 import com.jamarglex.manijero.coverage.CoverageScreen
+import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.PermanentLandDeletion
 import com.jamarglex.manijero.inspector.AnswerInspectorScreen
 import com.jamarglex.manijero.welcome.WelcomeNotice
 import com.jamarglex.manijero.welcome.WelcomeNoticeStore
@@ -99,6 +101,11 @@ internal fun initialLandListState(repository: LandRepository?): LandListState =
  * Desktop development `run` task inject it; when it is `null` the `Ayuda` test-tools card and the
  * `Conexión` route do not exist.
  *
+ * [cuadernoRepository] is the local cuaderno store (campañas, gastos, entregas, ingresos). It ships
+ * no surface in this feature; it is what makes a permanent land deletion remove that land's records
+ * first, through [PermanentLandDeletion]. When it is `null` a permanent deletion only touches the
+ * land store, as before.
+ *
  * Every destination renders inside the one [AppShell]; the route table itself is pure and lives in
  * `AppNavigation.kt`.
  */
@@ -112,6 +119,7 @@ fun App(
     connectionTools: ConnectionTools? = null,
     welcomeNotice: WelcomeNoticeStore? = null,
     improvementConsent: ImprovementConsentStore? = null,
+    cuadernoRepository: CuadernoRepository? = null,
 ) {
     val scope = rememberCoroutineScope()
     // The first-use card exists only when a host injects its dismissed-flag store.
@@ -246,6 +254,13 @@ fun App(
     // The test-build connection check. It exists only when a host injects the tools.
     val connection = remember(connectionTools, scope) {
         connectionTools?.let { tools -> ConnectionController(tools.address, tools.checker, scope) }
+    }
+
+    // One permanent land deletion spans both local stores: the cuaderno records go first, then the
+    // land, through the one orchestrator that owns that order. Without a land store there is nothing
+    // to delete, and without a cuaderno the deletion stays land-only, exactly as before.
+    val permanentDeletion = remember(landRepository, cuadernoRepository) {
+        landRepository?.let { lands -> PermanentLandDeletion(lands, cuadernoRepository) }
     }
 
     // Which tab reads as selected. Privacy keeps the section it was opened from (its own `Volver`
@@ -656,16 +671,16 @@ fun App(
                 // good. It targets the confirmation state's own id, so no other land can be touched,
                 // and a missing record or a refused write keeps the confirmation with its own message.
                 AppDestination.PermanentlyDeleteLand -> permanentlyDeleteLandState?.let { renderedState ->
-                    val repository = landRepository
+                    val deletion = permanentDeletion
                     PermanentlyDeleteLandScreen(
                         state = renderedState,
                         onDelete = {
                             val cleared = (permanentlyDeleteLandState ?: renderedState)
                                 .reduce(PermanentlyDeleteLandAction.DeleteClicked)
                             permanentlyDeleteLandState = cleared
-                            if (repository != null) {
+                            if (deletion != null) {
                                 val result = runCatching {
-                                    repository.permanentlyDelete(cleared.landId)
+                                    deletion.permanentlyDelete(cleared.landId)
                                 }
                                 when (result.getOrNull()) {
                                     is LandLifecycleResult.Done -> {

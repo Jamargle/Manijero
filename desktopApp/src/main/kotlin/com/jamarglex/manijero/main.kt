@@ -9,6 +9,9 @@ import com.jamarglex.manijero.connection.FileServiceAddressStore
 import com.jamarglex.manijero.connection.KtorServiceStatusChecker
 import com.jamarglex.manijero.connection.desktopConnectionStorePath
 import com.jamarglex.manijero.connection.desktopTestBuildEnabled
+import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.FileCuadernoStorage
+import com.jamarglex.manijero.cuaderno.cuadernoStorePath
 import com.jamarglex.manijero.lands.AwtBackupFileChooser
 import com.jamarglex.manijero.lands.DesktopLandBackupFiles
 import com.jamarglex.manijero.lands.FileLandStorage
@@ -63,6 +66,9 @@ private fun runApp(environment: DesktopEnvironment) = application {
     val landRepository = remember {
         LandRepository(FileLandStorage(landStorePath(environment.dataFolder)))
     }
+    val cuadernoRepository = remember {
+        CuadernoRepository(FileCuadernoStorage(cuadernoStorePath(environment.dataFolder)))
+    }
     val welcomeNotice = remember { FileWelcomeNoticeStore(desktopWelcomeStorePath(folder = environment.dataFolder)) }
     val improvementConsent = remember {
         FileImprovementConsentStore(desktopImprovementConsentPath(folder = environment.dataFolder))
@@ -75,7 +81,7 @@ private fun runApp(environment: DesktopEnvironment) = application {
     ) {
         // The portable backup uses the native file dialog, owned by this window so it opens on top.
         val landBackupFiles = remember(window) { DesktopLandBackupFiles(AwtBackupFileChooser(window)) }
-        App(landRepository, answerService, landBackupFiles, connectionTools, welcomeNotice, improvementConsent)
+        App(landRepository, answerService, landBackupFiles, connectionTools, welcomeNotice, improvementConsent, cuadernoRepository)
     }
 }
 

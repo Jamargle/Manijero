@@ -1,0 +1,400 @@
+package com.jamarglex.manijero.cuaderno
+
+import kotlin.random.Random
+
+/** What one create, update, or delete did. Only [Done] means the store now holds the change. */
+sealed interface CuadernoWriteResult {
+    /** The whole aggregate was written. */
+    data object Done : CuadernoWriteResult
+
+    /** The record or reference the write needed is not in the store, so nothing was written. */
+    data object Missing : CuadernoWriteResult
+
+    /** The store could not be read or the device refused a write; nothing was saved. */
+    data object StorageFailed : CuadernoWriteResult
+}
+
+/** What one permanent land deletion of the cuaderno records did. */
+enum class CuadernoPurgeResult {
+    /** Every record of the land is gone from the primary store and from every retained copy. */
+    Done,
+
+    /**
+     * The durable marker holds the land, so its records are already invisible to every read, but a
+     * copy could not be rewritten yet. A later [CuadernoRepository.purgeLand] retries every mark.
+     */
+    Pending,
+
+    /** The store could not be read or the marker could not be written; no record was hidden. */
+    StorageFailed,
+}
+
+/**
+ * The local cuaderno store: one aggregate of campañas, custom categories, gastos, entregas, and
+ * ingresos, grouped by campaña.
+ *
+ * Every write replaces the whole aggregate with one encoded snapshot, so no operation leaves a half
+ * updated store. A create, update, or delete reports [CuadernoWriteResult], so a missing record, a
+ * missing campaña or category, and a refused write are never presented as a save. Invalid drafts
+ * throw before the store is touched, referential checks read the current snapshot first, and no
+ * stored field is defaulted or inferred.
+ *
+ * [automaticSnapshots] keeps bounded same-device copies of the aggregate. A copy is written only
+ * after the primary write succeeded, and a refused copy never turns a completed save into a reported
+ * failure. When the primary store cannot be read, the newest fully valid copy is restored and
+ * reported through [consumeRecovery]; with no valid copy the read fails with
+ * [CuadernoStoreUnreadableException] instead of opening an empty cuaderno.
+ *
+ * [purgeLand] is the durable side of a permanent land deletion: a marker first, then the primary
+ * aggregate, then every retained copy. Every read filters the marked land ids, so even a copy that
+ * could not be rewritten can never bring back a purged record.
+ *
+ * Nothing here reads a clock, and nothing here touches a network, an account, or a cloud backup
+ * destination: dates are passed in and every value stays on this device.
+ */
+class CuadernoRepository(
+    private val storage: CuadernoStorage,
+    private val automaticSnapshots: CuadernoSnapshotStorage? = storage as? CuadernoSnapshotStorage,
+    private val idGenerator: (String) -> String = { prefix -> generateCuadernoId(prefix) },
+) {
+    private var pendingRecovery: CuadernoStoreRecovery? = null
+
+    /**
+     * The whole aggregate in its stored order: campañas, custom categories, gastos, entregas, and
+     * ingresos. Records of a land held by the purge marker are never included. A store that cannot
+     * be read throws instead of looking empty.
+     */
+    fun snapshot(): CuadernoSnapshot = readSnapshot()
+
+    /** The recovery the app has not told the person about yet, consumed so it is announced once. */
+    fun consumeRecovery(): CuadernoStoreRecovery? = pendingRecovery.also { pendingRecovery = null }
+
+    /** [adviseCampaign] over the stored campañas; it never creates or changes one. */
+    fun adviseCampaign(today: CuadernoDate): CampaignAdvice =
+        adviseCampaign(snapshot().campaigns, today)
+
+    /** [landTotals] over the stored records. */
+    fun landTotals(campaignId: String, landId: String): CuadernoTotals =
+        landTotals(snapshot(), campaignId, landId)
+
+    /** [campaignTotals] over the stored records, general gastos included. */
+    fun campaignTotals(campaignId: String): CuadernoTotals =
+        campaignTotals(snapshot(), campaignId)
+
+    /** [generalGastosCents] over the stored records. */
+    fun generalGastosCents(campaignId: String): Long? =
+        generalGastosCents(snapshot(), campaignId)
+
+    fun createCampaign(draft: CampaignDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val campaign = draft.toCampaña(uniqueId(CAMPAIGN_PREFIX, snapshot))
+        requireCampaignFits(snapshot.campaigns, campaign)
+        return writeSnapshot(snapshot.copy(campaigns = snapshot.campaigns + campaign))
+    }
+
+    fun updateCampaign(id: String, draft: CampaignDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val index = snapshot.campaigns.indexOfFirst { it.id == id }
+        if (index < 0) return CuadernoWriteResult.Missing
+        val campaign = draft.toCampaña(id)
+        requireCampaignFits(snapshot.campaigns, campaign)
+        return writeSnapshot(
+            snapshot.copy(
+                campaigns = snapshot.campaigns.toMutableList().also { it[index] = campaign },
+            ),
+        )
+    }
+
+    fun createCategory(draft: CategoryDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val category = draft.toCategory(uniqueId(CATEGORY_PREFIX, snapshot))
+        requireCategoryNameFits(snapshot.categories, category)
+        return writeSnapshot(snapshot.copy(categories = snapshot.categories + category))
+    }
+
+    /** Renames exactly one custom category; every gasto that references its id follows the rename. */
+    fun renameCategory(id: String, name: String): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val index = snapshot.categories.indexOfFirst { it.id == id }
+        if (index < 0) return CuadernoWriteResult.Missing
+        val category = CategoryDraft(name).toCategory(id)
+        requireCategoryNameFits(snapshot.categories, category)
+        return writeSnapshot(
+            snapshot.copy(
+                categories = snapshot.categories.toMutableList().also { it[index] = category },
+            ),
+        )
+    }
+
+    fun createGasto(draft: GastoDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val gasto = draft.toGasto(uniqueId(GASTO_PREFIX, snapshot))
+        if (!snapshot.accepts(gasto)) return CuadernoWriteResult.Missing
+        return writeSnapshot(snapshot.copy(gastos = snapshot.gastos + gasto))
+    }
+
+    fun updateGasto(id: String, draft: GastoDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val index = snapshot.gastos.indexOfFirst { it.id == id }
+        if (index < 0) return CuadernoWriteResult.Missing
+        val gasto = draft.toGasto(id)
+        if (!snapshot.accepts(gasto)) return CuadernoWriteResult.Missing
+        return writeSnapshot(
+            snapshot.copy(gastos = snapshot.gastos.toMutableList().also { it[index] = gasto }),
+        )
+    }
+
+    fun deleteGasto(id: String): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        if (snapshot.gastos.none { it.id == id }) return CuadernoWriteResult.Missing
+        return writeSnapshot(snapshot.copy(gastos = snapshot.gastos.filterNot { it.id == id }))
+    }
+
+    fun createEntrega(draft: EntregaDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val entrega = draft.toEntrega(uniqueId(ENTREGA_PREFIX, snapshot))
+        if (!snapshot.accepts(entrega)) return CuadernoWriteResult.Missing
+        return writeSnapshot(snapshot.copy(entregas = snapshot.entregas + entrega))
+    }
+
+    fun updateEntrega(id: String, draft: EntregaDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val index = snapshot.entregas.indexOfFirst { it.id == id }
+        if (index < 0) return CuadernoWriteResult.Missing
+        val entrega = draft.toEntrega(id)
+        if (!snapshot.accepts(entrega)) return CuadernoWriteResult.Missing
+        return writeSnapshot(
+            snapshot.copy(entregas = snapshot.entregas.toMutableList().also { it[index] = entrega }),
+        )
+    }
+
+    fun deleteEntrega(id: String): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        if (snapshot.entregas.none { it.id == id }) return CuadernoWriteResult.Missing
+        return writeSnapshot(snapshot.copy(entregas = snapshot.entregas.filterNot { it.id == id }))
+    }
+
+    fun createIngreso(draft: IngresoDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val ingreso = draft.toIngreso(uniqueId(INGRESO_PREFIX, snapshot))
+        if (!snapshot.accepts(ingreso)) return CuadernoWriteResult.Missing
+        return writeSnapshot(snapshot.copy(ingresos = snapshot.ingresos + ingreso))
+    }
+
+    fun updateIngreso(id: String, draft: IngresoDraft): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        val index = snapshot.ingresos.indexOfFirst { it.id == id }
+        if (index < 0) return CuadernoWriteResult.Missing
+        val ingreso = draft.toIngreso(id)
+        if (!snapshot.accepts(ingreso)) return CuadernoWriteResult.Missing
+        return writeSnapshot(
+            snapshot.copy(ingresos = snapshot.ingresos.toMutableList().also { it[index] = ingreso }),
+        )
+    }
+
+    fun deleteIngreso(id: String): CuadernoWriteResult {
+        val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
+        if (snapshot.ingresos.none { it.id == id }) return CuadernoWriteResult.Missing
+        return writeSnapshot(snapshot.copy(ingresos = snapshot.ingresos.filterNot { it.id == id }))
+    }
+
+    /**
+     * Removes every gasto, entrega, and ingreso of [landId] from this device, durably.
+     *
+     * A land with no records and no pending marker is `Done` without any write. Otherwise the marker
+     * is written first, the primary aggregate is rewritten without every marked land's records, and
+     * every retained copy is sanitized; the marker is cleared only when all are clean. A refused
+     * primary write or copy rewrite still hides the records through the marker and reports
+     * [CuadernoPurgeResult.Pending]; a store that cannot be read, or a marker that cannot be
+     * written, reports [CuadernoPurgeResult.StorageFailed] and hides nothing.
+     */
+    fun purgeLand(landId: String): CuadernoPurgeResult {
+        require(landId.isNotBlank()) { "A permanent deletion needs its land" }
+        val snapshot = try {
+            readSnapshot()
+        } catch (_: Exception) {
+            return CuadernoPurgeResult.StorageFailed
+        }
+        val marked = purgedIds()
+        val nextMarker = marked + landId
+        val cleaned = snapshot.withoutLands(nextMarker)
+        val hadRecords = cleaned.gastos.size != snapshot.gastos.size ||
+            cleaned.entregas.size != snapshot.entregas.size ||
+            cleaned.ingresos.size != snapshot.ingresos.size
+        if (!hadRecords && landId !in marked) return CuadernoPurgeResult.Done
+        try {
+            writePurgeMarker(nextMarker)
+        } catch (_: Exception) {
+            return CuadernoPurgeResult.StorageFailed
+        }
+        val primaryWritten = runCatching {
+            storage.write(CuadernoStoreFormat.encode(cleaned))
+            recordAutomaticCopy(cleaned)
+        }.isSuccess
+        if (!primaryWritten) return CuadernoPurgeResult.Pending
+        return if (sanitizeSnapshots(nextMarker)) {
+            clearPurgeMarker()
+            CuadernoPurgeResult.Done
+        } else {
+            CuadernoPurgeResult.Pending
+        }
+    }
+
+    private fun readForWrite(): CuadernoSnapshot? = try {
+        readSnapshot()
+    } catch (_: Exception) {
+        null
+    }
+
+    private fun readSnapshot(): CuadernoSnapshot {
+        val stored = storage.read()
+        val purged = purgedIds()
+        val decoded = CuadernoStoreFormat.decode(stored)
+        if (decoded != null) return decoded.withoutLands(purged)
+        if (stored == null) {
+            // No primary store yet: a first run, not a damaged one. A copy left by an earlier
+            // install is still recovered below before this is accepted as empty.
+            return restoreFromAutomaticCopies(purged) ?: CuadernoSnapshot()
+        }
+        return restoreFromAutomaticCopies(purged) ?: throw CuadernoStoreUnreadableException()
+    }
+
+    /**
+     * The newest fully valid automatic copy, already filtered by the purge marker, written back as
+     * the primary store. Returns `null` when no copy is valid, so the caller can report a failure.
+     */
+    private fun restoreFromAutomaticCopies(purged: Set<String>): CuadernoSnapshot? {
+        val copies = automaticSnapshots ?: return null
+        val recovered = copies.readSnapshots()
+            .firstNotNullOfOrNull { stored -> CuadernoSnapshotFormat.unwrap(stored) }
+            ?: return null
+        val filtered = recovered.withoutLands(purged)
+        // A refused rebuild propagates: the app must not open the cuaderno as if it were recovered.
+        storage.write(CuadernoStoreFormat.encode(filtered))
+        pendingRecovery = CuadernoStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY
+        recordAutomaticCopy(filtered)
+        if (sanitizeSnapshots(purged)) clearPurgeMarker()
+        return filtered
+    }
+
+    private fun writeSnapshot(snapshot: CuadernoSnapshot): CuadernoWriteResult = try {
+        val cleaned = snapshot.withoutLands(purgedIds())
+        storage.write(CuadernoStoreFormat.encode(cleaned))
+        recordAutomaticCopy(cleaned)
+        CuadernoWriteResult.Done
+    } catch (_: Exception) {
+        CuadernoWriteResult.StorageFailed
+    }
+
+    /**
+     * Adds one automatic copy of an already written aggregate. A refused copy is not reported as a
+     * failed save: the primary store already holds the change.
+     */
+    private fun recordAutomaticCopy(snapshot: CuadernoSnapshot) {
+        val copies = automaticSnapshots ?: return
+        runCatching { copies.writeSnapshot(CuadernoSnapshotFormat.wrap(CuadernoStoreFormat.encode(snapshot))) }
+    }
+
+    /**
+     * Rewrites every retained copy without [excludedIds], dropping copies that are not fully valid,
+     * and reports whether the retained set is now clean.
+     */
+    private fun sanitizeSnapshots(excludedIds: Set<String>): Boolean {
+        val copies = automaticSnapshots ?: return true
+        return runCatching {
+            val sanitized = copies.readSnapshots().mapNotNull { stored ->
+                val snapshot = CuadernoSnapshotFormat.unwrap(stored) ?: return@mapNotNull null
+                val kept = snapshot.withoutLands(excludedIds)
+                if (kept == snapshot) stored else CuadernoSnapshotFormat.wrap(CuadernoStoreFormat.encode(kept))
+            }
+            copies.replaceSnapshots(sanitized)
+            true
+        }.getOrDefault(false)
+    }
+
+    private fun purgedIds(): Set<String> =
+        CuadernoPurgeMarkerFormat.decode(automaticSnapshots?.readPurgeMarker())
+
+    private fun writePurgeMarker(ids: Set<String>) {
+        automaticSnapshots?.writePurgeMarker(
+            CuadernoPurgeMarkerFormat.encode(ids).ifEmpty { null },
+        )
+    }
+
+    private fun clearPurgeMarker() {
+        runCatching { automaticSnapshots?.writePurgeMarker(null) }
+    }
+
+    private fun uniqueId(prefix: String, snapshot: CuadernoSnapshot): String {
+        val taken = buildSet {
+            snapshot.campaigns.forEach { add(it.id) }
+            snapshot.categories.forEach { add(it.id) }
+            snapshot.gastos.forEach { add(it.id) }
+            snapshot.entregas.forEach { add(it.id) }
+            snapshot.ingresos.forEach { add(it.id) }
+        }
+        var id = idGenerator(prefix)
+        while (id in taken) id = idGenerator(prefix)
+        return id
+    }
+
+    /** Whether [snapshot] can hold this gasto: its campaña and category exist and its land is free. */
+    private fun CuadernoSnapshot.accepts(gasto: Gasto): Boolean =
+        hasCampaign(gasto.campaignId) &&
+            hasCategory(gasto.categoryId) &&
+            isLandWritable(gasto.landId)
+
+    private fun CuadernoSnapshot.accepts(entrega: Entrega): Boolean =
+        hasCampaign(entrega.campaignId) && isLandWritable(entrega.landId)
+
+    private fun CuadernoSnapshot.accepts(ingreso: Ingreso): Boolean =
+        hasCampaign(ingreso.campaignId) && isLandWritable(ingreso.landId)
+
+    private fun CuadernoSnapshot.hasCampaign(id: String): Boolean = campaigns.any { it.id == id }
+
+    private fun CuadernoSnapshot.hasCategory(id: String): Boolean =
+        BUILT_IN_GASTO_CATEGORIES.any { it.id == id } || categories.any { it.id == id }
+
+    /** A record for a land id still held by the purge marker would be dropped at once. */
+    private fun isLandWritable(landId: String?): Boolean =
+        landId == null || landId !in purgedIds()
+
+    private fun requireCampaignFits(campaigns: List<Campaña>, candidate: Campaña) {
+        campaigns.forEach { existing ->
+            if (existing.id != candidate.id) {
+                require(existing.label != candidate.label) { "That campaña already exists" }
+                require(existing.start > candidate.end || existing.end < candidate.start) {
+                    "That campaña overlaps another one"
+                }
+            }
+        }
+    }
+
+    private fun requireCategoryNameFits(categories: List<GastoCategory>, candidate: GastoCategory) {
+        require(
+            categories.none { it.id != candidate.id && it.name.equals(candidate.name, ignoreCase = true) },
+        ) { "That category already exists" }
+    }
+
+    private companion object {
+        const val CAMPAIGN_PREFIX = "campaign"
+        const val CATEGORY_PREFIX = "cat"
+        const val GASTO_PREFIX = "gasto"
+        const val ENTREGA_PREFIX = "entrega"
+        const val INGRESO_PREFIX = "ingreso"
+    }
+}
+
+/** The same aggregate without the records of a land a permanent deletion selected. */
+private fun CuadernoSnapshot.withoutLands(ids: Set<String>): CuadernoSnapshot =
+    if (ids.isEmpty()) {
+        this
+    } else {
+        copy(
+            gastos = gastos.filterNot { gasto -> gasto.landId?.let { it in ids } == true },
+            entregas = entregas.filterNot { entrega -> entrega.landId in ids },
+            ingresos = ingresos.filterNot { ingreso -> ingreso.landId in ids },
+        )
+    }
+
+private fun generateCuadernoId(prefix: String): String = "$prefix-${Random.nextLong().toString(16)}"
