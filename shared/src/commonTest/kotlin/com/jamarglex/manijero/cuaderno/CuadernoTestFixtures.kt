@@ -15,6 +15,18 @@ internal class MemoryCuadernoStorage : CuadernoStorage, CuadernoSnapshotStorage 
     var refuseCopyWrite: Boolean = false
     var refuseMarkerWrite: Boolean = false
 
+    /**
+     * The marker reads that succeed after this switch is armed, before a read throws, like a file
+     * that can no longer be opened. `0` fails the first read; `1` fails the second, so a test can
+     * let the snapshot read pass. Arming the switch restarts the count.
+     */
+    var refuseMarkerReadAfter: Int? = null
+        set(value) {
+            field = value
+            markerReads = 0
+        }
+    private var markerReads: Int = 0
+
     override fun read(): String? = primary
 
     override fun write(value: String) {
@@ -39,7 +51,12 @@ internal class MemoryCuadernoStorage : CuadernoStorage, CuadernoSnapshotStorage 
         copyWrites++
     }
 
-    override fun readPurgeMarker(): String? = purgeMarker
+    override fun readPurgeMarker(): String? {
+        refuseMarkerReadAfter?.let { allowed ->
+            if (markerReads++ >= allowed) error("The device refused the cuaderno purge marker read")
+        }
+        return purgeMarker
+    }
 
     override fun writePurgeMarker(value: String?) {
         if (refuseMarkerWrite) error("The device refused the cuaderno purge marker")

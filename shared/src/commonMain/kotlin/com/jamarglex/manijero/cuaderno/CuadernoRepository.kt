@@ -129,7 +129,7 @@ class CuadernoRepository(
     fun createGasto(draft: GastoDraft): CuadernoWriteResult {
         val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
         val gasto = draft.toGasto(uniqueId(GASTO_PREFIX, snapshot))
-        if (!snapshot.accepts(gasto)) return CuadernoWriteResult.Missing
+        writeGuard { snapshot.accepts(gasto) }?.let { return it }
         return writeSnapshot(snapshot.copy(gastos = snapshot.gastos + gasto))
     }
 
@@ -138,7 +138,7 @@ class CuadernoRepository(
         val index = snapshot.gastos.indexOfFirst { it.id == id }
         if (index < 0) return CuadernoWriteResult.Missing
         val gasto = draft.toGasto(id)
-        if (!snapshot.accepts(gasto)) return CuadernoWriteResult.Missing
+        writeGuard { snapshot.accepts(gasto) }?.let { return it }
         return writeSnapshot(
             snapshot.copy(gastos = snapshot.gastos.toMutableList().also { it[index] = gasto }),
         )
@@ -153,7 +153,7 @@ class CuadernoRepository(
     fun createEntrega(draft: EntregaDraft): CuadernoWriteResult {
         val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
         val entrega = draft.toEntrega(uniqueId(ENTREGA_PREFIX, snapshot))
-        if (!snapshot.accepts(entrega)) return CuadernoWriteResult.Missing
+        writeGuard { snapshot.accepts(entrega) }?.let { return it }
         return writeSnapshot(snapshot.copy(entregas = snapshot.entregas + entrega))
     }
 
@@ -162,7 +162,7 @@ class CuadernoRepository(
         val index = snapshot.entregas.indexOfFirst { it.id == id }
         if (index < 0) return CuadernoWriteResult.Missing
         val entrega = draft.toEntrega(id)
-        if (!snapshot.accepts(entrega)) return CuadernoWriteResult.Missing
+        writeGuard { snapshot.accepts(entrega) }?.let { return it }
         return writeSnapshot(
             snapshot.copy(entregas = snapshot.entregas.toMutableList().also { it[index] = entrega }),
         )
@@ -177,7 +177,7 @@ class CuadernoRepository(
     fun createIngreso(draft: IngresoDraft): CuadernoWriteResult {
         val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
         val ingreso = draft.toIngreso(uniqueId(INGRESO_PREFIX, snapshot))
-        if (!snapshot.accepts(ingreso)) return CuadernoWriteResult.Missing
+        writeGuard { snapshot.accepts(ingreso) }?.let { return it }
         return writeSnapshot(snapshot.copy(ingresos = snapshot.ingresos + ingreso))
     }
 
@@ -186,7 +186,7 @@ class CuadernoRepository(
         val index = snapshot.ingresos.indexOfFirst { it.id == id }
         if (index < 0) return CuadernoWriteResult.Missing
         val ingreso = draft.toIngreso(id)
-        if (!snapshot.accepts(ingreso)) return CuadernoWriteResult.Missing
+        writeGuard { snapshot.accepts(ingreso) }?.let { return it }
         return writeSnapshot(
             snapshot.copy(ingresos = snapshot.ingresos.toMutableList().also { it[index] = ingreso }),
         )
@@ -215,7 +215,11 @@ class CuadernoRepository(
         } catch (_: Exception) {
             return CuadernoPurgeResult.StorageFailed
         }
-        val marked = purgedIds()
+        val marked = try {
+            purgedIds()
+        } catch (_: Exception) {
+            return CuadernoPurgeResult.StorageFailed
+        }
         val nextMarker = marked + landId
         val cleaned = snapshot.withoutLands(nextMarker)
         val hadRecords = cleaned.gastos.size != snapshot.gastos.size ||
@@ -244,6 +248,17 @@ class CuadernoRepository(
         readSnapshot()
     } catch (_: Exception) {
         null
+    }
+
+    /**
+     * Whether a write may go ahead: `null` when [allowed] accepts the record, [CuadernoWriteResult.Missing]
+     * when it refuses, and [CuadernoWriteResult.StorageFailed] when the purge marker cannot be read.
+     * A marker that cannot be read must never look like a free land.
+     */
+    private fun writeGuard(allowed: () -> Boolean): CuadernoWriteResult? = try {
+        if (allowed()) null else CuadernoWriteResult.Missing
+    } catch (_: Exception) {
+        CuadernoWriteResult.StorageFailed
     }
 
     private fun readSnapshot(): CuadernoSnapshot {

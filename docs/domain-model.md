@@ -138,5 +138,3 @@ Answered response ── cited Source(s); abstained/clarification response ─�
 SIGPAC geometry and references, multiple owners, shared access, cloud sync, accounts, tasks, assets, invoicing, PAC aid calculations, an assistant that answers from cuaderno figures, DAT issuance, and conversation history are outside MVP unless explicitly re-scoped.
 
 Last reviewed: 2026-11-28
-
-Last reviewed: 2026-10-26

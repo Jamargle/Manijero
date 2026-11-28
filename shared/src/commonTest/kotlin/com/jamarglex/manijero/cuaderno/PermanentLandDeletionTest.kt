@@ -48,6 +48,26 @@ class PermanentLandDeletionTest {
     }
 
     @Test
+    fun a_refused_purge_marker_blocks_the_land_deletion_and_keeps_every_record() {
+        val fixture = Fixture()
+        fixture.cuadernoStorage.refuseMarkerWrite = true
+
+        assertEquals(LandLifecycleResult.StorageFailed, fixture.deletion.permanentlyDelete(fixture.target.id))
+
+        assertNull(fixture.cuadernoStorage.purgeMarker, "a refused marker leaves nothing pending")
+        assertEquals(
+            listOf(fixture.general, fixture.otherLandExpense, fixture.targetExpense),
+            fixture.cuaderno.snapshot().gastos,
+            "every record is still readable, the target one included",
+        )
+        assertEquals(
+            listOf(fixture.target),
+            fixture.lands.listRemoved().map { it.land },
+            "the land is not deleted",
+        )
+    }
+
+    @Test
     fun an_id_that_is_not_in_the_removed_list_is_missing_and_purges_nothing() {
         val fixture = Fixture()
         val writes = fixture.cuadernoStorage.primaryWrites

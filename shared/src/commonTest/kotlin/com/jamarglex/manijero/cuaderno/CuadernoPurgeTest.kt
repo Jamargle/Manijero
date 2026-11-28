@@ -117,6 +117,54 @@ class CuadernoPurgeTest {
         assertNull(storage.purgeMarker)
     }
 
+    @Test
+    fun a_refused_marker_write_reports_a_storage_failure_and_hides_nothing() {
+        val storage = MemoryCuadernoStorage()
+        val repository = seededRepository(storage)
+        val before = repository.snapshot()
+        val writes = storage.primaryWrites
+        storage.refuseMarkerWrite = true
+
+        assertEquals(CuadernoPurgeResult.StorageFailed, repository.purgeLand("land-1"))
+
+        assertNull(storage.purgeMarker, "a refused marker leaves nothing pending")
+        assertEquals(writes, storage.primaryWrites, "nothing was rewritten")
+        assertEquals(before, repository.snapshot(), "every record is still readable")
+        assertTrue(before.gastos.any { it.landId == "land-1" })
+    }
+
+    @Test
+    fun a_refused_marker_read_is_reported_instead_of_escaping() {
+        val purgeStorage = MemoryCuadernoStorage()
+        val purgeRepository = seededRepository(purgeStorage)
+        val before = purgeRepository.snapshot()
+        purgeStorage.refuseMarkerReadAfter = 1
+
+        assertEquals(CuadernoPurgeResult.StorageFailed, purgeRepository.purgeLand("land-1"))
+        assertNull(purgeStorage.purgeMarker, "a failed marker read writes no marker")
+
+        purgeStorage.refuseMarkerReadAfter = null
+        assertEquals(before, purgeRepository.snapshot(), "every record is still readable")
+
+        val writeStorage = MemoryCuadernoStorage()
+        val writeRepository = seededRepository(writeStorage)
+        val campaignId = writeRepository.campaignId()
+        val ingresos = writeRepository.snapshot().ingresos
+        val target = ingresos.first { it.landId == "land-1" }
+        val writes = writeStorage.primaryWrites
+        writeStorage.refuseMarkerReadAfter = 1
+
+        assertEquals(
+            CuadernoWriteResult.StorageFailed,
+            writeRepository.updateIngreso(target.id, ingresoDraft(campaignId, amount = "125,75")),
+            "the write guard reports the failed marker read instead of letting it escape",
+        )
+        assertEquals(writes, writeStorage.primaryWrites, "nothing is written")
+
+        writeStorage.refuseMarkerReadAfter = null
+        assertEquals(ingresos, writeRepository.snapshot().ingresos)
+    }
+
     private fun seededRepository(storage: MemoryCuadernoStorage): CuadernoRepository {
         val repository = testCuadernoRepository(storage)
         repository.createCampaign(marchDraft())

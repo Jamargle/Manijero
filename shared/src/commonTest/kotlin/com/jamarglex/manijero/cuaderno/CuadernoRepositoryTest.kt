@@ -214,6 +214,54 @@ class CuadernoRepositoryTest {
     }
 
     @Test
+    fun a_pending_entrega_is_completed_in_place_by_its_prueba() {
+        val repository = seededRepository()
+        val campaignId = repository.campaignId()
+        repository.createEntrega(entregaDraft(campaignId, weightKilos = "1234,5"))
+        val before = repository.snapshot().entregas
+        val pending = before.single()
+        assertNull(pending.litresTenths, "a pending prueba is never zero")
+
+        assertEquals(
+            CuadernoWriteResult.Done,
+            repository.updateEntrega(
+                pending.id,
+                entregaDraft(campaignId, weightKilos = "1234,5", rendimiento = "21,5"),
+            ),
+        )
+
+        val after = repository.snapshot().entregas
+        assertEquals(1, after.size, "the update replaces in place, it never appends")
+        assertEquals(pending.id, after.single().id, "the entrega keeps its id and position")
+        assertEquals(215, after.single().rendimientoTenths)
+        assertEquals(2_654, after.single().litresTenths)
+    }
+
+    @Test
+    fun a_successful_delete_entrega_and_update_ingreso_change_only_their_target() {
+        val repository = seededRepository()
+        val campaignId = repository.campaignId()
+        repository.createEntrega(entregaDraft(campaignId, landId = "land-1", weightKilos = "1234,5"))
+        repository.createEntrega(entregaDraft(campaignId, landId = "land-2", weightKilos = "980,5"))
+        val entregas = repository.snapshot().entregas
+        assertEquals(2, entregas.size)
+
+        assertEquals(CuadernoWriteResult.Done, repository.deleteEntrega(entregas.first().id))
+        val remainingEntregas = repository.snapshot().entregas
+        assertEquals(listOf(entregas[1].id), remainingEntregas.map { it.id }, "only the target is gone")
+        assertEquals(980_500, remainingEntregas.single().weightGrams)
+
+        val ingreso = repository.snapshot().ingresos.single()
+        assertEquals(
+            CuadernoWriteResult.Done,
+            repository.updateIngreso(ingreso.id, ingresoDraft(campaignId, amount = "125,75")),
+        )
+        val updated = repository.snapshot().ingresos.single()
+        assertEquals(ingreso.id, updated.id, "the ingreso keeps its id")
+        assertEquals(12_575, updated.amountCents)
+    }
+
+    @Test
     fun a_category_cannot_repeat_another_custom_name_ignoring_case() {
         val repository = testCuadernoRepository(MemoryCuadernoStorage())
         assertEquals(CuadernoWriteResult.Done, repository.createCategory(CategoryDraft("Vivero")))

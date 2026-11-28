@@ -109,6 +109,20 @@ class CuadernoStoreFormatTest {
         assertNull(CuadernoStoreFormat.decode(damaged)?.gastos?.firstOrNull { it.id == "gasto-0" })
     }
 
+    @Test
+    fun a_duplicate_custom_category_id_is_skipped_and_strict_reads_refuse_it() {
+        val snapshot = fullSnapshot()
+        val encoded = CuadernoStoreFormat.encode(
+            snapshot.copy(categories = snapshot.categories + snapshot.categories),
+        )
+
+        assertEquals(snapshot, CuadernoStoreFormat.decode(encoded), "the first one is kept, the duplicate dropped")
+        assertNull(
+            CuadernoStoreFormat.decode(encoded, requireEveryRecord = true),
+            "a copy that dropped a duplicate category is never a complete copy",
+        )
+    }
+
     private fun fullSnapshot(): CuadernoSnapshot {
         val campaign = Campaña("campaign-0", "2026/2027", CuadernoDate(2026, 3, 1), CuadernoDate(2027, 2, 28))
         val category = GastoCategory("cat-0", "Vivero")

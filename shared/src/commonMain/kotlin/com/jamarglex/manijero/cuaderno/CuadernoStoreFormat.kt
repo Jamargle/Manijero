@@ -95,7 +95,10 @@ internal object CuadernoStoreFormat {
 
         val decodedCategories = sections[1].map(::decodeCategory)
         skipped = skipped || decodedCategories.any { it == null }
-        val categories = decodedCategories.filterNotNull().distinctBy { it.id }
+        val categories = mutableListOf<GastoCategory>()
+        decodedCategories.filterNotNull().forEach { category ->
+            if (categories.any { it.id == category.id }) skipped = true else categories += category
+        }
         val categoryIds = BUILT_IN_GASTO_CATEGORIES.map { it.id }.toSet() + categories.map { it.id }
 
         val decodedGastos = sections[2].map(::decodeGasto)

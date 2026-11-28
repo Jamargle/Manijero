@@ -70,7 +70,7 @@ id|campaignId|landId|dateIso|amountCents
 
 - All five markers are always written, even empty; the empty store is six lines. Marker order is fixed; a missing/repeated marker is not a `cuaderno-store-v1` value.
 - `landId`, `description`, `amountCents`, jornal fields, and `rendimientoTenths` are empty when absent; `landId` empty means general. `lineCount` is followed by exactly four fields per line. `origin` is last so a pending prueba never leaves a trailing empty field.
-- Fields use the land codec's `%25`/`%7C`/`%0A`/`%0D` escaping. A line with a wrong field count, invalid date/number, blank required id/name, a gasto with neither lines nor jornales, or a missing campaña/category reference is skipped whole; strict copy decoding rejects any skipped line.
+- Fields use the land codec's `%25`/`%7C`/`%0A`/`%0D` escaping. A line with a wrong field count, invalid date/number, blank required id/name, a gasto with neither a direct amount nor lines nor jornales, or a missing campaña/category reference is skipped whole; strict copy decoding rejects any skipped line.
 - Built-in category ids are the stable ASCII `recoleccion`, `riegos`, `fitosanitarios`, `abonos`, `poda`, `combustible`, `otros`, in that order; the Spanish labels are UI copy. Only custom categories appear in the `categories` section.
 - Copies: `manijero-cuaderno-snapshot-1`, `checksum=<FNV-1a 64 hex of the body>`, then the aggregate. Keep the checksum helper private to cuaderno; do not couple to the land package.
 - Purge marker: escaped land ids, one per line, sorted; empty means nothing pending. Android keys `cuaderno_store`, `cuaderno_store_snapshot_1..3`, `cuaderno_store_purge` in `manijero_cuaderno.xml`; Desktop `~/.manijero/cuaderno-v1.txt` with the same sibling suffixes.
@@ -129,10 +129,12 @@ id|campaignId|landId|dateIso|amountCents
 
 - 2026-11-29 — implemented on `feature/cuaderno-campana`; committed locally, not pushed.
 - Deviation (store layout): the contract's Gasto model carries an optional direct amount, but this appendix's first layout line omitted it. `amountCents` is written after `description`, so a gasto line is 10 fixed fields plus 4 per product line. Planning decision 3's wording ("at least one product line or the jornales block") was narrower than the contract table; code and tests follow the contract: a direct amount, a product line, or jornales.
-- `CONTEXT.md` needed no edit: its Gasto row already says "at least one of those must exist", and no built-in or category wording changed.
+- `CONTEXT.md` needed no edit in `fc37bd8`: its Gasto row (added in `bf0eb80` when the cuaderno was scoped) already says "at least one of those must exist", and no built-in or category wording changed.
 - `./scripts/init.sh --feature cuaderno_local_store` — focused tier passed (both Gradle lines; log in `build/verify-logs/feature-cuaderno_local_store.log`).
 - `./scripts/init.sh --fast` — all 10 offline checks passed (log in `build/verify-logs/`).
 - Inspection: `git diff --stat` touches no `land-store-v2`, `Land`, `LandDraft`, or land adapter file; the cuaderno sources and adapters contain no logging call; `AndroidBackupExclusionGuardTest` derives both preference file names and checks both rule files.
+- 2026-11-29 repair after validator `revise` on `92843b1`: pending→`21,5` entrega update, successful `deleteEntrega`/`updateIngreso`, refused marker write and refused marker read cases, duplicate custom-category `skipped`; the store-layout skip rule and the `CONTEXT.md` note in this appendix corrected.
+- Repair verification: `:shared:jvmTest --rerun` focused — 64 tests / 10 classes, 0 failures, 0 skipped; `AndroidCuadernoStorageTest` — 3 tests, 0 failures; `./scripts/init.sh --fast` — 10/10 checks passed.
 
 ## Validator checklist
 
