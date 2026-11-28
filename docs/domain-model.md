@@ -69,7 +69,7 @@ A **cuaderno** is the local record of what a land cost and produced in one **cam
 | Entity | Fields | Rules |
 |---|---|---|
 | Campaña | ID, label (`2025/2026`), start and end date, adjusted flag | Default March to March and auto-advised for the current date; dates adjustable in Ajustes; an ended campaña stays readable |
-| Gasto | ID, land ID or **general**, campaña, date, category, description, product lines (name, quantity, unit, price per unit), jornales and price per jornal, amount | Built-in categories (Recolección, Riegos, Fitosanitarios, Abonos, Poda, Combustible, Otros) plus the person's own; amount derived from lines and jornales, never invented |
+| Gasto | ID, land ID or **general**, campaña, date, category, description, optional direct amount, product lines (name, quantity, unit, price per unit), jornales and price per jornal | Built-in categories (Recolección, Riegos, Fitosanitarios, Abonos, Poda, Combustible, Otros) plus the person's own; the total is the direct amount plus the derived lines and jornales, never invented |
 | Entrega | ID, land ID, campaña, date, vuelo or suelo, weight in kg, rendimiento (optional) | Litros de aceite = kg × rendimiento; a missing rendimiento stays `Prueba pendiente` and Total stays `Sin datos`, never zero and never an estimate |
 | Ingreso | ID, land ID, campaña, date, amount | Recorded separately from entregas; several per campaña are ordinary |
 | Totals | Derived per land and per campaña | Gastos, ingresos, and **rentabilidad = ingresos − gastos**, each shown with its own label and an explicit "estimado" note; an absent side stays `Sin datos` |
