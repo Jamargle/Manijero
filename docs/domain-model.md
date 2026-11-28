@@ -62,6 +62,29 @@ No lands → Add land → Active land → Edit details
 - An empty list is valid. The assistant remains usable for general questions and should explain when land details could improve an answer.
 - Permanently deleting a land removes its local record for good and prevents future queries from using it. Ordinary removal is recoverable and does not delete the record. Previously saved conversations are not in MVP scope unless explicitly added later.
 
+## Cuaderno de campaña
+
+A **cuaderno** is the local record of what a land cost and produced in one **campaña**. It is stored on the device beside the lands, never sent to the answer service, and it answers only arithmetic over what the person entered: it makes no legal, agronomic, or subsidy claim.
+
+| Entity | Fields | Rules |
+|---|---|---|
+| Campaña | ID, label (`2025/2026`), start and end date, adjusted flag | Default March to March and auto-advised for the current date; dates adjustable in Ajustes; an ended campaña stays readable |
+| Gasto | ID, land ID or **general**, campaña, date, category, description, product lines (name, quantity, unit, price per unit), jornales and price per jornal, amount | Built-in categories (Recolección, Riegos, Fitosanitarios, Abonos, Poda, Combustible, Otros) plus the person's own; amount derived from lines and jornales, never invented |
+| Entrega | ID, land ID, campaña, date, vuelo or suelo, weight in kg, rendimiento (optional) | Litros de aceite = kg × rendimiento; a missing rendimiento stays `Prueba pendiente` and Total stays `Sin datos`, never zero and never an estimate |
+| Ingreso | ID, land ID, campaña, date, amount | Recorded separately from entregas; several per campaña are ordinary |
+| Totals | Derived per land and per campaña | Gastos, ingresos, and **rentabilidad = ingresos − gastos**, each shown with its own label and an explicit "estimado" note; an absent side stays `Sin datos` |
+
+Money, weight, and percentages are stored as whole units (céntimos, gramos, tenths of a percent) so repeated totals never drift; comma or dot entry is accepted and rounded like the land surface. Any record can be edited or deleted in any campaña, and totals are recomputed from the records rather than stored.
+
+A land can be removed and restored with its cuaderno intact. **Permanent deletion deletes that land's records with it**, after a confirmation that counts the expenses, entregas, and ingresos that will go. General expenses belong to no land, so they survive every land deletion.
+
+```text
+Local user 1 ── 0..* Land 1 ── 0..* Gasto / Entrega / Ingreso
+Campaña 1 ── 0..* Gasto / Entrega / Ingreso
+General Gasto ── belongs to no Land
+Gross totals: ingresos, gastos · Rentabilidad = ingresos − gastos (estimate)
+```
+
 ## Question and land context
 
 A **question** is the user's original text plus the context chosen for answering. Keep the original wording for display and retry; do not silently change its meaning or log raw question text by default.
@@ -112,6 +135,8 @@ Answered response ── cited Source(s); abstained/clarification response ─�
 
 ## Deferred concepts
 
-SIGPAC geometry and references, multiple owners, shared access, cloud sync, accounts, tasks, assets, yields, expenses, aid calculations, and conversation history are outside MVP unless explicitly re-scoped.
+SIGPAC geometry and references, multiple owners, shared access, cloud sync, accounts, tasks, assets, invoicing, PAC aid calculations, an assistant that answers from cuaderno figures, DAT issuance, and conversation history are outside MVP unless explicitly re-scoped.
+
+Last reviewed: 2026-11-28
 
 Last reviewed: 2026-10-26
