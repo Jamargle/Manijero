@@ -271,7 +271,7 @@ them; feature specs own screen-specific behavior.
   `Manijero`, the tab bar (or rail) stays, and the screen adds no large title of its own where the
   selected tab already says where the person is (`Ajustes` has none). On every detail route (the
   land forms, `Quitar terreno`, `Borrar para siempre`, `Terrenos eliminados`, `Copia en un archivo`,
-  privacy, `Ayuda`, `Conexión` and the inspector) the tab bar and rail are hidden, the top bar shows
+  `Campañas`, privacy, `Ayuda`, `Conexión` and the inspector) the tab bar and rail are hidden, the top bar shows
   an up arrow (`ic_back`, named `Volver`, 48 dp; it goes exactly where system back goes) and the
   screen's title as its one heading in place of the brand mark, and the screen does not repeat the
   title as a large heading in its content. The forms keep their own `Cancelar`, and the info screens
@@ -280,11 +280,12 @@ them; feature specs own screen-specific behavior.
   outlined card with a real heading, one labelled switch row announced as a switch, and four plain
   lines: starts off, what is and is never kept, stays on until turned off, 30-day deletion), followed
   by whole-card buttons: `Copia en un archivo` (only with a local store and a file picker; it is no longer offered on
-  `Mis terrenos`), then `Ayuda` (always). `Ayuda` and `Copia en un archivo` sit under the `Ajustes` tab; `Ayuda` can also be
+  `Mis terrenos`), `Campañas` (only with a local cuaderno store and a host clock), then `Ayuda`
+  (always). `Ayuda`, `Copia en un archivo` and `Campañas` sit under the `Ajustes` tab; `Ayuda` can also be
   opened from the chat footer and the privacy notice. `Conexión` is a test-build-only detail route
   from `Ayuda`, has its own `Volver`, and back returns to `Ayuda`.
   Android system back returns lands → assistant, a form → lands, `Terrenos eliminados` → lands,
-  `Copia en un archivo` → `Ajustes`, the `Borrar para siempre` confirmation → `Terrenos eliminados`,
+  `Copia en un archivo` → `Ajustes`, `Campañas` → `Ajustes`, the `Borrar para siempre` confirmation → `Terrenos eliminados`,
   `Ajustes` → the tab it was opened from, `Ayuda` → where it was opened from (`Ajustes`, the chat or
   privacy), and privacy → the section it was opened from; it is not installed on the assistant tab, so the
   platform default applies. The shell is the **single** owner of the status bar, navigation bar,
@@ -397,6 +398,13 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
 
 ## MVP surface intent
 
+- **Cuaderno:** `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
+  `Todavía no ha empezado`, the `Del 1/3/2026 al 28/2/2027` line, `Fechas cambiadas` when its dates
+  differ from the March default, and a counted line for its records dated outside the range; only the
+  dates are editable and the label is read-only. The shared campaña selector preselects the campaña
+  advised for today, lists every stored campaña newest first with the same label, state and date line,
+  shows `Se creará al guardar` only where a record can create it, and keeps the choice in screen
+  state, never on the device. See the [campaña contract](docs/specs/cuaderno_campaign.md).
 - **Chat:** distinguish the person from the assistant and keep sources, scope, uncertainty, and
   recovery actions easy to find. The [chat](docs/specs/chat_screen_refresh.md),
   [response-state](docs/specs/response_states.md), and [source-card](docs/specs/answer_source_cards.md)

@@ -16,6 +16,13 @@ Durable MUST/MUST NOT rules for the local cuaderno aggregate, its stored units a
 
 - **MUST**: permanent land deletion MUST confirm the id is in the removed list, purge the cuaderno first, abort on `StorageFailed` without touching the land, then call `LandRepository.permanentlyDelete` and return its result unchanged. `Done` and `Pending` both proceed; a pending purge hides the records from every read until a later `purgeLand` retries. Ordinary removal and restore MUST NOT touch cuaderno records. Reason: [`cuaderno_local_store`](../specs/cuaderno_local_store.md) accepted the two stores have no shared transaction and fixed this order.
 
+## Campaña dates and creation
+
+- **MUST**: a campaña's dates MUST be adjustable only in `Ajustes`, and only a record saved into that campaña's range MAY create it. Opening, reading, retrying, changing a field, or the device day changing MUST NOT create a campaña or write anything; the label is fixed when the campaña is created. Reason: [`cuaderno_campaign`](../specs/cuaderno_campaign.md) keeps an empty store empty and makes every empty campaña the result of a failed record write.
+- **MUST NOT**: a date change MUST NOT move, re-date, hide, or delete a record. Records dated outside the stored range MUST be counted and shown in `Ajustes`, never corrected automatically.
+- **MUST**: a range whose end is not after its start, or that overlaps another campaña, MUST be refused with its plain message, the typed values kept, and no write. Adjacent ranges are allowed.
+- **MUST NOT**: commonMain MUST NOT read a clock. Every date-dependent campaña rule takes `today` as a parameter, supplied by the host `CuadernoClock`. Reason: [`cuaderno_campaign`](../specs/cuaderno_campaign.md).
+
 ## Cuaderno logging and locality
 
 - **MUST**: the cuaderno MUST stay on this device: no network call, account, telemetry, or operating-system backup destination. Amounts, product names, descriptions, land names, or the raw store MUST NOT reach logs, exceptions, or any request. Android keeps `manijero_cuaderno.xml` (aggregate, copies, and purge marker) out of cloud backup and device transfer; a new location holding cuaderno data MUST extend that exclusion in the same change. Reason: [`cuaderno_local_store`](../specs/cuaderno_local_store.md) and the privacy notice.

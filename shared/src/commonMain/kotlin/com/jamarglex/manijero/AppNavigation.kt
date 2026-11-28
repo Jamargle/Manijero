@@ -11,6 +11,7 @@ import manijero.shared.generated.resources.permanently_delete_land_title
 import manijero.shared.generated.resources.privacy_title
 import manijero.shared.generated.resources.remove_land_title
 import manijero.shared.generated.resources.removed_lands_title
+import manijero.shared.generated.resources.settings_campaigns_title
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -36,6 +37,9 @@ internal enum class AppDestination {
     PermanentlyDeleteLand,
     LandBackup,
     Privacy,
+
+    /** The `Campañas` detail route under `Ajustes`: the cuaderno's campañas and their dates. */
+    Campaigns,
 
     /** The `Ajustes` tab: links to `Ayuda` and to `Copia en un archivo`. */
     Settings,
@@ -96,6 +100,7 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
 
         AppDestination.Settings,
         AppDestination.LandBackup,
+        AppDestination.Campaigns,
         AppDestination.Coverage,
         AppDestination.Connection,
         -> AppSection.Settings
@@ -139,6 +144,7 @@ internal fun screenTitleResource(destination: AppDestination): StringResource? =
     AppDestination.RemovedLands -> Res.string.removed_lands_title
     AppDestination.PermanentlyDeleteLand -> Res.string.permanently_delete_land_title
     AppDestination.LandBackup -> Res.string.land_backup_title
+    AppDestination.Campaigns -> Res.string.settings_campaigns_title
     AppDestination.Privacy -> Res.string.privacy_title
     AppDestination.Coverage -> Res.string.coverage_title
     AppDestination.Connection -> Res.string.connection_title
@@ -180,6 +186,7 @@ internal fun backTarget(
 
     AppDestination.RemovedLands -> AppDestination.LandList
     AppDestination.LandBackup -> AppDestination.Settings
+    AppDestination.Campaigns -> AppDestination.Settings
     AppDestination.PermanentlyDeleteLand -> AppDestination.RemovedLands
 
     AppDestination.Settings -> {

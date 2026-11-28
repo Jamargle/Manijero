@@ -29,8 +29,11 @@ import com.jamarglex.manijero.connection.ConnectionController
 import com.jamarglex.manijero.connection.ConnectionScreen
 import com.jamarglex.manijero.connection.ConnectionTools
 import com.jamarglex.manijero.coverage.CoverageScreen
+import com.jamarglex.manijero.cuaderno.CampaignsController
+import com.jamarglex.manijero.cuaderno.CuadernoClock
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
 import com.jamarglex.manijero.cuaderno.PermanentLandDeletion
+import com.jamarglex.manijero.cuaderno.ui.CampaignsScreen
 import com.jamarglex.manijero.inspector.AnswerInspectorScreen
 import com.jamarglex.manijero.welcome.WelcomeNotice
 import com.jamarglex.manijero.welcome.WelcomeNoticeStore
@@ -101,10 +104,14 @@ internal fun initialLandListState(repository: LandRepository?): LandListState =
  * Desktop development `run` task inject it; when it is `null` the `Ayuda` test-tools card and the
  * `Conexión` route do not exist.
  *
- * [cuadernoRepository] is the local cuaderno store (campañas, gastos, entregas, ingresos). It ships
- * no surface in this feature; it is what makes a permanent land deletion remove that land's records
- * first, through [PermanentLandDeletion]. When it is `null` a permanent deletion only touches the
- * land store, as before.
+ * [cuadernoRepository] is the local cuaderno store (campañas, gastos, entregas, ingresos). It makes a
+ * permanent land deletion remove that land's records first, through [PermanentLandDeletion], and it
+ * offers `Ajustes` → `Campañas` only together with [cuadernoClock]. When it is `null` a permanent
+ * deletion only touches the land store, as before.
+ *
+ * [cuadernoClock] is the host's local day. `Campañas` exists only when both it and
+ * [cuadernoRepository] are injected, the `onOpenBackup` pattern, so shared code never reads a clock
+ * and a host that cannot supply one never offers a screen that would need it.
  *
  * Every destination renders inside the one [AppShell]; the route table itself is pure and lives in
  * `AppNavigation.kt`.
@@ -120,6 +127,7 @@ fun App(
     welcomeNotice: WelcomeNoticeStore? = null,
     improvementConsent: ImprovementConsentStore? = null,
     cuadernoRepository: CuadernoRepository? = null,
+    cuadernoClock: CuadernoClock? = null,
 ) {
     val scope = rememberCoroutineScope()
     // The first-use card exists only when a host injects its dismissed-flag store.
@@ -254,6 +262,18 @@ fun App(
     // The test-build connection check. It exists only when a host injects the tools.
     val connection = remember(connectionTools, scope) {
         connectionTools?.let { tools -> ConnectionController(tools.address, tools.checker, scope) }
+    }
+
+    // The `Campañas` screen under `Ajustes`. It exists only when both the cuaderno store and the host
+    // clock are injected; it persists nothing but the dates the person explicitly saves.
+    val campaigns = remember(cuadernoRepository, cuadernoClock, scope) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            CampaignsController(repository = repository, clock = clock, scope = scope)
+        } else {
+            null
+        }
     }
 
     // One permanent land deletion spans both local stores: the cuaderno records go first, then the
@@ -429,6 +449,11 @@ fun App(
                             destination = AppDestination.LandBackup
                         }
                     },
+                    onOpenCampaigns = if (campaigns != null) {
+                        { destination = AppDestination.Campaigns }
+                    } else {
+                        null
+                    },
                 )
                 AppDestination.Coverage -> CoverageScreen(
                     onBack = { destination = coverageReturn },
@@ -505,6 +530,19 @@ fun App(
                         onConfirmRestore = controller::confirmRestore,
                         onCancelPreview = controller::dismissPreview,
                         onBack = { destination = AppDestination.Settings },
+                    )
+                }
+
+                // Read the campañas once on entry and edit only the dates of the one campaña the
+                // editor names. The read is guarded inside the controller, which shows its own retry
+                // state; nothing is created or written on open.
+                AppDestination.Campaigns -> campaigns?.let { controller ->
+                    // Entering the route reads the store once; leaving and coming back reads again,
+                    // and no other composition or day change can write anything.
+                    LaunchedEffect(controller) { controller.open() }
+                    CampaignsScreen(
+                        state = controller.state,
+                        onAction = controller::onAction,
                     )
                 }
 

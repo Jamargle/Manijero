@@ -4,8 +4,8 @@ Two screenshot suites cover the shared Compose UI in `shared/src/commonMain`:
 
 | Platform | Renderer | Goldens | Captures |
 |---|---|---|---|
-| Desktop | Compose Desktop on the JVM target | `shared/src/jvmTest/screenshots/` | 11 chat captures (idle light and at 360×800, answered dark and at 360×800, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light and at 360×800 with 2× text) + 2 inspector captures + 10 lands states (list light and empty dark, each at 900×1200 and 360×800, plus search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and 360×800) + board in 2 appearances + component gallery in 4 configurations + app shell in 4 configurations + dedicated coverage/privacy screens in 2 appearances each at 900 dp and 4 configurations each at 360×800 (1× and 2× text) = 46 |
-| Android | Compose UI rendered by Robolectric on the JVM (no emulator/device) | `shared/src/androidHostTest/screenshots/` | 8 chat captures at 360×800 dp (idle light, answered dark, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light) + 1 inspector capture + 8 lands states (list light and empty dark at 360×800, search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and at 360×800) + board at 900×1200 dp in 2 appearances + component gallery in 4 configurations + app shell in 4 configurations + dedicated coverage/privacy screens in 2 appearances each at 900 dp and 4 configurations each at 360×800 (1× and 2× text) = 39 |
+| Desktop | Compose Desktop on the JVM target | `shared/src/jvmTest/screenshots/` | 12 chat captures (idle light and at 360×800, saving-on at 360×800, answered dark and at 360×800, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light and at 360×800 with 2× text) + 2 inspector captures + 10 lands states (list light and empty dark, each at 900×1200 and 360×800, plus search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and 360×800) + 1 campañas list capture at 900×1000 + 2 board appearances + 4 gallery configurations + 6 app-shell configurations + 7 coverage frames (including the welcome link) + 6 privacy frames = 50 |
+| Android | Compose UI rendered by Robolectric on the JVM (no emulator/device) | `shared/src/androidHostTest/screenshots/` | 8 chat captures at 360×800 dp (idle light, answered dark, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light) + 1 inspector capture + 8 lands states (list light and empty dark at 360×800, search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and at 360×800) + 1 campañas list capture at 900×1000 + board at 900×1200 dp in 2 appearances + 4 gallery configurations + 6 app-shell configurations + 6 coverage frames + 6 privacy frames = 42 |
 
 The land-screen refresh changes the populated-list row treatment; if its list or filtered-list
 captures differ, only those land captures may be recorded after visual inspection. Shell and chat
@@ -24,6 +24,11 @@ shows the new row in its accepted place. The phone-width answered frames (Deskto
 above the row, and the Android `chat_feedback_sent_dark` frame ends above the confirmation line, so
 those captures stay as they were; the Desktop sent capture shows the confirmation. No other golden
 changed.
+
+`cuaderno_campaign` adds one `campaigns_light` capture per host at 900×1000 dp: the three plain states
+(`En curso`, `Terminada`, `Todavía no ha empezado`), the `Fechas cambiadas` marker and the counted
+out-of-range line in one frame. The selector and the screen's empty, unreadable, editor, refused-range
+and saved states stay preview-covered. No existing golden changed.
 
 The app scenes are the same on both platforms and use the shared, code-owned fixtures in
 `shared/src/commonTest/kotlin/com/jamarglex/manijero/screenshots/ScreenshotFixtures.kt`: chat idle

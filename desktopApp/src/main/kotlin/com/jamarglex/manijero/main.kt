@@ -10,6 +10,7 @@ import com.jamarglex.manijero.connection.KtorServiceStatusChecker
 import com.jamarglex.manijero.connection.desktopConnectionStorePath
 import com.jamarglex.manijero.connection.desktopTestBuildEnabled
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.DesktopCuadernoClock
 import com.jamarglex.manijero.cuaderno.FileCuadernoStorage
 import com.jamarglex.manijero.cuaderno.cuadernoStorePath
 import com.jamarglex.manijero.lands.AwtBackupFileChooser
@@ -69,6 +70,8 @@ private fun runApp(environment: DesktopEnvironment) = application {
     val cuadernoRepository = remember {
         CuadernoRepository(FileCuadernoStorage(cuadernoStorePath(environment.dataFolder)))
     }
+    // The computer's local day, used only by the `Campañas` dates.
+    val cuadernoClock = remember { DesktopCuadernoClock() }
     val welcomeNotice = remember { FileWelcomeNoticeStore(desktopWelcomeStorePath(folder = environment.dataFolder)) }
     val improvementConsent = remember {
         FileImprovementConsentStore(desktopImprovementConsentPath(folder = environment.dataFolder))
@@ -81,7 +84,7 @@ private fun runApp(environment: DesktopEnvironment) = application {
     ) {
         // The portable backup uses the native file dialog, owned by this window so it opens on top.
         val landBackupFiles = remember(window) { DesktopLandBackupFiles(AwtBackupFileChooser(window)) }
-        App(landRepository, answerService, landBackupFiles, connectionTools, welcomeNotice, improvementConsent, cuadernoRepository)
+        App(landRepository, answerService, landBackupFiles, connectionTools, welcomeNotice, improvementConsent, cuadernoRepository, cuadernoClock)
     }
 }
 
