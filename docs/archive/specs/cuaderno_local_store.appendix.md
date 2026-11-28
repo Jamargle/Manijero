@@ -129,7 +129,7 @@ id|campaignId|landId|dateIso|amountCents
 
 - 2026-11-29 — implemented on `feature/cuaderno-campana`; committed locally, not pushed.
 - Deviation (store layout): the contract's Gasto model carries an optional direct amount, but this appendix's first layout line omitted it. `amountCents` is written after `description`, so a gasto line is 10 fixed fields plus 4 per product line. Planning decision 3's wording ("at least one product line or the jornales block") was narrower than the contract table; code and tests follow the contract: a direct amount, a product line, or jornales.
-- `CONTEXT.md` needed no edit in `fc37bd8`: its Gasto row (added in `bf0eb80` when the cuaderno was scoped) already says "at least one of those must exist", and no built-in or category wording changed.
+- `CONTEXT.md` was edited in `bf0eb80` (glossary row) and again in `fc37bd8`, which widened the Gasto row to "optionally carrying a direct amount, product lines, and jornales; at least one of those must exist"; no built-in or category wording changed.
 - `./scripts/init.sh --feature cuaderno_local_store` — focused tier passed (both Gradle lines; log in `build/verify-logs/feature-cuaderno_local_store.log`).
 - `./scripts/init.sh --fast` — all 10 offline checks passed (log in `build/verify-logs/`).
 - Inspection: `git diff --stat` touches no `land-store-v2`, `Land`, `LandDraft`, or land adapter file; the cuaderno sources and adapters contain no logging call; `AndroidBackupExclusionGuardTest` derives both preference file names and checks both rule files.

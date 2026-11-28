@@ -132,4 +132,4 @@ UI involved: no. No new composable, screen, navigation, or copy is added; `App` 
 
 ## Appendix
 
-See [`cuaderno_local_store.appendix.md`](cuaderno_local_store.appendix.md) for research, the exact store layout, the implementation plan, planning decisions, risks, and the validator checklist.
+See [`docs/archive/specs/cuaderno_local_store.appendix.md`](../archive/specs/cuaderno_local_store.appendix.md) on 2026-11-29 to keep this contract short.
