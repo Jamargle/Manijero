@@ -27,6 +27,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenGastos = {},
                 )
             }
         }
@@ -43,6 +44,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenGastos = {},
                 )
             }
         }
@@ -65,6 +67,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenGastos = {},
                 )
             }
         }
@@ -86,6 +89,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenGastos = {},
                 )
             }
         }
@@ -108,6 +112,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenGastos = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -126,6 +131,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenGastos = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -143,6 +149,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenGastos = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -160,6 +167,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenGastos = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }

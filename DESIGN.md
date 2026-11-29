@@ -285,7 +285,8 @@ them; feature specs own screen-specific behavior.
   opened from the chat footer and the privacy notice. `Conexión` is a test-build-only detail route
   from `Ayuda`, has its own `Volver`, and back returns to `Ayuda`.
   Android system back returns lands → assistant, a form → lands, `Terrenos eliminados` → lands,
-  `Copia en un archivo` → `Ajustes`, `Campañas` → `Ajustes`, the `Borrar para siempre` confirmation → `Terrenos eliminados`,
+  `Copia en un archivo` → `Ajustes`, `Campañas` → `Ajustes`, a gasto form → `Gastos`, `Gastos` → lands,
+  the `Borrar para siempre` confirmation → `Terrenos eliminados`,
   `Ajustes` → the tab it was opened from, `Ayuda` → where it was opened from (`Ajustes`, the chat or
   privacy), and privacy → the section it was opened from; it is not installed on the assistant tab, so the
   platform default applies. The shell is the **single** owner of the status bar, navigation bar,
@@ -406,6 +407,18 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
   shows `Se creará al guardar` only where a record can create it, and keeps the choice in screen
   state, never on the device. In the date editor the six fields and `Cancelar`/`Guardar` take one
   full-width row each from 1.5× text, so a four-digit year never clips. See the [campaña contract](docs/specs/cuaderno_campaign.md).
+  Each saved land's card ends with `Cuaderno de este terreno` and its plain entry buttons in a
+  `FlowRow` (here only `Gastos`, named `Gastos de El Llano`), never tabs or a hub. `Gastos` reads
+  list first: the shared campaña selector, then `Total de gastos` with its `N apuntes`, then one
+  outlined card per record newest first (date and category, the description, `N productos · M
+  jornales`, the amount, and `Cambiar`/`Quitar`), then the one `Añadir un gasto` action; an empty
+  campaña shows its empty sentence and no total. The form reads date, category, `Para qué fue`,
+  optional `Importe`, repeatable product rows and a `Jornales` checkbox, and its `Importe total`
+  line always equals what a save would store. A refusal names each field under one `Revisa los datos
+  marcados.` (`Falta la fecha.`, `Escribe solo números, con coma para los decimales.`, `Ese número es
+  demasiado grande.`), the fixed write failures stay separate from field problems, and money reads
+  `formatCents` style (`1 234,56 €`, plain-space groups, decimal comma, two decimals). See the
+  [gastos contract](docs/specs/land_expenses.md).
 - **Chat:** distinguish the person from the assistant and keep sources, scope, uncertainty, and
   recovery actions easy to find. The [chat](docs/specs/chat_screen_refresh.md),
   [response-state](docs/specs/response_states.md), and [source-card](docs/specs/answer_source_cards.md)

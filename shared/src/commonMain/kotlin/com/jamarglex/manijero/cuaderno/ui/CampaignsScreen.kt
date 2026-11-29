@@ -12,12 +12,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.tooling.preview.Preview
-import com.jamarglex.manijero.cuaderno.CampaignDateProblem
 import com.jamarglex.manijero.cuaderno.CampaignLabel
 import com.jamarglex.manijero.cuaderno.CampaignRangeError
 import com.jamarglex.manijero.cuaderno.CampaignState
@@ -34,7 +31,6 @@ import com.jamarglex.manijero.design.ManijeroCallout
 import com.jamarglex.manijero.design.ManijeroCalloutTone
 import com.jamarglex.manijero.design.ManijeroCard
 import com.jamarglex.manijero.design.ManijeroCardTone
-import com.jamarglex.manijero.design.ManijeroMeasureField
 import com.jamarglex.manijero.design.ManijeroScreen
 import com.jamarglex.manijero.theme.ManijeroLayout
 import com.jamarglex.manijero.theme.ManijeroSpacing
@@ -44,19 +40,13 @@ import manijero.shared.generated.resources.campaign_dates_adjusted
 import manijero.shared.generated.resources.campaign_dates_line
 import manijero.shared.generated.resources.campaign_edit_action
 import manijero.shared.generated.resources.campaign_edit_cancel
-import manijero.shared.generated.resources.campaign_edit_day
 import manijero.shared.generated.resources.campaign_edit_end
 import manijero.shared.generated.resources.campaign_edit_failed
-import manijero.shared.generated.resources.campaign_edit_month
 import manijero.shared.generated.resources.campaign_edit_save
 import manijero.shared.generated.resources.campaign_edit_saved
 import manijero.shared.generated.resources.campaign_edit_start
-import manijero.shared.generated.resources.campaign_edit_year
-import manijero.shared.generated.resources.campaign_error_impossible
-import manijero.shared.generated.resources.campaign_error_incomplete
 import manijero.shared.generated.resources.campaign_error_order
 import manijero.shared.generated.resources.campaign_error_overlap
-import manijero.shared.generated.resources.campaign_error_year
 import manijero.shared.generated.resources.campaign_records_outside_many
 import manijero.shared.generated.resources.campaign_records_outside_one
 import manijero.shared.generated.resources.campaign_state_ended
@@ -66,7 +56,6 @@ import manijero.shared.generated.resources.campaigns_empty
 import manijero.shared.generated.resources.campaigns_intro
 import manijero.shared.generated.resources.campaigns_read_failed
 import manijero.shared.generated.resources.campaigns_retry
-import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -302,81 +291,6 @@ private fun SaveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     ) {
         Text(stringResource(Res.string.campaign_edit_save))
     }
-}
-
-/**
- * One date's three numeric fields, prefilled and reporting every keystroke.
- *
- * With large text each field takes its own full-width row: three equal fields at 360 dp otherwise
- * clip a four-digit year. Normal text keeps the three fields side by side.
- */
-@Composable
-private fun DateFieldsRow(
-    day: String,
-    month: String,
-    year: String,
-    problem: CampaignDateProblem?,
-    onDay: (String) -> Unit,
-    onMonth: (String) -> Unit,
-    onYear: (String) -> Unit,
-) {
-    val dayError = problem
-        ?.takeIf { it == CampaignDateProblem.INCOMPLETE || it == CampaignDateProblem.IMPOSSIBLE }
-        ?.let { campaignDateProblemText(it) }
-    val yearError = problem
-        ?.takeIf { it == CampaignDateProblem.YEAR }
-        ?.let { campaignDateProblemText(it) }
-
-    if (usesLargeText()) {
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Compact),
-        ) {
-            DateField(day, onDay, Res.string.campaign_edit_day, dayError, Modifier.fillMaxWidth())
-            DateField(month, onMonth, Res.string.campaign_edit_month, null, Modifier.fillMaxWidth())
-            DateField(year, onYear, Res.string.campaign_edit_year, yearError, Modifier.fillMaxWidth())
-        }
-    } else {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Compact),
-        ) {
-            DateField(day, onDay, Res.string.campaign_edit_day, dayError, Modifier.weight(1f))
-            DateField(month, onMonth, Res.string.campaign_edit_month, null, Modifier.weight(1f))
-            DateField(year, onYear, Res.string.campaign_edit_year, yearError, Modifier.weight(1f))
-        }
-    }
-}
-
-@Composable
-private fun DateField(
-    value: String,
-    onValueChange: (String) -> Unit,
-    label: StringResource,
-    errorText: String?,
-    modifier: Modifier,
-) {
-    ManijeroMeasureField(
-        value = value,
-        onValueChange = onValueChange,
-        label = stringResource(label),
-        modifier = modifier,
-        errorText = errorText,
-        keyboardType = KeyboardType.Number,
-    )
-}
-
-/** Text scale from which the editor stacks its fields and actions instead of squeezing them. */
-private const val LargeTextFontScale = 1.5f
-
-@Composable
-private fun usesLargeText(): Boolean = LocalDensity.current.fontScale >= LargeTextFontScale
-
-@Composable
-private fun campaignDateProblemText(problem: CampaignDateProblem): String = when (problem) {
-    CampaignDateProblem.INCOMPLETE -> stringResource(Res.string.campaign_error_incomplete)
-    CampaignDateProblem.IMPOSSIBLE -> stringResource(Res.string.campaign_error_impossible)
-    CampaignDateProblem.YEAR -> stringResource(Res.string.campaign_error_year)
 }
 
 @Composable

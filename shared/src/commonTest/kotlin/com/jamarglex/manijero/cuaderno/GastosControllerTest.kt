@@ -1,0 +1,440 @@
+package com.jamarglex.manijero.cuaderno
+
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.runTest
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * The gasto controller over the in-memory store: what a read shows, the order and scope of the
+ * rows, the one write per action, the campaign → category → gasto save order, and every refusal
+ * path, all with the injected day 29/11/2026 and no clock read.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+class GastosControllerTest {
+    private val today = CuadernoDate(2026, 11, 29)
+
+    private fun TestScope.controller(
+        repository: CuadernoRepository,
+        onSaved: () -> Unit = {},
+    ): GastosController = GastosController(
+        repository = repository,
+        clock = { today },
+        scope = this,
+        onSaved = onSaved,
+    )
+
+    private fun campaignDraft(label: String): CampaignDraft {
+        val years = requireNotNull(CampaignLabel.parse(label))
+        return CampaignDraft(label, years.defaultStart, years.defaultEnd)
+    }
+
+    private fun form(state: GastosController): GastoFormState = requireNotNull(state.formState)
+
+    @Test
+    fun opening_reads_one_lands_viewed_campaign_newest_first_without_writing() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val campaignId = repository.campaignId()
+        repository.createCampaign(campaignDraft("2025/2026"))
+        val previousCampaignId = repository.campaignId("2025/2026")
+        repository.createGasto(
+            GastoDraft(campaignId, CuadernoDate(2026, 4, 2), "recoleccion", "land-1", amount = "1000,00"),
+        )
+        repository.createGasto(
+            GastoDraft(campaignId, CuadernoDate(2026, 11, 9), "riegos", "land-1", amount = "200,00"),
+        )
+        repository.createGasto(
+            GastoDraft(campaignId, CuadernoDate(2027, 2, 3), "poda", "land-1", amount = "34,56"),
+        )
+        repository.createGasto(
+            GastoDraft(campaignId, CuadernoDate(2026, 9, 9), "poda", "land-2", amount = "10,00"),
+        )
+        repository.createGasto(
+            GastoDraft(previousCampaignId, CuadernoDate(2026, 1, 1), "poda", "land-1", amount = "10,00"),
+        )
+        val writes = storage.primaryWrites
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+
+        assertEquals(listOf("Poda", "Riegos", "Recolección"), controller.listState.rows.map { it.categoryLabel })
+        assertEquals(
+            listOf(CuadernoDate(2027, 2, 3), CuadernoDate(2026, 11, 9), CuadernoDate(2026, 4, 2)),
+            controller.listState.rows.map { it.gasto.date },
+        )
+        assertEquals(123_456L, controller.listState.totalCents)
+        assertEquals("El Llano", controller.listState.landName)
+        assertEquals(GastosApiState.READY, controller.listState.apiState)
+        assertEquals(writes, storage.primaryWrites, "opening reads only")
+        assertEquals(3, controller.listState.rows.size)
+    }
+
+    @Test
+    fun selectingAnotherCampaignRerendersThatCampaignWithoutWriting() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val currentId = repository.campaignId()
+        repository.createCampaign(campaignDraft("2025/2026"))
+        val previousId = repository.campaignId("2025/2026")
+        repository.createGasto(gastoDraft(currentId))
+        repository.createGasto(gastoDraft(previousId, amount = "20,00"))
+        val writes = storage.primaryWrites
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        val previous = requireNotNull(
+            controller.listState.campaigns.firstOrNull { it.id == previousId },
+        )
+        controller.onAction(GastosAction.SelectCampaign(CampaignChoice.Stored(previous)))
+        advanceUntilIdle()
+
+        assertEquals(CampaignChoice.Stored(previous), controller.listState.selected)
+        assertEquals(2_000L, controller.listState.totalCents)
+        assertEquals(1, controller.listState.rows.size)
+        assertEquals(writes, storage.primaryWrites)
+    }
+
+    @Test
+    fun aCampaignWithoutGastosShowsNoTotal() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+
+        assertTrue(controller.listState.rows.isEmpty())
+        assertNull(controller.listState.totalCents, "an empty campaign never reads as 0 €")
+    }
+
+    @Test
+    fun savingADirectAmountStoresOneGastoAndReportsSaved() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val campaignId = repository.campaignId()
+        var saved = 0
+        val controller = controller(repository) { saved++ }
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.StartAdd)
+        controller.onFormAction(GastoFormAction.DayChanged("2"))
+        controller.onFormAction(GastoFormAction.MonthChanged("4"))
+        controller.onFormAction(GastoFormAction.YearChanged("2026"))
+        controller.onFormAction(
+            GastoFormAction.CategorySelected(
+                GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
+            ),
+        )
+        controller.onFormAction(GastoFormAction.AmountChanged("250,50"))
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        val stored = repository.snapshot().gastos.single()
+        assertEquals(25_050L, stored.amountCents)
+        assertEquals(CuadernoDate(2026, 4, 2), stored.date)
+        assertEquals(campaignId, stored.campaignId)
+        assertEquals("land-1", stored.landId)
+        assertEquals(GastosNotice.SAVED, controller.listState.notice)
+        assertEquals(1, saved)
+        assertNull(controller.formState)
+        assertEquals(25_050L, controller.listState.totalCents)
+    }
+
+    @Test
+    fun aValidSaveCreatesTheCampaignThenTheCategoryThenTheGasto() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        controller.onAction(GastosAction.StartAdd)
+        val pending = form(controller).selected
+        assertNull(pending, "no campaign exists yet, so none is preselected")
+        assertNotNull(form(controller).includeNew)
+        controller.onFormAction(GastoFormAction.DayChanged("2"))
+        controller.onFormAction(GastoFormAction.MonthChanged("4"))
+        controller.onFormAction(GastoFormAction.YearChanged("2026"))
+        controller.onFormAction(GastoFormAction.CategorySelected(GastoCategoryChoice.New))
+        controller.onFormAction(GastoFormAction.NewCategoryNameChanged("Vivero"))
+        controller.onFormAction(GastoFormAction.AmountChanged("10,00"))
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        val snapshot = repository.snapshot()
+        val campaign = snapshot.campaigns.single()
+        val category = snapshot.categories.single()
+        val gasto = snapshot.gastos.single()
+        assertEquals("2026/2027", campaign.label)
+        assertEquals("Vivero", category.name)
+        assertEquals(campaign.id, gasto.campaignId)
+        assertEquals(category.id, gasto.categoryId)
+        assertEquals(3, storage.primaryWrites, "campaign, then category, then gasto")
+        assertEquals(GastosNotice.SAVED, controller.listState.notice)
+        assertEquals(
+            CampaignChoice.Stored(campaign),
+            controller.listState.selected,
+            "the list follows the campaign that was just created",
+        )
+    }
+
+    @Test
+    fun anInvalidSaveWritesNothingAndKeepsEveryTypedValue() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val before = repository.snapshot()
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.StartAdd)
+        controller.onFormAction(
+            GastoFormAction.CategorySelected(
+                GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
+            ),
+        )
+        controller.onFormAction(GastoFormAction.AmountChanged("10,00"))
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        assertEquals(before, repository.snapshot())
+        assertTrue(form(controller).showProblems)
+        assertEquals("10,00", form(controller).amount)
+        assertNull(controller.listState.notice)
+        assertEquals(RecordDateProblem.MISSING, form(controller).validation().dateProblem)
+    }
+
+    @Test
+    fun aRefusedWriteNeverReadsAsSaved() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val before = repository.snapshot()
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.StartAdd)
+        controller.onFormAction(GastoFormAction.DayChanged("2"))
+        controller.onFormAction(GastoFormAction.MonthChanged("4"))
+        controller.onFormAction(GastoFormAction.YearChanged("2026"))
+        controller.onFormAction(
+            GastoFormAction.CategorySelected(
+                GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
+            ),
+        )
+        controller.onFormAction(GastoFormAction.AmountChanged("10,00"))
+        storage.refusePrimaryWrite = true
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        assertNotNull(controller.formState)
+        assertTrue(form(controller).storageFailed)
+        assertNull(controller.listState.notice)
+        assertEquals(before, repository.snapshot())
+    }
+
+    @Test
+    fun editingKeepsTheSameIdAndMovesTheRowToItsNewDate() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val campaignId = repository.campaignId()
+        repository.createGasto(gastoDraft(campaignId, amount = "10,00"))
+        repository.createGasto(
+            GastoDraft(campaignId, CuadernoDate(2026, 11, 9), "abonos", "land-1", amount = "20,00"),
+        )
+        val edited = repository.snapshot().gastos.first()
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.StartEdit(edited.id))
+        assertEquals("2", form(controller).day)
+        controller.onFormAction(GastoFormAction.DayChanged("20"))
+        controller.onFormAction(GastoFormAction.MonthChanged("12"))
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        val stored = repository.snapshot().gastos.first { it.id == edited.id }
+        assertEquals(CuadernoDate(2026, 12, 20), stored.date)
+        assertEquals(GastosNotice.CHANGED, controller.listState.notice)
+        assertEquals(edited.id, controller.listState.rows.first().gasto.id)
+        assertEquals(3_000L, controller.listState.totalCents)
+        assertNull(controller.formState)
+    }
+
+    @Test
+    fun deletingAsksFirstAndWritesNothingUntilItIsConfirmed() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        repository.createGasto(gastoDraft(repository.campaignId()))
+        val gastoId = repository.snapshot().gastos.single().id
+        val writes = storage.primaryWrites
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.AskDelete(gastoId))
+        assertEquals(gastoId, controller.listState.deleteId)
+        assertEquals(writes, storage.primaryWrites, "opening the question writes nothing")
+
+        controller.onAction(GastosAction.CancelDelete)
+        assertNull(controller.listState.deleteId)
+        assertEquals(writes, storage.primaryWrites)
+
+        controller.onAction(GastosAction.AskDelete(gastoId))
+        controller.onAction(GastosAction.ConfirmDelete)
+        advanceUntilIdle()
+
+        assertTrue(repository.snapshot().gastos.isEmpty())
+        assertEquals(GastosNotice.REMOVED, controller.listState.notice)
+        assertTrue(controller.listState.rows.isEmpty())
+        assertNull(controller.listState.totalCents)
+        assertEquals(writes + 1, storage.primaryWrites)
+    }
+
+    @Test
+    fun aRefusedDeleteKeepsTheRowAndNamesTheFailure() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        repository.createGasto(gastoDraft(repository.campaignId()))
+        val gastoId = repository.snapshot().gastos.single().id
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.AskDelete(gastoId))
+        storage.refusePrimaryWrite = true
+        controller.onAction(GastosAction.ConfirmDelete)
+        advanceUntilIdle()
+
+        assertTrue(controller.listState.deleteFailed)
+        assertEquals(gastoId, controller.listState.deleteId)
+        assertEquals(1, controller.listState.rows.size)
+        assertEquals(gastoId, repository.snapshot().gastos.single().id)
+        assertNull(controller.listState.notice)
+    }
+
+    @Test
+    fun aRecordNoLongerStoredIsRereadWithoutAnError() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(campaignDraft("2026/2027"))
+        repository.createGasto(gastoDraft(repository.campaignId()))
+        val gastoId = repository.snapshot().gastos.single().id
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.AskDelete(gastoId))
+        repository.deleteGasto(gastoId)
+        controller.onAction(GastosAction.ConfirmDelete)
+        advanceUntilIdle()
+
+        assertTrue(controller.listState.rows.isEmpty())
+        assertNull(controller.listState.deleteId)
+        assertEquals(false, controller.listState.deleteFailed)
+        assertNull(controller.listState.notice)
+    }
+
+    @Test
+    fun renamingACustomCategoryKeepsEveryReference() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(campaignDraft("2026/2027"))
+        repository.createCategory(CategoryDraft("Vivero"))
+        val categoryId = repository.categoryId("Vivero")
+        repository.createGasto(
+            gastoDraft(repository.campaignId(), categoryId = categoryId, amount = "10,00"),
+        )
+        val gastoId = repository.snapshot().gastos.single().id
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.StartEdit(gastoId))
+        controller.onFormAction(GastoFormAction.StartRename)
+        controller.onFormAction(GastoFormAction.RenameNameChanged("Plantones"))
+        controller.onFormAction(GastoFormAction.SaveCategoryName)
+        advanceUntilIdle()
+
+        assertEquals("Plantones", repository.snapshot().categories.single().name)
+        assertEquals(categoryId, repository.snapshot().gastos.single().categoryId)
+        assertEquals(
+            GastoCategoryChoice.Custom(GastoCategory(categoryId, "Plantones")),
+            form(controller).category,
+        )
+        assertTrue(form(controller).categoryRenamed)
+        assertEquals("Plantones", controller.listState.rows.single().categoryLabel)
+    }
+
+    @Test
+    fun aRefusedCategoryRenameNamesItselfAndWritesNothing() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        repository.createCategory(CategoryDraft("Vivero"))
+        repository.createGasto(
+            gastoDraft(repository.campaignId(), categoryId = repository.categoryId("Vivero")),
+        )
+        val gastoId = repository.snapshot().gastos.single().id
+        val before = storage.primary
+        val writes = storage.primaryWrites
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.StartEdit(gastoId))
+        controller.onFormAction(GastoFormAction.StartRename)
+        controller.onFormAction(GastoFormAction.RenameNameChanged("abonos"))
+        controller.onFormAction(GastoFormAction.SaveCategoryName)
+        advanceUntilIdle()
+
+        assertEquals(GastoCategoryProblem.TAKEN, form(controller).renameProblem)
+        assertEquals(before, storage.primary)
+        assertEquals(writes, storage.primaryWrites)
+    }
+
+    @Test
+    fun anUnreadableStoreIsNamedAndRetryReadsAgain() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        storage.refuseMarkerReadAfter = 0
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        assertEquals(GastosApiState.UNREADABLE, controller.listState.apiState)
+        assertNull(controller.listState.totalCents)
+
+        storage.refuseMarkerReadAfter = null
+        controller.onAction(GastosAction.Retry)
+        advanceUntilIdle()
+
+        assertEquals(GastosApiState.READY, controller.listState.apiState)
+        assertEquals(1, controller.listState.campaigns.size)
+    }
+
+    @Test
+    fun cancellingAFormKeepsTheListAndWritesNothing() = runTest {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(campaignDraft("2026/2027"))
+        repository.createGasto(gastoDraft(repository.campaignId()))
+        val writes = storage.primaryWrites
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.StartAdd)
+        controller.onFormAction(GastoFormAction.DescriptionChanged("Aceite"))
+        controller.cancelForm()
+
+        assertNull(controller.formState)
+        assertEquals(writes, storage.primaryWrites)
+        assertEquals(1, controller.listState.rows.size)
+    }
+}

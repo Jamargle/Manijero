@@ -23,6 +23,14 @@ Durable MUST/MUST NOT rules for the local cuaderno aggregate, its stored units a
 - **MUST**: a range whose end is not after its start, or that overlaps another campaña, MUST be refused with its plain message, the typed values kept, and no write. Adjacent ranges are allowed.
 - **MUST NOT**: commonMain MUST NOT read a clock. Every date-dependent campaña rule takes `today` as a parameter, supplied by the host `CuadernoClock`. Reason: [`cuaderno_campaign`](../specs/cuaderno_campaign.md).
 
+## Cuaderno screens
+
+- **MUST**: a record MUST read as saved only after the repository returns `Done` and the store has been reread; a refused or thrown write MUST keep every typed value, show its fixed plain-Spanish message, and show no success notice. Reason: [`land_expenses`](../specs/land_expenses.md).
+- **MUST**: `Cambiar` MUST keep the same record id and update in place, and `Quitar` MUST have no undo and be written only after the in-row confirmation. Reason: [`land_expenses`](../specs/land_expenses.md).
+- **MUST NOT**: a category MUST NOT be created on opening, reading, or a refused save. It is written only with an otherwise valid record's save, and it is never deleted; a rename keeps every record pointing at its id. Reason: [`land_expenses`](../specs/land_expenses.md).
+- **MUST**: the viewed campaña MUST stay screen state and MUST NOT be written to the store; the selector only reports the choice. Reason: [`cuaderno_campaign`](../specs/cuaderno_campaign.md) and [`land_expenses`](../specs/land_expenses.md).
+- **MUST NOT**: an absent total MUST NOT render as `0` or `0 €`; an empty record list shows its empty sentence and no total card, and a field with no value reads `Sin datos`. Reason: [`land_expenses`](../specs/land_expenses.md).
+
 ## Cuaderno logging and locality
 
 - **MUST**: the cuaderno MUST stay on this device: no network call, account, telemetry, or operating-system backup destination. Amounts, product names, descriptions, land names, or the raw store MUST NOT reach logs, exceptions, or any request. Android keeps `manijero_cuaderno.xml` (aggregate, copies, and purge marker) out of cloud backup and device transfer; a new location holding cuaderno data MUST extend that exclusion in the same change. Reason: [`cuaderno_local_store`](../specs/cuaderno_local_store.md) and the privacy notice.

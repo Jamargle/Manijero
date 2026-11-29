@@ -5,6 +5,9 @@ import manijero.shared.generated.resources.add_land_title
 import manijero.shared.generated.resources.connection_title
 import manijero.shared.generated.resources.coverage_title
 import manijero.shared.generated.resources.edit_land_title
+import manijero.shared.generated.resources.gastos_add_title
+import manijero.shared.generated.resources.gastos_edit_title
+import manijero.shared.generated.resources.gastos_title
 import manijero.shared.generated.resources.inspector_title
 import manijero.shared.generated.resources.land_backup_title
 import manijero.shared.generated.resources.permanently_delete_land_title
@@ -40,6 +43,15 @@ internal enum class AppDestination {
 
     /** The `Campañas` detail route under `Ajustes`: the cuaderno's campañas and their dates. */
     Campaigns,
+
+    /** One land's `Gastos` list, opened from the cuaderno block on its card. */
+    Gastos,
+
+    /** The `Añadir un gasto` form under that land's list. */
+    AddGasto,
+
+    /** The `Cambiar el gasto` form under that land's list. */
+    EditGasto,
 
     /** The `Ajustes` tab: links to `Ayuda` and to `Copia en un archivo`. */
     Settings,
@@ -96,6 +108,9 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
         AppDestination.RemoveLand,
         AppDestination.RemovedLands,
         AppDestination.PermanentlyDeleteLand,
+        AppDestination.Gastos,
+        AppDestination.AddGasto,
+        AppDestination.EditGasto,
         -> AppSection.Lands
 
         AppDestination.Settings,
@@ -145,6 +160,9 @@ internal fun screenTitleResource(destination: AppDestination): StringResource? =
     AppDestination.PermanentlyDeleteLand -> Res.string.permanently_delete_land_title
     AppDestination.LandBackup -> Res.string.land_backup_title
     AppDestination.Campaigns -> Res.string.settings_campaigns_title
+    AppDestination.Gastos -> Res.string.gastos_title
+    AppDestination.AddGasto -> Res.string.gastos_add_title
+    AppDestination.EditGasto -> Res.string.gastos_edit_title
     AppDestination.Privacy -> Res.string.privacy_title
     AppDestination.Coverage -> Res.string.coverage_title
     AppDestination.Connection -> Res.string.connection_title
@@ -185,6 +203,10 @@ internal fun backTarget(
     -> AppDestination.LandList
 
     AppDestination.RemovedLands -> AppDestination.LandList
+    AppDestination.Gastos -> AppDestination.LandList
+    AppDestination.AddGasto,
+    AppDestination.EditGasto,
+    -> AppDestination.Gastos
     AppDestination.LandBackup -> AppDestination.Settings
     AppDestination.Campaigns -> AppDestination.Settings
     AppDestination.PermanentlyDeleteLand -> AppDestination.RemovedLands

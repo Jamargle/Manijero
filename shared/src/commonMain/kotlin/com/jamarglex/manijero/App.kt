@@ -32,8 +32,13 @@ import com.jamarglex.manijero.coverage.CoverageScreen
 import com.jamarglex.manijero.cuaderno.CampaignsController
 import com.jamarglex.manijero.cuaderno.CuadernoClock
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.GastoFormAction
+import com.jamarglex.manijero.cuaderno.GastosAction
+import com.jamarglex.manijero.cuaderno.GastosController
 import com.jamarglex.manijero.cuaderno.PermanentLandDeletion
 import com.jamarglex.manijero.cuaderno.ui.CampaignsScreen
+import com.jamarglex.manijero.cuaderno.ui.GastoFormScreen
+import com.jamarglex.manijero.cuaderno.ui.GastosListScreen
 import com.jamarglex.manijero.inspector.AnswerInspectorScreen
 import com.jamarglex.manijero.welcome.WelcomeNotice
 import com.jamarglex.manijero.welcome.WelcomeNoticeStore
@@ -283,6 +288,24 @@ fun App(
         landRepository?.let { lands -> PermanentLandDeletion(lands, cuadernoRepository) }
     }
 
+    // One land's `Gastos`. It exists only when both the cuaderno store and the host clock are
+    // injected, reads the store once per entry, and writes only on an explicit save or delete. A
+    // confirmed save returns to the list route itself, so the save and the navigation cannot race.
+    val gastos = remember(cuadernoRepository, cuadernoClock, scope) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            GastosController(
+                repository = repository,
+                clock = clock,
+                scope = scope,
+                onSaved = { destination = AppDestination.Gastos },
+            )
+        } else {
+            null
+        }
+    }
+
     // Which tab reads as selected. Privacy keeps the section it was opened from (its own `Volver`
     // destination), so a detail route never drops or invents a selection.
     val selectedSection = tabForDestination(
@@ -324,6 +347,9 @@ fun App(
         }
         if (target == AppDestination.RemovedLands) {
             permanentlyDeleteLandState = null
+        }
+        if (target == AppDestination.Gastos) {
+            gastos?.cancelForm()
         }
         destination = target
         // Back to a top-level tab also makes it the remembered section, so a later `Ajustes`
@@ -518,6 +544,12 @@ fun App(
                         readRemovedLands()
                         destination = AppDestination.RemovedLands
                     },
+                    onOpenGastos = gastos?.let { controller ->
+                        { land ->
+                            controller.open(land.id, land.name)
+                            destination = AppDestination.Gastos
+                        }
+                    },
                 )
 
                 // Export and restore through the platform picker. Choosing a file only previews it;
@@ -544,6 +576,49 @@ fun App(
                         state = controller.state,
                         onAction = controller::onAction,
                     )
+                }
+
+                // One land's records. Entering the route reads the store once through `open`; the
+                // list reports its one form action here, and nothing is written until its save.
+                AppDestination.Gastos -> gastos?.let { controller ->
+                    GastosListScreen(
+                        state = controller.listState,
+                        onAction = { action ->
+                            controller.onAction(action)
+                            when (action) {
+                                GastosAction.StartAdd -> if (controller.formState != null) {
+                                    destination = AppDestination.AddGasto
+                                }
+
+                                is GastosAction.StartEdit -> if (controller.formState != null) {
+                                    destination = AppDestination.EditGasto
+                                }
+
+                                else -> Unit
+                            }
+                        },
+                    )
+                }
+
+                // The one gasto form. A missing draft (the store could not be read when the form was
+                // asked for) falls back to the list instead of rendering an empty form.
+                AppDestination.AddGasto,
+                AppDestination.EditGasto,
+                -> gastos?.let { controller ->
+                    val form = controller.formState
+                    if (form == null) {
+                        LaunchedEffect(controller) { destination = AppDestination.Gastos }
+                    } else {
+                        GastoFormScreen(
+                            state = form,
+                            onAction = controller::onFormAction,
+                            onSave = { controller.onFormAction(GastoFormAction.Save) },
+                            onCancel = {
+                                controller.cancelForm()
+                                destination = AppDestination.Gastos
+                            },
+                        )
+                    }
                 }
 
                 AppDestination.AddLand -> {

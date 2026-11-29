@@ -4,8 +4,8 @@ Two screenshot suites cover the shared Compose UI in `shared/src/commonMain`:
 
 | Platform | Renderer | Goldens | Captures |
 |---|---|---|---|
-| Desktop | Compose Desktop on the JVM target | `shared/src/jvmTest/screenshots/` | 12 chat captures (idle light and at 360×800, saving-on at 360×800, answered dark and at 360×800, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light and at 360×800 with 2× text) + 2 inspector captures + 10 lands states (list light and empty dark, each at 900×1200 and 360×800, plus search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and 360×800) + 1 campañas list capture at 900×1000 + 2 board appearances + 4 gallery configurations + 6 app-shell configurations + 7 coverage frames (including the welcome link) + 6 privacy frames = 50 |
-| Android | Compose UI rendered by Robolectric on the JVM (no emulator/device) | `shared/src/androidHostTest/screenshots/` | 8 chat captures at 360×800 dp (idle light, answered dark, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light) + 1 inspector capture + 8 lands states (list light and empty dark at 360×800, search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and at 360×800) + 1 campañas list capture at 900×1000 + board at 900×1200 dp in 2 appearances + 4 gallery configurations + 6 app-shell configurations + 6 coverage frames + 6 privacy frames = 42 |
+| Desktop | Compose Desktop on the JVM target | `shared/src/jvmTest/screenshots/` | 12 chat captures (idle light and at 360×800, saving-on at 360×800, answered dark and at 360×800, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light and at 360×800 with 2× text) + 2 inspector captures + 10 lands states (list light and empty dark, each at 900×1200 and 360×800, plus search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and 360×800) + 1 campañas list capture at 900×1000 + 2 gastos captures (list at 900×1000 dp; form at 360 dp with 2× text and a tall viewport) + 2 board appearances + 4 gallery configurations + 6 app-shell configurations + 7 coverage frames (including the welcome link) + 6 privacy frames = 52 |
+| Android | Compose UI rendered by Robolectric on the JVM (no emulator/device) | `shared/src/androidHostTest/screenshots/` | 8 chat captures at 360×800 dp (idle light, answered dark, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light) + 1 inspector capture + 8 lands states (list light and empty dark at 360×800, search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and at 360×800) + 1 campañas list capture at 900×1000 + 2 gastos captures (list at 900×1000 dp; form at 360 dp with 2× text and a tall viewport) + board at 900×1200 dp in 2 appearances + 4 gallery configurations + 6 app-shell configurations + 6 coverage frames + 6 privacy frames = 44 |
 
 The land-screen refresh changes the populated-list row treatment; if its list or filtered-list
 captures differ, only those land captures may be recorded after visual inspection. Shell and chat
@@ -29,6 +29,15 @@ changed.
 (`En curso`, `Terminada`, `Todavía no ha empezado`), the `Fechas cambiadas` marker and the counted
 out-of-range line in one frame. The selector and the screen's empty, unreadable, editor, refused-range
 and saved states stay preview-covered. No existing golden changed.
+
+`land_expenses` adds `gastos_list_light` at 900×1000 dp and `gastos_form_large_text` at 360 dp with 2×
+text on both hosts; the form viewport is taller than a phone on purpose so every field and the stacked
+`Cancelar`/`Guardar` pair fit in one frame. The populated land-list captures changed by intent —
+Desktop `land_list_light`, `land_list_search_filtered`, `land_list_recovery_light` and
+`land_list_recovery_dark`, Android `land_list_search_filtered`, `land_list_recovery_light` and
+`land_list_recovery_dark` — because each saved card gained `Cuaderno de este terreno` and its
+`Gastos` button; each was opened after recording. The Android `land_list_light` phone frame ends above
+the block, so it did not change. No other golden changed.
 
 The app scenes are the same on both platforms and use the shared, code-owned fixtures in
 `shared/src/commonTest/kotlin/com/jamarglex/manijero/screenshots/ScreenshotFixtures.kt`: chat idle

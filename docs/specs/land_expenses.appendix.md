@@ -50,7 +50,7 @@
 
 1. Add `CuadernoFormat.kt` with `formatCents`, `formatLitres`, `formatKilos`, `formatPercent`, and `CuadernoFormatTest` for grouping, decimals, and non-zero handling.
 2. Add `GastosState.kt`: list state, form state, field problems, product-line add/remove, jornales toggle, computed `totalCents`, delete-confirmation state; test with `GastosStateTest`.
-3. Add `GastosController.kt`: `open(landId)`, `selectCampaign`, `startAdd`, `startEdit(id)`, `save`, `askDelete(id)`, `confirmDelete`, `cancelDelete`, `dismissNotice`; test with `GastosControllerTest` over `MemoryCuadernoStorage`.
+3. Add `GastosController.kt`: `open(landId, landName)`, `selectCampaign`, `startAdd`, `startEdit(id)`, `save`, `askDelete(id)`, `confirmDelete`, `cancelDelete`, `cancelForm`; notices are cleared by the next action instead of a dismiss action; test with `GastosControllerTest` over `MemoryCuadernoStorage`.
 4. Move `DateFieldsRow` to `cuaderno/ui/DateFieldsRow.kt` unchanged; update `CampaignsScreen.kt` imports and re-run its tests and goldens.
 5. Add `CuadernoScaffold.kt` (list and form frames) and `LandCuadernoButtons.kt` with `CuadernoEntry.GASTOS`.
 6. Add `GastosScreen.kt`: list (header, rows, empty, unreadable, delete callout) and form (selector, date, category with create/rename, description, amount, product lines, jornales, importe line, notices).
@@ -64,7 +64,7 @@
 - `./gradlew --quiet :shared:jvmTest --tests 'com.jamarglex.manijero.cuaderno.*'` — new and existing cuaderno suites pass, including campaign goldens' interaction tests.
 - `./gradlew --quiet :shared:jvmTest --tests 'com.jamarglex.manijero.lands.*' --tests AppNavigationTest` — land-card block and route/back mappings.
 - `./gradlew --quiet :androidApp:compileDebugKotlin :desktopApp:compileKotlin` — both hosts compile with the new routes.
-- `./gradlew :shared:verifyDesktopScreenshots --tests '…LandListScreenshotsTest' --tests '…GastosScreenshotsTest'` and `…:shared:verifyAndroidScreenshots --tests '…LandListAndroidScreenshotsTest' --tests '…GastosAndroidScreenshotsTest'` — two new captures per host (list light at 900×1000 dp, form at 360 dp with 2× text) and the land-list goldens re-recorded once to include the block; no other golden changed.
+- `./gradlew :shared:verifyDesktopScreenshots --tests '…LandListScreenshotsTest' --tests '…GastosScreenshotsTest'` and `…:shared:verifyAndroidScreenshots --tests '…LandListAndroidScreenshotsTest' --tests '…GastosAndroidScreenshotsTest'` — two new captures per host (list light at 900×1000 dp; form at 360 dp with 2× text on a tall viewport so every field and the stacked actions fit) and the land-list goldens re-recorded once to include the block; no other golden changed.
 - Manual: 360×800 dp at 2× text — the land card block wraps, the form's `Guardar`/`Cancelar` stack, no field clips; keyboard-only Desktop pass over the form and the delete callout.
 - E2E: none to add. The journey is local UI over an on-device store with no service call; there is no device E2E harness for local cuaderno screens, and the Compose interaction tests plus host goldens cover the same steps. Justify in evidence if the validator expects otherwise.
 
@@ -77,7 +77,23 @@
 
 ## Feature evidence
 
-<!-- Implementer appends here: date, each command with its one-line result, manual checks in one or two lines. No pasted logs. -->
+### 2026-11-29 — implementation and self-verification
+
+- `./gradlew --quiet :shared:jvmTest --tests 'com.jamarglex.manijero.cuaderno.*' --tests 'com.jamarglex.manijero.lands.*' --tests AppNavigationTest` — passed: `GastosStateTest` 11, `GastosControllerTest` 15, `CuadernoFormatTest` 5, `GastosScreenInteractionTest` 7, `LandCuadernoButtonsTest` 3, `AppNavigationTest` 27, plus the existing cuaderno and lands suites.
+- `./gradlew --quiet :androidApp:compileDebugKotlin :desktopApp:compileKotlin` — passed.
+- `./gradlew :shared:verifyDesktopScreenshots --tests '…LandListScreenshotsTest' --tests '…GastosScreenshotsTest'` — passed. New `gastos_list_light`, `gastos_form_large_text`; changed `land_list_light`, `land_list_search_filtered`, `land_list_recovery_light`, `land_list_recovery_dark` (the block on populated cards) and each opened after recording.
+- `./gradlew :shared:verifyAndroidScreenshots --tests '…LandListAndroidScreenshotsTest' --tests '…GastosAndroidScreenshotsTest'` — passed. New `gastos_list_light` at 900×1000 dp and `gastos_form_large_text` at 360 dp with 2× text; changed `land_list_search_filtered`, `land_list_recovery_light`, `land_list_recovery_dark`; `land_list_light` ends above the block and stayed unchanged.
+- `./scripts/init.sh --feature land_expenses` — focused tier passed (all four spec command lines).
+- `./scripts/init.sh --fast` — 10/10 offline checks; shared host tests 735 passed, 0 failed; backend 3526 passed, 137 skipped.
+- `./scripts/init.sh --verify` — fast tier, quality gate (fixtures MRR 0.8571, reviewed sample 0.8333, abstention 5/5) and full Android/Desktop tier passed.
+- Rendered check: the 2× form golden on both hosts shows every field plus the stacked `Cancelar`/`Guardar`; the list golden shows `Total de gastos: 1 698,00 €` and `3 apuntes` over newest-first rows. The keyboard journey (form fields, category menu, in-row delete confirmation) is covered by the Desktop interaction tests; no real device, screen-reader, or owner review was run here.
+
+### Implementation deltas vs the plan
+
+- `CuadernoFormScaffold` takes `intro: String` already formatted, because `gastos_intro` carries `%1$s`; `CuadernoListScaffold` models empty/absent with nullable `header`/`rows` so no total renders for an empty list.
+- `GastosController.open(landId, landName)` names the land in the intro and in the empty sentence.
+- `Apunta un importe, un producto o los jornales.` is rendered as the `Importe` field's error after a refused save; the plan listed the key but not its placement.
+- `dismissNotice` was not needed: the next list action already clears the one notice.
 
 ## Validator checklist
 
