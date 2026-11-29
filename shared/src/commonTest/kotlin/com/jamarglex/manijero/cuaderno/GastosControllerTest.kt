@@ -207,6 +207,9 @@ class GastosControllerTest {
             ),
         )
         controller.onFormAction(GastoFormAction.AmountChanged("10,00"))
+        controller.onFormAction(GastoFormAction.DayChanged(""))
+        controller.onFormAction(GastoFormAction.MonthChanged(""))
+        controller.onFormAction(GastoFormAction.YearChanged(""))
         controller.onFormAction(GastoFormAction.Save)
         advanceUntilIdle()
 

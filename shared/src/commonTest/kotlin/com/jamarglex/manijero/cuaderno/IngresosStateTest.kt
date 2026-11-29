@@ -34,14 +34,14 @@ class IngresosStateTest {
     )
 
     @Test
-    fun aNewFormStartsWithTheViewedCampaignAndNoValues() {
+    fun aNewFormStartsWithTheViewedCampaignAndTodayAndNoAmount() {
         val form = form()
 
         assertEquals(CampaignChoice.Stored(campaign()), form.selected)
         assertEquals(campaignCreationChoice(today), form.includeNew)
         assertNull(form.editingId)
         assertEquals("", form.amount)
-        assertEquals("", form.day)
+        assertEquals(Triple("29", "11", "2026"), Triple(form.day, form.month, form.year))
     }
 
     @Test
@@ -83,7 +83,7 @@ class IngresosStateTest {
 
     @Test
     fun everyDateProblemIsNamedAndTheTypedAmountStays() {
-        val missing = form().copy(amount = "500").validation()
+        val missing = form().copy(amount = "500", day = "", month = "", year = "").validation()
         assertEquals(RecordDateProblem.MISSING, missing.dateProblem)
         assertFalse(missing.isValid)
 
@@ -115,6 +115,7 @@ class IngresosStateTest {
                 campaignId = "c-9",
                 landId = "land-1",
                 date = draft.date,
+                categoryId = "venta_aceituna",
                 amount = draft.amount,
             ).toIngreso("i-9").amountCents,
         )
@@ -127,6 +128,7 @@ class IngresosStateTest {
             campaignId = "c-1",
             landId = "land-1",
             date = CuadernoDate(2027, 1, 20),
+            categoryId = "venta_aceite",
             amountCents = 120_000,
         )
 
@@ -166,5 +168,37 @@ class IngresosStateTest {
             ).campaignLabel,
         )
         assertEquals("2026/2027", IngresosListState(today = today).campaignLabel)
+    }
+
+    @Test
+    fun aNewFormStartsOnVentaDeAceitunaAndOffersTheSevenIncomeCategories() {
+        val form = form()
+
+        assertEquals("venta_aceituna", form.category)
+        assertEquals(
+            listOf(
+                "Venta de aceituna",
+                "Venta de aceite",
+                "Subvenciones y ayudas",
+                "Indemnizaciones y seguros",
+                "Alquiler de tierras",
+                "Venta de otros productos",
+                "Otros ingresos",
+            ),
+            BUILT_IN_INGRESO_CATEGORIES.map { it.label },
+        )
+        assertEquals("venta_aceituna", filled().toDraft("c-1").categoryId, "saving untouched stores the default")
+    }
+
+    @Test
+    fun theChosenCategoryReachesTheDraftAndAnUnknownOneIsRefused() {
+        val chosen = filled().reduce(IngresoFormAction.CategorySelected("subvenciones_ayudas"))
+        assertEquals("subvenciones_ayudas", chosen.toDraft("c-1").categoryId)
+        assertTrue(chosen.validation().isValid)
+
+        val blank = filled().reduce(IngresoFormAction.CategorySelected(""))
+        assertFalse(blank.validation().isValid)
+        assertFalse(blank.validation().categoryKnown)
+        assertFalse(filled().reduce(IngresoFormAction.CategorySelected("otros")).validation().isValid)
     }
 }

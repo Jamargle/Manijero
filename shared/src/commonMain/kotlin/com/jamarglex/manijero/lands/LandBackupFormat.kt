@@ -60,12 +60,12 @@ sealed interface LandBackupDecodeResult {
  * the lands **and** the whole cuaderno.
  *
  * This is the **external** contract, deliberately separate from the private `land-store-v2` and
- * `cuaderno-store-v1` codecs: the private stores may change shape without breaking files people keep.
+ * `cuaderno-store-v2` codecs: the private stores may change shape without breaking files people keep.
  *
  * ```json
  * {
  *   "format": "manijero-land-backup",
- *   "version": 2,
+ *   "version": 3,
  *   "checksum": "fnv1a64:<hex over lands>",
  *   "lands": { "active": [ … ], "removed": [ … ] },
  *   "cuaderno": { "campaigns": [ … ], "categories": [ … ], "gastos": [ … ], … },
@@ -91,7 +91,10 @@ object LandBackupFormat {
     const val FORMAT: String = "manijero-land-backup"
 
     /** The version this app writes, holding both the lands and the cuaderno. */
-    const val VERSION: Int = 2
+    const val VERSION: Int = 3
+
+    /** The version that held lands and a cuaderno whose ingresos carry no category; still read. */
+    const val NO_INGRESO_CATEGORY_VERSION: Int = 2
 
     /** The earlier version, which holds lands only and keeps restoring exactly as before. */
     const val LANDS_ONLY_VERSION: Int = 1
@@ -170,10 +173,14 @@ object LandBackupFormat {
         }
         val version = (header["version"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
             ?: return invalid(LandBackupProblem.DAMAGED)
-        if (version != VERSION && version != LANDS_ONLY_VERSION) {
+        if (version != VERSION && version != NO_INGRESO_CATEGORY_VERSION && version != LANDS_ONLY_VERSION) {
             return invalid(LandBackupProblem.UNSUPPORTED_VERSION)
         }
-        return if (version == LANDS_ONLY_VERSION) decodeLandsOnly(element) else decodeBoth(element)
+        return if (version == LANDS_ONLY_VERSION) {
+            decodeLandsOnly(element)
+        } else {
+            decodeBoth(element, withIngresoCategory = version == VERSION)
+        }
     }
 
     private fun decodeLandsOnly(element: JsonElement): LandBackupDecodeResult {
@@ -187,7 +194,7 @@ object LandBackupFormat {
         return LandBackupDecodeResult.Valid(snapshot, cuaderno = null)
     }
 
-    private fun decodeBoth(element: JsonElement): LandBackupDecodeResult {
+    private fun decodeBoth(element: JsonElement, withIngresoCategory: Boolean): LandBackupDecodeResult {
         val file = runCatching {
             strictJson.decodeFromJsonElement(PortableLandBackupFile.serializer(), element)
         }.getOrNull() ?: return invalid(LandBackupProblem.DAMAGED)
@@ -199,7 +206,7 @@ object LandBackupFormat {
         if (cuadernoChecksum != cuadernoChecksumOf(cuadernoElement)) {
             return invalid(LandBackupProblem.DAMAGED)
         }
-        val cuaderno = CuadernoBackupFormat.fromJson(cuadernoElement)
+        val cuaderno = CuadernoBackupFormat.fromJson(cuadernoElement, withIngresoCategory)
             ?: return invalid(LandBackupProblem.INVALID_CONTENT)
         if (cuaderno.toSnapshotOrNull() == null) return invalid(LandBackupProblem.INVALID_CONTENT)
         val snapshot = file.lands.toSnapshotOrNull() ?: return invalid(LandBackupProblem.INVALID_CONTENT)

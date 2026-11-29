@@ -25,9 +25,10 @@ internal data class IngresoFormValidation(
     val dateProblem: RecordDateProblem?,
     val amountCents: Long?,
     val amountProblem: CuadernoFieldProblem?,
+    val categoryKnown: Boolean = true,
 ) {
     val isValid: Boolean
-        get() = date != null && amountCents != null && amountProblem == null
+        get() = date != null && amountCents != null && amountProblem == null && categoryKnown
 
     val hasFieldProblem: Boolean get() = !isValid
 }
@@ -47,6 +48,7 @@ internal data class IngresoFormState(
     val day: String = "",
     val month: String = "",
     val year: String = "",
+    val category: String = DEFAULT_INGRESO_CATEGORY_ID,
     val amount: String = "",
     val showProblems: Boolean = false,
     val storageFailed: Boolean = false,
@@ -71,6 +73,7 @@ internal data class IngresoFormState(
             dateProblem = (date as? ParsedRecordDate.Invalid)?.problem,
             amountCents = (amountParsed as? ParsedCuadernoNumber.Present)?.value?.takeIf { it >= 1 },
             amountProblem = (amountParsed as? ParsedCuadernoNumber.Invalid)?.problem,
+            categoryKnown = BUILT_IN_INGRESO_CATEGORIES.any { it.id == category },
         )
     }
 
@@ -81,6 +84,7 @@ internal data class IngresoFormState(
             campaignId = campaignId,
             landId = landId,
             date = requireNotNull(valid.date) { "A valid ingreso needs its date" },
+            categoryId = category,
             amount = amount.trim(),
         )
     }
@@ -100,6 +104,9 @@ internal data class IngresoFormState(
             campaigns = campaigns,
             selected = selected,
             includeNew = campaignCreationChoice(today),
+            day = today.day.toString(),
+            month = today.month.toString(),
+            year = today.year.toString(),
         )
 
         /** Every stored value prefilled exactly, so an edit changes only what the person changes. */
@@ -121,6 +128,7 @@ internal data class IngresoFormState(
                 day = ingreso.date.day.toString(),
                 month = ingreso.date.month.toString(),
                 year = ingreso.date.year.toString(),
+                category = ingreso.categoryId,
                 amount = centsInputText(ingreso.amountCents),
             )
         }
@@ -133,6 +141,7 @@ internal sealed interface IngresoFormAction {
     data class DayChanged(val value: String) : IngresoFormAction
     data class MonthChanged(val value: String) : IngresoFormAction
     data class YearChanged(val value: String) : IngresoFormAction
+    data class CategorySelected(val categoryId: String) : IngresoFormAction
     data class AmountChanged(val value: String) : IngresoFormAction
     data object Save : IngresoFormAction
 }
@@ -162,6 +171,12 @@ internal fun IngresoFormState.reduce(action: IngresoFormAction): IngresoFormStat
 
     is IngresoFormAction.YearChanged -> copy(
         year = action.value,
+        showProblems = false,
+        storageFailed = false,
+    )
+
+    is IngresoFormAction.CategorySelected -> copy(
+        category = action.categoryId,
         showProblems = false,
         storageFailed = false,
     )

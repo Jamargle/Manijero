@@ -19,6 +19,7 @@ import com.jamarglex.manijero.design.ManijeroCard
 import com.jamarglex.manijero.design.ManijeroCardTone
 import com.jamarglex.manijero.design.ManijeroIcon
 import com.jamarglex.manijero.design.ManijeroSectionHeader
+import com.jamarglex.manijero.design.ManijeroTopBarAction
 import com.jamarglex.manijero.theme.ManijeroIconSize
 import com.jamarglex.manijero.theme.ManijeroLayout
 import com.jamarglex.manijero.theme.ManijeroSpacing
@@ -27,10 +28,19 @@ import manijero.shared.generated.resources.dat_link_heading
 import manijero.shared.generated.resources.dat_link_open
 import manijero.shared.generated.resources.dat_link_open_description
 import manijero.shared.generated.resources.dat_link_open_failed
+import manijero.shared.generated.resources.dat_link_top_bar_label
 import manijero.shared.generated.resources.dat_link_responsibility
 import manijero.shared.generated.resources.dat_link_what
 import manijero.shared.generated.resources.ic_external_link
 import org.jetbrains.compose.resources.stringResource
+
+/** Builds the one top-bar entry for the reviewed DAT address and its accessible name. */
+@Composable
+internal fun datTopBarAction(onOpen: () -> Unit): ManijeroTopBarAction = ManijeroTopBarAction(
+    label = stringResource(Res.string.dat_link_top_bar_label),
+    description = stringResource(Res.string.dat_link_open_description),
+    onClick = onOpen,
+)
 
 /**
  * The Junta de Andalucía's telematic DAT tool, reviewed on 2026-11-28 (procedure 11839). Only this

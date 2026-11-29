@@ -130,9 +130,11 @@ internal fun ingresoDraft(
     campaignId: String,
     landId: String = "land-1",
     amount: String = "500,00",
+    categoryId: String = "venta_aceituna",
 ): IngresoDraft = IngresoDraft(
     campaignId = campaignId,
     landId = landId,
     date = CuadernoDate(2027, 1, 20),
+    categoryId = categoryId,
     amount = amount,
 )

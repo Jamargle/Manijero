@@ -9,25 +9,32 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.platform.UriHandler
 import androidx.compose.ui.semantics.LiveRegionMode
-import androidx.compose.ui.semantics.SemanticsNode
 import androidx.compose.ui.semantics.SemanticsProperties
-import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.isHeading
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
-import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.coverage.CoverageScreen
+import com.jamarglex.manijero.App
+import com.jamarglex.manijero.cuaderno.CuadernoClock
+import com.jamarglex.manijero.cuaderno.CuadernoDate
+import com.jamarglex.manijero.cuaderno.MemoryCuadernoStorage
+import com.jamarglex.manijero.cuaderno.testCuadernoRepository
 import com.jamarglex.manijero.cuaderno.ui.EntregasListScreen
+import com.jamarglex.manijero.lands.LandDraft
+import com.jamarglex.manijero.lands.LandRepository
+import com.jamarglex.manijero.lands.LandStorage
 import com.jamarglex.manijero.screenshots.EntregasScreenshotFixtures
 import com.jamarglex.manijero.theme.ManijeroTheme
 import kotlin.test.Test
@@ -64,23 +71,50 @@ class DatLinkInteractionTest {
         }
     }
 
-    private fun entregasHarness(handler: UriHandler, rows: Boolean = true): @Composable () -> Unit = {
+    private class MemoryLandStorage : LandStorage {
+        private var snapshot: String? = null
+        override fun read(): String? = snapshot
+        override fun write(value: String) { snapshot = value }
+    }
+
+    private fun entregasHarness(rows: Boolean = true): @Composable () -> Unit = {
         ManijeroTheme(darkTheme = false) {
-            CompositionLocalProvider(LocalUriHandler provides handler) {
-                EntregasListScreen(
-                    state = if (rows) {
-                        EntregasScreenshotFixtures.list
-                    } else {
-                        EntregasScreenshotFixtures.list.copy(
-                            rows = emptyList(),
-                            kgTotalGrams = null,
-                            litresTenthsOfKnown = null,
-                            pendingPruebas = 0,
-                            oldestPendingId = null,
-                        )
-                    },
-                    onAction = {},
-                )
+            EntregasListScreen(
+                state = if (rows) {
+                    EntregasScreenshotFixtures.list
+                } else {
+                    EntregasScreenshotFixtures.list.copy(
+                        rows = emptyList(),
+                        kgTotalGrams = null,
+                        litresTenthsOfKnown = null,
+                        pendingPruebas = 0,
+                        oldestPendingId = null,
+                    )
+                },
+                onAction = {},
+            )
+        }
+    }
+
+    private fun appHarness(
+        handler: UriHandler,
+        landsAvailable: Boolean = true,
+        cuadernoAvailable: Boolean = true,
+    ): @Composable () -> Unit {
+        val lands = if (landsAvailable) {
+            LandRepository(MemoryLandStorage()).also { repository ->
+                repository.create(LandDraft("Los Olivos", "El Llano"), now = 1)
+            }
+        } else {
+            null
+        }
+        val cuaderno = if (cuadernoAvailable) testCuadernoRepository(MemoryCuadernoStorage()) else null
+        val clock = if (cuadernoAvailable) CuadernoClock { CuadernoDate(2026, 11, 29) } else null
+        return {
+            ManijeroTheme(darkTheme = false) {
+                CompositionLocalProvider(LocalUriHandler provides handler) {
+                    App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
+                }
             }
         }
     }
@@ -107,7 +141,7 @@ class DatLinkInteractionTest {
     }
 
     private fun ComposeUiTest.openDatTool() {
-        onNodeWithContentDescription(openDescription).performScrollTo().performClick()
+        onNodeWithContentDescription(openDescription).performClick()
     }
 
     @Test
@@ -120,10 +154,10 @@ class DatLinkInteractionTest {
     }
 
     @Test
-    fun theButtonGivesThePlatformHandlerExactlyTheReviewedAddressOnce() =
+    fun theCuadernoTabBadgeGivesThePlatformHandlerExactlyTheReviewedAddressOnce() =
         runDesktopComposeUiTest(width = 900, height = 1900) {
             val handler = FakeUriHandler()
-            setContent(entregasHarness(handler))
+            setContent(appHarness(handler))
 
             openDatTool()
 
@@ -131,10 +165,24 @@ class DatLinkInteractionTest {
         }
 
     @Test
+    fun theBadgeIsPresentOnBothTabsAndAbsentOnADetailRoute() =
+        runDesktopComposeUiTest(width = 900, height = 1900) {
+            setContent(appHarness(FakeUriHandler()))
+
+            onAllNodesWithContentDescription(openDescription).assertCountEquals(1)
+            onNodeWithText("Mis terrenos").performClick()
+            onAllNodesWithContentDescription(openDescription).assertCountEquals(1)
+
+            onNodeWithContentDescription("Editar el terreno «Los Olivos»").performClick()
+            onNodeWithText("DAT").assertDoesNotExist()
+            onNodeWithContentDescription(openDescription).assertDoesNotExist()
+        }
+
+    @Test
     fun aRefusedOpenSaysHowToOpenItByHandAndKeepsTheButton() =
         runDesktopComposeUiTest(width = 900, height = 1900) {
             val handler = FakeUriHandler().apply { refusing = true }
-            setContent(entregasHarness(handler))
+            setContent(appHarness(handler))
 
             openDatTool()
 
@@ -150,7 +198,7 @@ class DatLinkInteractionTest {
     fun aLaterSuccessfulOpenClearsTheFailureLine() =
         runDesktopComposeUiTest(width = 900, height = 1900) {
             val handler = FakeUriHandler().apply { refusing = true }
-            setContent(entregasHarness(handler))
+            setContent(appHarness(handler))
 
             openDatTool()
             onNodeWithText(failure).assertExists()
@@ -183,39 +231,27 @@ class DatLinkInteractionTest {
         }
 
     @Test
-    fun theCardIsTheLastBlockOnAceitunaEntregadaAndCarriesNoFigure() =
+    fun entregasEndsWithItsOwnPrimaryActionAndHasNoDatBlock() =
         runDesktopComposeUiTest(width = 900, height = 1900) {
-            setContent(entregasHarness(FakeUriHandler()))
+            setContent(entregasHarness())
 
-            val cardTop = onNodeWithText(heading).fetchSemanticsNode().boundsInRoot.top
-            val cardBottom = onNodeWithContentDescription(openDescription).fetchSemanticsNode().boundsInRoot.bottom
             val addBottom = onNodeWithText("Apuntar una entrega").fetchSemanticsNode().boundsInRoot.bottom
             val totalBottom = onNodeWithText("Has entregado", substring = true).fetchSemanticsNode().boundsInRoot.bottom
 
-            assertTrue(cardTop > addBottom, "the card is below the primary action")
-            assertTrue(cardTop > totalBottom, "the card is below the totals card")
-
-            val cardTexts = onRoot(useUnmergedTree = true)
-                .fetchSemanticsNode()
-                .textsWithin(cardTop, cardBottom)
-            assertTrue(heading in cardTexts, "the traversal reaches the card: $cardTexts")
-            assertTrue(what in cardTexts, "the traversal reaches the card's paragraph")
-            assertTrue(
-                cardTexts.none { text -> text.any(Char::isDigit) || text.contains("€") || text.contains("kg") },
-                "the card carries no figure, count, or date: $cardTexts",
-            )
+            assertTrue(addBottom > totalBottom, "the primary action follows the totals")
+            onNodeWithText(heading).assertDoesNotExist()
+            onNodeWithText(open).assertDoesNotExist()
+            onNodeWithContentDescription(openDescription).assertDoesNotExist()
         }
 
     @Test
-    fun theCardIsAlsoTheLastBlockWhenThereAreNoEntregas() =
+    fun emptyEntregasHasNoDatBlock() =
         runDesktopComposeUiTest(width = 900, height = 1600) {
-            setContent(entregasHarness(FakeUriHandler(), rows = false))
+            setContent(entregasHarness(rows = false))
 
             onNodeWithText("Todavía no hay entregas", substring = true).assertExists()
-            onNodeWithText(heading).assertExists()
-            val cardTop = onNodeWithText(heading).fetchSemanticsNode().boundsInRoot.top
-            val addBottom = onNodeWithText("Apuntar una entrega").fetchSemanticsNode().boundsInRoot.bottom
-            assertTrue(cardTop > addBottom, "the empty state also ends with the card")
+            onNodeWithText(heading).assertDoesNotExist()
+            onNodeWithContentDescription(openDescription).assertDoesNotExist()
         }
 
     @Test
@@ -264,15 +300,4 @@ class DatLinkInteractionTest {
             onNodeWithText(failure).assertDoesNotExist()
             assertEquals(listOf(DAT_TOOL_URL), handler.opened)
         }
-}
-
-/** The visible texts of every node fully inside the [top]–[bottom] band of the card. */
-private fun SemanticsNode.textsWithin(top: Float, bottom: Float): List<String> {
-    val texts = mutableListOf<String>()
-    val own = boundsInRoot
-    if (own.height > 0f && own.top >= top - 1f && own.bottom <= bottom + 1f) {
-        config.getOrNull(SemanticsProperties.Text)?.forEach { texts += it.text }
-    }
-    children.forEach { texts += it.textsWithin(top, bottom) }
-    return texts
 }

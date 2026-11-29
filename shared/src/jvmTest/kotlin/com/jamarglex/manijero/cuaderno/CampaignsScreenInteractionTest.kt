@@ -34,6 +34,8 @@ class CampaignsScreenInteractionTest {
     fun theCampaignsRowNeedsBothTheStoreAndTheClock() =
         runDesktopComposeUiTest(width = 900, height = 1400) {
             val repository = testCuadernoRepository(MemoryCuadernoStorage())
+            // Deliberately omit the date source to pin the independent Campañas-row gate. Production
+            // Android and Desktop hosts always inject this alongside the repository.
             setContent { App(cuadernoRepository = repository) }
 
             onNodeWithText("Ajustes").performClick()

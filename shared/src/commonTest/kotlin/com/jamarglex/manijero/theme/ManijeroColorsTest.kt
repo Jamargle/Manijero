@@ -234,6 +234,7 @@ class ManijeroColorsTest {
         pair("onSurfaceVariant on surfaceContainerHighest", light.onSurfaceVariant, light.surfaceContainerHighest, 7.20),
         pair("onSurfaceVariant on surfaceDim", light.onSurfaceVariant, light.surfaceDim, 6.63),
         pair("onPrimary on primary", light.onPrimary, light.primary, 10.68),
+        pair("DAT label on primary", light.onPrimary, light.primary, 10.68),
         pair("onPrimaryContainer on primaryContainer", light.onPrimaryContainer, light.primaryContainer, 4.56),
         pair("secondary on background", light.secondary, light.background, 6.14),
         pair("onSecondary on secondary", light.onSecondary, light.secondary, 6.45),
@@ -268,6 +269,7 @@ class ManijeroColorsTest {
         pair("outlineVariant on surfaceContainerHighest", light.outlineVariant, light.surfaceContainerHighest, 3.33),
         pair("outlineVariant on surfaceDim", light.outlineVariant, light.surfaceDim, 3.07),
         pair("primary on background", light.primary, light.background, 10.18),
+        pair("DAT pill on surfaceContainerLowest", light.primary, light.surfaceContainerLowest, 10.68),
         pair("error on background", light.error, light.background, 6.16),
     )
 
@@ -283,6 +285,7 @@ class ManijeroColorsTest {
         pair("onSurfaceVariant on surfaceVariant", dark.onSurfaceVariant, dark.surfaceVariant, 7.26),
         pair("onSurfaceVariant on surfaceContainerHighest", dark.onSurfaceVariant, dark.surfaceContainerHighest, 6.00),
         pair("onPrimary on primary", dark.onPrimary, dark.primary, 6.73),
+        pair("DAT label on primary", dark.onPrimary, dark.primary, 6.73),
         pair("primary on background", dark.primary, dark.background, 6.91),
         pair("onPrimaryContainer on primaryContainer", dark.onPrimaryContainer, dark.primaryContainer, 9.10),
         pair("secondary on background", dark.secondary, dark.background, 10.75),
@@ -313,6 +316,7 @@ class ManijeroColorsTest {
         pair("outlineVariant on surfaceContainerHigh", dark.outlineVariant, dark.surfaceContainerHigh, 3.73),
         pair("outlineVariant on surfaceContainerHighest", dark.outlineVariant, dark.surfaceContainerHighest, 3.03),
         pair("outlineVariant on surfaceDim", dark.outlineVariant, dark.surfaceDim, 4.92),
+        pair("DAT pill on surfaceContainerLowest", dark.primary, dark.surfaceContainerLowest, 7.24),
     )
 
     private fun pair(name: String, foreground: Color, background: Color, documentedRatio: Double) =

@@ -378,6 +378,9 @@ internal data class GastoFormState(
             categories = categories,
             selected = selected,
             includeNew = campaignCreationChoice(today),
+            day = today.day.toString(),
+            month = today.month.toString(),
+            year = today.year.toString(),
             productLines = listOf(ProductLineFormState()),
         )
 

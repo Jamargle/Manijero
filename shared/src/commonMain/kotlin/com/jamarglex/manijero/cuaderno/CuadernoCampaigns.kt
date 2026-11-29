@@ -41,13 +41,13 @@ sealed interface CampaignFit {
 }
 
 /**
- * The choice a screen starts with for [today]: the campaña whose dates contain today, else the one
- * carrying today's March label, else today's March draft (not created here).
+ * The choice a screen starts with for [today]: the campaña whose dates contain today, else the
+ * newest stored one by label, else today's March draft (not created here).
  */
 fun advisedChoice(campaigns: List<Campaña>, today: CuadernoDate): CampaignChoice =
     when (val advice = adviseCampaign(campaigns, today)) {
         is CampaignAdvice.Containing -> CampaignChoice.Stored(advice.campaign)
-        is CampaignAdvice.SameLabel -> CampaignChoice.Stored(advice.campaign)
+        is CampaignAdvice.Newest -> CampaignChoice.Stored(advice.campaign)
         is CampaignAdvice.Suggested -> CampaignChoice.New(
             label = advice.label,
             start = advice.start,

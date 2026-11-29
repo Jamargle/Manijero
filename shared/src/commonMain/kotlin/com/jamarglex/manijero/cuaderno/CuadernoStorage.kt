@@ -10,7 +10,7 @@ package com.jamarglex.manijero.cuaderno
 const val MAX_AUTOMATIC_CUADERNO_SNAPSHOTS: Int = 3
 
 /**
- * The primary cuaderno aggregate: one encoded `cuaderno-store-v1` value.
+ * The primary cuaderno aggregate: one encoded `cuaderno-store-v2` value.
  *
  * Implementations are local storage only. A write that the device refuses must throw instead of
  * returning, so no caller can report a save that did not happen.
@@ -75,12 +75,12 @@ class CuadernoStoreUnreadableException :
     Exception("The local cuaderno store and its automatic copies are unreadable")
 
 /**
- * One automatic copy: integrity metadata plus one complete `cuaderno-store-v1` aggregate.
+ * One automatic copy: integrity metadata plus one complete `cuaderno-store-v2` aggregate.
  *
  * ```text
  * manijero-cuaderno-snapshot-1
  * checksum=<FNV-1a 64 of everything after this line>
- * cuaderno-store-v1
+ * cuaderno-store-v2
  * campaigns
  * …
  * ```

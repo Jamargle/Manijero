@@ -69,7 +69,7 @@ class CuadernoDateTest {
     }
 
     @Test
-    fun advice_prefers_a_containing_campaign_then_the_march_label_then_a_draft() {
+    fun advice_prefers_a_containing_campaign_then_the_newest_label_then_a_draft() {
         val adjusted = Campaña(
             id = "campaign-0",
             label = "2025/2026",
@@ -89,8 +89,12 @@ class CuadernoDateTest {
             adviseCampaign(campaigns, CuadernoDate(2026, 1, 10)),
         )
         assertEquals(
-            CampaignAdvice.SameLabel(march),
+            CampaignAdvice.Newest(march),
             adviseCampaign(campaigns, CuadernoDate(2026, 10, 1)),
+        )
+        assertEquals(
+            CampaignAdvice.Newest(march),
+            adviseCampaign(campaigns.reversed(), CuadernoDate(2027, 3, 1)),
         )
         assertEquals(
             CampaignAdvice.Suggested(
@@ -98,7 +102,23 @@ class CuadernoDateTest {
                 start = CuadernoDate(2027, 3, 1),
                 end = CuadernoDate(2028, 2, 29),
             ),
-            adviseCampaign(campaigns, CuadernoDate(2027, 3, 1)),
+            adviseCampaign(emptyList(), CuadernoDate(2027, 3, 1)),
+        )
+    }
+
+    @Test
+    fun a_containing_campaign_wins_over_a_newer_label() {
+        val current = Campaña("campaign-0", "2026/2027", CuadernoDate(2026, 3, 1), CuadernoDate(2027, 2, 28))
+        val next = Campaña("campaign-1", "2027/2028", CuadernoDate(2027, 3, 1), CuadernoDate(2028, 2, 29))
+
+        assertEquals(
+            CampaignAdvice.Containing(current),
+            adviseCampaign(listOf(current, next), CuadernoDate(2026, 11, 29)),
+        )
+        val old = Campaña("campaign-2", "2025/2026", CuadernoDate(2025, 3, 1), CuadernoDate(2026, 2, 28))
+        assertEquals(
+            CampaignAdvice.Newest(next),
+            adviseCampaign(listOf(next, old), CuadernoDate(2026, 11, 29)),
         )
     }
 

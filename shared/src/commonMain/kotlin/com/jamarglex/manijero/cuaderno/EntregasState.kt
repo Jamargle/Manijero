@@ -70,7 +70,8 @@ internal data class EntregaFormValidation(
  *
  * Every typed value is kept verbatim, so a refused save never loses what the person wrote. [today]
  * is the injected day and [campaigns] is the store's current list; no clock is read and no store is
- * touched here. [origin] has no default: an origin is never assumed.
+ * touched here. A new form opens on today and on `Vuelo`; an edit shows exactly the stored values,
+ * and [origin] stays `null` only when the person has not chosen one.
  */
 internal data class EntregaFormState(
     val landId: String,
@@ -149,6 +150,10 @@ internal data class EntregaFormState(
             campaigns = campaigns,
             selected = selected,
             includeNew = campaignCreationChoice(today),
+            day = today.day.toString(),
+            month = today.month.toString(),
+            year = today.year.toString(),
+            origin = EntregaOrigin.VUELO,
         )
 
         /** Every stored value prefilled exactly, so an edit changes only what the person changes. */

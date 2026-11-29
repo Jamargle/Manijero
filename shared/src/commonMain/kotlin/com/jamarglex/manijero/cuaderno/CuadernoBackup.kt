@@ -9,7 +9,7 @@ import kotlinx.serialization.json.JsonElement
  * entregas, and ingresos in their stored order.
  *
  * This is the **external** contract of the cuaderno, deliberately separate from the private
- * `cuaderno-store-v1` codec: the private store may change shape without breaking files people keep.
+ * `cuaderno-store-v2` codec: the private store may change shape without breaking files people keep.
  * It holds no chat history, request log, device identifier, or service data, and no derived figure —
  * every total is computed from these values again on each read.
  *
@@ -141,11 +141,13 @@ data class CuadernoBackup(
                     campaignId = portable.campaignId,
                     landId = portable.landId,
                     date = requireNotNull(CuadernoDate.parse(portable.date)),
+                    categoryId = portable.categoryId,
                     amountCents = portable.amountCents,
                 )
             }.getOrNull() ?: return null
             if (!ids.add(ingreso.id)) return null
             if (ingreso.campaignId !in campaignIds) return null
+            if (BUILT_IN_INGRESO_CATEGORIES.none { it.id == ingreso.categoryId }) return null
             ingresos += ingreso
         }
 
@@ -212,6 +214,7 @@ data class CuadernoBackup(
                     campaignId = ingreso.campaignId,
                     landId = ingreso.landId,
                     date = ingreso.date.toIsoString(),
+                    categoryId = ingreso.categoryId,
                     amountCents = ingreso.amountCents,
                 )
             },
@@ -309,6 +312,7 @@ data class PortableIngreso(
     val landId: String,
     val date: String,
     val amountCents: Long,
+    val categoryId: String = DEFAULT_INGRESO_CATEGORY_ID,
 )
 
 /**
@@ -333,9 +337,16 @@ internal object CuadernoBackupFormat {
      * The portable cuaderno [element] holds, or `null` when it is not exactly one: an unknown key, a
      * missing one of the five lists, or any wrong value type refuses the whole section.
      */
-    fun fromJson(element: JsonElement): CuadernoBackup? {
+    fun fromJson(element: JsonElement, withIngresoCategory: Boolean = true): CuadernoBackup? {
         val root = element as? kotlinx.serialization.json.JsonObject ?: return null
         if (root.keys != sectionKeys) return null
+        // `version: 3` writes the category on every ingreso; `version: 2` never had the key, so one
+        // that appears (or goes missing) is a file of neither shape.
+        val ingresos = root["ingresos"] as? kotlinx.serialization.json.JsonArray ?: return null
+        val allCarry = ingresos.all { (it as? kotlinx.serialization.json.JsonObject)?.containsKey("categoryId") == true }
+        val noneCarry = ingresos.none { (it as? kotlinx.serialization.json.JsonObject)?.containsKey("categoryId") == true }
+        if (withIngresoCategory && !allCarry) return null
+        if (!withIngresoCategory && !noneCarry) return null
         return runCatching {
             strictJson.decodeFromJsonElement(CuadernoBackup.serializer(), element)
         }.getOrNull()

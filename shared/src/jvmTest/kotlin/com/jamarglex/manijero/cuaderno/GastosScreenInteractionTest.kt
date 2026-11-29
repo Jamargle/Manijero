@@ -97,7 +97,7 @@ class GastosScreenInteractionTest {
 
                 onNodeWithContentDescription("Volver").performClick()
 
-                onNodeWithContentDescription("Añadir terreno").assertExists()
+                onNodeWithText("Cuaderno de campaña").assertExists()
                 onNodeWithContentDescription("Gastos de El Llano").assertExists()
             } finally {
                 directory.toFile().deleteRecursively()

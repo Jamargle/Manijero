@@ -16,7 +16,7 @@ Use these terms consistently across product and engineering documents. This is a
 | Land search | Text-only local filter of the saved lands over name, zone, municipality, variety (or custom `Otra` text), water regime and production method; never measures, ids, notes or timestamps, and it neither ranks nor reorders |
 | Water regime | Whether a land is dryland, irrigated, mixed, or not yet known |
 | Production method | Whether production is conventional, organic, mixed, or not yet known |
-| Campaña | The agricultural year the cuaderno groups records by; by default March to March, with its dates adjustable per campaña |
+| Campaña | The agricultural year the cuaderno groups records by; by default March to March, with its dates adjustable per campaña. Every screen starts on the campaña containing today, else the newest stored by label, else today's March draft |
 | Cuaderno | The per-land record of expenses, olive deliveries, and money received, with its campaña totals |
 | Gasto | One dated expense under one category, on the whole operation (general) or with its land, optionally carrying a direct amount, product lines, and jornales; at least one of those must exist |
 | Gasto general | An expense that belongs to no single land, such as shared machinery, tracks, or repairs; it counts only in the all-lands totals |
@@ -25,7 +25,7 @@ Use these terms consistently across product and engineering documents. This is a
 | Vuelo / Suelo | Olives picked from the tree (vuelo) versus collected from the ground (suelo) |
 | Prueba (rendimiento) | The oil yield the cooperative reports as a percentage of oil per kg of olives; unknown until it arrives and never estimated by the app |
 | Litros de aceite | The oil equivalent of an entrega: weight times rendimiento; absent while the prueba is pending |
-| Ingreso | One amount of money received for a land's olives in a campaña; recorded separately from entregas, and several are allowed |
+| Ingreso | One amount of money received for a land in a campaña, with one of seven built-in categories (`Venta de aceituna` first; custom categories are expense-only); recorded separately from entregas, and several are allowed |
 | Rentabilidad | An estimate only: total income minus total expenses in euros, always shown beside both totals |
 | PAC | Common Agricultural Policy of the European Union |
 | PEPAC | Spain's Strategic Plan for the PAC |

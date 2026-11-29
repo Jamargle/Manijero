@@ -3,6 +3,7 @@ package com.jamarglex.manijero.cuaderno
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -77,6 +78,30 @@ class CuadernoAutomaticCopiesTest {
         val partial = CuadernoStoreFormat.encode(CuadernoSnapshot(gastos = listOf(danglingGasto)))
         assertEquals(0, CuadernoStoreFormat.decode(partial)?.gastos?.size)
         assertNull(CuadernoSnapshotFormat.unwrap(CuadernoSnapshotFormat.wrap(partial)))
+    }
+
+    @Test
+    fun a_v1_copy_and_a_v2_copy_are_both_readable_after_the_upgrade() {
+        val v1Store = listOf(
+            "cuaderno-store-v1",
+            "campaigns",
+            "campaign-0|2026/2027|2026-03-01|2027-02-28",
+            "categories",
+            "gastos",
+            "entregas",
+            "ingresos",
+            "ingreso-0|campaign-0|land-1|2027-01-20|50000",
+        ).joinToString("\n")
+        val v2Snapshot = assertNotNull(CuadernoStoreFormat.decode(v1Store))
+        val v2Store = CuadernoStoreFormat.encode(v2Snapshot)
+
+        val fromV1 = assertNotNull(CuadernoSnapshotFormat.unwrap(CuadernoSnapshotFormat.wrap(v1Store)))
+        val fromV2 = assertNotNull(CuadernoSnapshotFormat.unwrap(CuadernoSnapshotFormat.wrap(v2Store)))
+
+        assertEquals(DEFAULT_INGRESO_CATEGORY_ID, fromV1.ingresos.single().categoryId)
+        assertEquals(fromV1, fromV2)
+        val skipped = v1Store.replace("|50000", "|no-es-un-numero")
+        assertNull(CuadernoSnapshotFormat.unwrap(CuadernoSnapshotFormat.wrap(skipped)), "a skipped record still refuses the copy")
     }
 
     @Test

@@ -36,7 +36,7 @@ Do not over-claim.
   is lexical and Spanish-only, not entailment: it rejects some correct paraphrases (ranges, an
   added year), checks only day/week/month/year durations and `por ciento`, and its effect on the
   local model's verified-draft rate is unmeasured.
-- The 108 screenshot baselines (58 Desktop, 50 Android) are local host-rendered pixel checks, not
+- The 116 screenshot baselines (62 Desktop, 54 Android) are local host-rendered pixel checks, not
   device, accessibility, usability, or iOS evidence. The procedure and limits are in
   [`docs/screenshot-regression.md`](../screenshot-regression.md). At 2× text, compact navigation
   labels wrap mid-word; on the compact chat screen, `Preguntar` may need a short scroll. At 2× text a
@@ -245,8 +245,9 @@ Do not over-claim.
   cuaderno untouched. Fields store whole `Long` units and accept comma or dot with
   half-away-from-zero rounding; dates are not constrained to their campaña. Acceptance used
   automated tests and host-rendered screenshots: no owner walkthrough, real Android/Desktop device,
-  screen-reader, or file-picker run was done. `dat_link` only opens the Junta de Andalucía's official
-  DAT tool in the browser (address reviewed 2026-11-28); the app never creates, signs, stores,
-  validates, or files a DAT, and a moved Junta page breaks the button until the constant is
+  screen-reader, or file-picker run was done. `dat_topbar_access` adds a one-tap pill in `Mis
+  terrenos` and `Cuaderno`; `Ayuda` keeps its explanation card. Both shortcuts open the Junta de
+  Andalucía's official DAT tool in the browser (address reviewed 2026-11-28); the app never creates,
+  signs, stores, validates, or files a DAT, and a moved Junta page breaks both until the constant is
   re-pinned. See the [local store spec](../specs/cuaderno_local_store.md) and
   [backup spec](../specs/cuaderno_backup.md).

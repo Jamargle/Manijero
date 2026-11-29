@@ -346,17 +346,35 @@ class GastosStateTest {
     }
 
     @Test
-    fun aNewFormOffersTheMarchCampaignAndStartsBlank() {
+    fun aNewFormOffersTheMarchCampaignAndStartsOnToday() {
         val new = form(selected = null)
 
         assertNotNull(new.includeNew)
         assertEquals("2026/2027", new.includeNew?.label)
-        assertEquals("", new.day)
-        assertEquals("", new.month)
-        assertEquals("", new.year)
+        assertEquals("29", new.day)
+        assertEquals("11", new.month)
+        assertEquals("2026", new.year)
         assertNull(new.category)
         assertEquals("", new.amount)
         assertEquals(1, new.productLines.size)
         assertTrue(new.validation().hasFieldProblem, "nothing typed yet is never valid")
+    }
+
+    @Test
+    fun theBuiltInCategoriesAreTheEighteenApprovedOnesInOrderAndTheSevenOldIdsStillResolve() {
+        assertEquals(
+            listOf(
+                "Recolección", "Riegos", "Fitosanitarios", "Abonos", "Poda", "Combustible", "Transporte",
+                "Maquinaria y reparaciones", "Mantenimiento del terreno", "Seguros", "Impuestos y tasas",
+                "Cuotas (cooperativa, almazara, asociación)", "Asesoría y servicios profesionales",
+                "Energía y electricidad", "Materiales y herramientas", "Análisis (suelo y aceite)",
+                "Alquiler de tierras", "Otros",
+            ),
+            BUILT_IN_GASTO_CATEGORIES.map { it.label },
+        )
+        val ids = BUILT_IN_GASTO_CATEGORIES.map { it.id }
+        assertEquals(ids.size, ids.toSet().size)
+        listOf("recoleccion", "riegos", "fitosanitarios", "abonos", "poda", "combustible", "otros")
+            .forEach { assertTrue(it in ids, it) }
     }
 }

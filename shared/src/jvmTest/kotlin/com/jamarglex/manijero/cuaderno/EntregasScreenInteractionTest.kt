@@ -158,6 +158,27 @@ class EntregasScreenInteractionTest {
         }
 
     @Test
+    fun aNewDeliveryOpensOnTodayAndVueloSoOnlyTheKilosAreTyped() =
+        runDesktopComposeUiTest(width = 900, height = 1700) {
+            val repository = seededRepository()
+            val controller = entregasController(repository)
+            controller.open("land-1", "El Llano")
+            setContent(entregasHarness(controller))
+
+            onNodeWithText("Apuntar una entrega").performClick()
+            val form = checkNotNull(controller.formState)
+            assertEquals(Triple("29", "11", "2026"), Triple(form.day, form.month, form.year))
+            assertEquals(EntregaOrigin.VUELO, form.origin)
+            onNodeWithText("Kilos").performScrollTo().performTextReplacement("500")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+
+            onNodeWithText("Entrega guardada.").assertExists()
+            val saved = repository.snapshot().entregas.single()
+            assertEquals(CuadernoDate(2026, 11, 29), saved.date)
+            assertEquals(EntregaOrigin.VUELO, saved.origin)
+        }
+
+    @Test
     fun aKnownPruebaPreviewsItsLitresBeforeSavingAndKeepsThem() =
         runDesktopComposeUiTest(width = 900, height = 1700) {
             val repository = seededRepository()
@@ -181,7 +202,7 @@ class EntregasScreenInteractionTest {
         }
 
     @Test
-    fun aMissingOriginAndWeightAreEachNamedAndNothingIsWritten() =
+    fun aMissingWeightIsNamedAndNothingIsWrittenWhileTheOriginStaysOnVuelo() =
         runDesktopComposeUiTest(width = 900, height = 1700) {
             val repository = seededRepository()
             val controller = entregasController(repository)
@@ -193,8 +214,9 @@ class EntregasScreenInteractionTest {
             onNodeWithText("Guardar").performScrollTo().performClick()
 
             onNodeWithText("Revisa los datos marcados.").assertExists()
-            onNodeWithText("Elige si es del vuelo o del suelo.").assertExists()
+            onNodeWithText("Elige si es del vuelo o del suelo.").assertDoesNotExist()
             onNodeWithText("Falta el peso en kilos.").assertExists()
+            assertEquals(EntregaOrigin.VUELO, controller.formState?.origin)
             assertEquals("3", controller.formState?.day)
             assertTrue(repository.snapshot().entregas.isEmpty(), "a refused save writes nothing")
         }
@@ -396,7 +418,7 @@ class EntregasScreenInteractionTest {
             val campaignId = repository.campaignId()
             repository.createIngreso(ingresoDraft(campaignId, amount = "500,00"))
             repository.createIngreso(
-                IngresoDraft(campaignId, "land-1", CuadernoDate(2027, 2, 3), "1200,00"),
+                IngresoDraft(campaignId, "land-1", CuadernoDate(2027, 2, 3), "venta_aceituna", "1200,00"),
             )
             repository.createEntrega(entregaDraft(campaignId, rendimiento = "21,5"))
             val entregasBefore = repository.snapshot().entregas

@@ -20,13 +20,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                 )
             }
         }
@@ -43,13 +37,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                 )
             }
         }
@@ -66,13 +54,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                 )
             }
         }
@@ -89,13 +71,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                 )
             }
         }
@@ -116,13 +92,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                 )
             }
         }
@@ -142,13 +112,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                 )
             }
         }
@@ -169,13 +133,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -193,13 +151,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -217,13 +169,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -241,13 +187,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
-                    onOpenResumen = {},
-                    onOpenEntregas = {},
-                    onOpenIngresos = {},
-                    onOpenGastos = {},
-                    allLands = AllLandsScreenshotFixtures.card,
-                    onOpenAllLands = {},
-                    onSelectAllLandsCampaign = {},
+                    onOpenCuaderno = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }

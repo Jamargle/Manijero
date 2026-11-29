@@ -42,7 +42,7 @@ data class Campaña(val id: String, val label: String, val start: CuadernoDate, 
         get() = start != labelYears.defaultStart || end != labelYears.defaultEnd
 }
 
-/** One of the seven categories every cuaderno always offers. Its label is UI copy. */
+/** One of the 18 categories every cuaderno always offers. Its label is UI copy. */
 data class BuiltInGastoCategory(val id: String, val label: String)
 
 /**
@@ -58,8 +58,36 @@ val BUILT_IN_GASTO_CATEGORIES: List<BuiltInGastoCategory> = listOf(
     BuiltInGastoCategory("abonos", "Abonos"),
     BuiltInGastoCategory("poda", "Poda"),
     BuiltInGastoCategory("combustible", "Combustible"),
+    BuiltInGastoCategory("transporte", "Transporte"),
+    BuiltInGastoCategory("maquinaria_reparaciones", "Maquinaria y reparaciones"),
+    BuiltInGastoCategory("mantenimiento_terreno", "Mantenimiento del terreno"),
+    BuiltInGastoCategory("seguros", "Seguros"),
+    BuiltInGastoCategory("impuestos_tasas", "Impuestos y tasas"),
+    BuiltInGastoCategory("cuotas", "Cuotas (cooperativa, almazara, asociación)"),
+    BuiltInGastoCategory("asesoria_servicios", "Asesoría y servicios profesionales"),
+    BuiltInGastoCategory("energia_electricidad", "Energía y electricidad"),
+    BuiltInGastoCategory("materiales_herramientas", "Materiales y herramientas"),
+    BuiltInGastoCategory("analisis", "Análisis (suelo y aceite)"),
+    BuiltInGastoCategory("alquiler_tierras", "Alquiler de tierras"),
     BuiltInGastoCategory("otros", "Otros"),
 )
+
+/** One of the seven categories every money received offers. Its label is UI copy; never custom. */
+data class BuiltInIngresoCategory(val id: String, val label: String)
+
+/** The built-in ingreso categories, in the order the form shows them. Income has no custom ones. */
+val BUILT_IN_INGRESO_CATEGORIES: List<BuiltInIngresoCategory> = listOf(
+    BuiltInIngresoCategory("venta_aceituna", "Venta de aceituna"),
+    BuiltInIngresoCategory("venta_aceite", "Venta de aceite"),
+    BuiltInIngresoCategory("subvenciones_ayudas", "Subvenciones y ayudas"),
+    BuiltInIngresoCategory("indemnizaciones_seguros", "Indemnizaciones y seguros"),
+    BuiltInIngresoCategory("alquiler_tierras", "Alquiler de tierras"),
+    BuiltInIngresoCategory("venta_otros_productos", "Venta de otros productos"),
+    BuiltInIngresoCategory("otros_ingresos", "Otros ingresos"),
+)
+
+/** What a new ingreso starts on, and what a pre-category ingreso reads as. */
+const val DEFAULT_INGRESO_CATEGORY_ID: String = "venta_aceituna"
 
 /** A category the person added. Its [name] is trimmed, unique, and never a built-in label. */
 data class GastoCategory(val id: String, val name: String) {
@@ -187,10 +215,12 @@ data class Ingreso(
     val campaignId: String,
     val landId: String,
     val date: CuadernoDate,
+    val categoryId: String,
     val amountCents: Long,
 ) {
     init {
         require(id.isNotBlank()) { "An ingreso needs its id" }
+        require(categoryId.isNotBlank()) { "An ingreso needs its category" }
         require(campaignId.isNotBlank()) { "An ingreso needs its campaña" }
         require(landId.isNotBlank()) { "An ingreso needs its land" }
         require(amountCents in 1..MAX_CENTS) { "The amount is out of range" }
@@ -217,21 +247,21 @@ sealed interface CampaignAdvice {
     /** A stored campaña whose adjusted dates contain today. */
     data class Containing(val campaign: Campaña) : CampaignAdvice
 
-    /** A stored campaña labelled like the March campaña today belongs to. */
-    data class SameLabel(val campaign: Campaña) : CampaignAdvice
+    /** No stored campaña contains today; this is the stored one with the greatest label. */
+    data class Newest(val campaign: Campaña) : CampaignAdvice
 
-    /** No stored campaña matches; these are the March defaults for today. Nothing is created. */
+    /** Nothing is stored; these are the March defaults for today. Nothing is created. */
     data class Suggested(val label: String, val start: CuadernoDate, val end: CuadernoDate) : CampaignAdvice
 }
 
 /**
  * The campaña to suggest for [today], pure over [campaigns]: a stored campaña that contains today,
- * else a stored one with today's March label, else the March draft. It never creates a campaña and
- * never moves a record.
+ * else the stored one with the greatest label (compared as text, never by dates or insertion
+ * order), else today's March draft. It never creates a campaña and never moves a record.
  */
 fun adviseCampaign(campaigns: List<Campaña>, today: CuadernoDate): CampaignAdvice {
     campaigns.firstOrNull { today in it.start..it.end }?.let { return CampaignAdvice.Containing(it) }
+    campaigns.maxByOrNull { it.label }?.let { return CampaignAdvice.Newest(it) }
     val label = CampaignLabel.forDate(today)
-    campaigns.firstOrNull { it.label == label.text }?.let { return CampaignAdvice.SameLabel(it) }
     return CampaignAdvice.Suggested(label.text, label.defaultStart, label.defaultEnd)
 }

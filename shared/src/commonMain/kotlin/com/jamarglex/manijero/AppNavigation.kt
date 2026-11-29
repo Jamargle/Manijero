@@ -28,13 +28,12 @@ import manijero.shared.generated.resources.settings_campaigns_title
 import org.jetbrains.compose.resources.StringResource
 
 /**
- * The three top-level places the shell exposes as tabs, first tab first: `Mis terrenos`,
+ * The top-level places the shell exposes as tabs, first tab first: `Mis terrenos`, `Cuaderno`,
  * `Asistente`, `Ajustes`.
  *
- * `Lands` is absent from [availableSections] when no local land repository is injected, so the
- * shell can never show a destination that cannot do anything.
+ * `Lands` and `Cuaderno` are absent from [availableSections] unless their stores are injected.
  */
-internal enum class AppSection { Lands, Assistant, Settings }
+internal enum class AppSection { Lands, Cuaderno, Assistant, Settings }
 
 /**
  * Every screen the composition root can show. `Privacy`, `Terrenos eliminados`, and the land form
@@ -43,6 +42,7 @@ internal enum class AppSection { Lands, Assistant, Settings }
 internal enum class AppDestination {
     Chat,
     LandList,
+    CuadernoHome,
     AddLand,
     EditLand,
     RemoveLand,
@@ -111,25 +111,32 @@ internal enum class AppDestination {
 }
 
 /** The destinations the shell may show, in tab order. */
-internal fun availableSections(landsAvailable: Boolean): List<AppSection> =
-    AppSection.entries.filter { landsAvailable || it != AppSection.Lands }
+internal fun availableSections(landsAvailable: Boolean, cuadernoAvailable: Boolean): List<AppSection> =
+    AppSection.entries.filter {
+        (landsAvailable || it != AppSection.Lands) &&
+            (cuadernoAvailable || it != AppSection.Cuaderno)
+    }
 
 /**
- * The screen shown after launch: `Mis terrenos` when a local land repository is injected, so the
- * saved lands are the first thing the person sees; otherwise the assistant, because a lands tab
- * without a store would be dead.
+ * The screen shown after launch. `Cuaderno` leads when its store exists; otherwise the app keeps
+ * today's fallback to `Mis terrenos` when available and `Asistente` when neither store exists.
  */
-internal fun initialDestination(landsAvailable: Boolean): AppDestination =
-    if (landsAvailable) AppDestination.LandList else AppDestination.Chat
+internal fun initialDestination(landsAvailable: Boolean, cuadernoAvailable: Boolean): AppDestination =
+    when {
+        cuadernoAvailable -> AppDestination.CuadernoHome
+        landsAvailable -> AppDestination.LandList
+        else -> AppDestination.Chat
+    }
 
 /** The tab that must read as selected on the first frame. */
-internal fun initialSection(landsAvailable: Boolean): AppSection =
-    tabForDestination(initialDestination(landsAvailable), AppSection.Assistant)
+internal fun initialSection(landsAvailable: Boolean, cuadernoAvailable: Boolean): AppSection =
+    tabForDestination(initialDestination(landsAvailable, cuadernoAvailable), AppSection.Assistant)
 
 /** The top-level screen a tab opens. */
 internal fun sectionDestination(section: AppSection): AppDestination = when (section) {
     AppSection.Assistant -> AppDestination.Chat
     AppSection.Lands -> AppDestination.LandList
+    AppSection.Cuaderno -> AppDestination.CuadernoHome
     AppSection.Settings -> AppDestination.Settings
 }
 
@@ -148,6 +155,9 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
         AppDestination.RemoveLand,
         AppDestination.RemovedLands,
         AppDestination.PermanentlyDeleteLand,
+        -> AppSection.Lands
+
+        AppDestination.CuadernoHome,
         AppDestination.Resumen,
         AppDestination.Entregas,
         AppDestination.AddEntrega,
@@ -161,7 +171,7 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
         AppDestination.AllLandsDetail,
         AppDestination.AddGeneralGasto,
         AppDestination.EditGeneralGasto,
-        -> AppSection.Lands
+        -> AppSection.Cuaderno
 
         AppDestination.Settings,
         AppDestination.LandBackup,
@@ -182,24 +192,26 @@ internal fun rememberedSectionAfterBack(
 ): AppSection = when (destination) {
     AppDestination.Chat -> AppSection.Assistant
     AppDestination.LandList -> AppSection.Lands
+    AppDestination.CuadernoHome -> AppSection.Cuaderno
     else -> previousSection
 }
 
 /**
- * The tab bar (or rail) belongs to the three top-level screens only (owner decision 2026-11-08).
+ * The tab bar (or rail) belongs to the four available top-level screens only.
  * Every detail route, including the land forms and the deletion confirmation, hides it, so a stray
  * tab tap cannot abandon a draft or a pending decision and the way out is the top bar's up arrow.
  */
 internal fun navigationVisible(destination: AppDestination): Boolean = !showsUpNavigation(destination)
 
 /**
- * The title the top bar shows for a detail route, or `null` on the three top-level screens (which
+ * The title the top bar shows for a detail route, or `null` on the top-level screens (which
  * keep the brand mark and `Manijero`). Every route with an up arrow has a title, so a detail screen
  * never repeats it as a large heading in its content.
  */
 internal fun screenTitleResource(destination: AppDestination): StringResource? = when (destination) {
     AppDestination.Chat,
     AppDestination.LandList,
+    AppDestination.CuadernoHome,
     AppDestination.Settings,
     -> null
 
@@ -230,12 +242,13 @@ internal fun screenTitleResource(destination: AppDestination): StringResource? =
 }
 
 /**
- * Whether the top bar shows the up arrow. The three top-level tab screens do not (the tabs are
+ * Whether the top bar shows the up arrow. The top-level tab screens do not (the tabs are
  * their navigation); every other route does, and the arrow goes where system back goes.
  */
 internal fun showsUpNavigation(destination: AppDestination): Boolean = when (destination) {
     AppDestination.Chat,
     AppDestination.LandList,
+    AppDestination.CuadernoHome,
     AppDestination.Settings,
     -> false
 
@@ -254,9 +267,11 @@ internal fun backTarget(
     previousSection: AppSection,
     privacyReturn: AppDestination,
     coverageReturn: AppDestination = AppDestination.Settings,
+    cuadernoAvailable: Boolean = true,
 ): AppDestination? = when (destination) {
     AppDestination.Chat -> null
-    AppDestination.LandList -> AppDestination.Chat
+    AppDestination.CuadernoHome -> null
+    AppDestination.LandList -> if (cuadernoAvailable) AppDestination.CuadernoHome else AppDestination.Chat
     AppDestination.AddLand,
     AppDestination.EditLand,
     AppDestination.RemoveLand,
@@ -268,7 +283,7 @@ internal fun backTarget(
     AppDestination.Ingresos,
     AppDestination.Gastos,
     AppDestination.AllLandsDetail,
-    -> AppDestination.LandList
+    -> AppDestination.CuadernoHome
 
     AppDestination.AddEntrega,
     AppDestination.EditEntrega,

@@ -54,6 +54,7 @@ data class IngresoDraft(
     val campaignId: String,
     val landId: String,
     val date: CuadernoDate,
+    val categoryId: String,
     val amount: String,
 )
 
@@ -117,6 +118,7 @@ internal fun IngresoDraft.toIngreso(id: String): Ingreso = Ingreso(
     campaignId = requireReference(campaignId, "campaña"),
     landId = requireReference(landId, "terreno"),
     date = date,
+    categoryId = requireReference(categoryId, "categoría"),
     amountCents = CuadernoNumbers.requireScaled(amount, 2, 1, MAX_CENTS),
 )
 

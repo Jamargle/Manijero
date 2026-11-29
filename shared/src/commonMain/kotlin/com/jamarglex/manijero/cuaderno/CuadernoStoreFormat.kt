@@ -4,7 +4,7 @@ package com.jamarglex.manijero.cuaderno
  * The local cuaderno store: one versioned aggregate with five always-written sections.
  *
  * ```text
- * cuaderno-store-v1
+ * cuaderno-store-v2
  * campaigns
  * id|label|startIso|endIso
  * categories
@@ -14,12 +14,14 @@ package com.jamarglex.manijero.cuaderno
  * entregas
  * id|campaignId|landId|dateIso|weightGrams|rendimientoTenths|origin
  * ingresos
- * id|campaignId|landId|dateIso|amountCents
+ * id|campaignId|landId|dateIso|categoryId|amountCents
  * ```
  *
  * Every marker is always written, even for an empty section, so an empty store is the six header
  * lines and a reader can tell a complete aggregate from a truncated one. A missing header, a missing
- * or repeated section marker, or markers out of order is not a `cuaderno-store-v1` value at all.
+ * or repeated section marker, or markers out of order is not a `cuaderno-store-v2` value at all.
+ * A `cuaderno-store-v1` value (ingresos without a category) is still read, with the default
+ * category; it is never written again.
  *
  * A record line that cannot be decoded — wrong field count, an invalid date or number, a blank
  * required value, a gasto with no amount source — is skipped whole, as this format has always read.
@@ -31,7 +33,8 @@ package com.jamarglex.manijero.cuaderno
  * pending prueba never leaves a trailing empty field.
  */
 internal object CuadernoStoreFormat {
-    private const val HEADER = "cuaderno-store-v1"
+    private const val HEADER = "cuaderno-store-v2"
+    private const val HEADER_V1 = "cuaderno-store-v1"
     private const val CAMPAIGNS = "campaigns"
     private const val CATEGORIES = "categories"
     private const val GASTOS = "gastos"
@@ -41,7 +44,8 @@ internal object CuadernoStoreFormat {
     private const val GASTO_FIXED_FIELDS = 10
     private const val GASTO_LINE_FIELDS = 4
     private const val ENTREGA_FIELDS = 7
-    private const val INGRESO_FIELDS = 5
+    private const val INGRESO_FIELDS = 6
+    private const val INGRESO_FIELDS_V1 = 5
     private const val CAMPAIGN_FIELDS = 4
     private const val CATEGORY_FIELDS = 2
 
@@ -66,7 +70,8 @@ internal object CuadernoStoreFormat {
     fun decode(value: String?, requireEveryRecord: Boolean = false): CuadernoSnapshot? {
         if (value.isNullOrEmpty()) return null
         val lines = value.lineSequence().toList()
-        if (lines.firstOrNull() != HEADER) return null
+        val legacy = lines.firstOrNull() == HEADER_V1
+        if (lines.firstOrNull() != HEADER && !legacy) return null
         val positions = MARKERS.map { marker ->
             val found = lines.indices.filter { lines[it] == marker }
             if (found.size != 1) return null
@@ -117,10 +122,11 @@ internal object CuadernoStoreFormat {
             kept
         }
 
-        val decodedIngresos = sections[4].map(::decodeIngreso)
+        val decodedIngresos = sections[4].map { decodeIngreso(it, legacy) }
         skipped = skipped || decodedIngresos.any { it == null }
         val ingresos = decodedIngresos.filterNotNull().filter { ingreso ->
-            val kept = ingreso.campaignId in campaignIds
+            val kept = ingreso.campaignId in campaignIds &&
+                BUILT_IN_INGRESO_CATEGORIES.any { it.id == ingreso.categoryId }
             if (!kept) skipped = true
             kept
         }
@@ -182,6 +188,7 @@ internal object CuadernoStoreFormat {
         ingreso.campaignId,
         ingreso.landId,
         ingreso.date.toIsoString(),
+        ingreso.categoryId,
         ingreso.amountCents.toString(),
     )
 
@@ -256,15 +263,17 @@ internal object CuadernoStoreFormat {
         )
     }.getOrNull()
 
-    private fun decodeIngreso(line: String): Ingreso? = runCatching {
+    /** A v1 store line has five fields and reads as the default category; v2 has six, strictly. */
+    private fun decodeIngreso(line: String, legacy: Boolean): Ingreso? = runCatching {
         val fields = line.split(SEPARATOR).map(::unescapeToken)
-        require(fields.size == INGRESO_FIELDS)
+        require(fields.size == if (legacy) INGRESO_FIELDS_V1 else INGRESO_FIELDS)
         Ingreso(
             id = fields[0],
             campaignId = fields[1],
             landId = fields[2],
             date = requireNotNull(CuadernoDate.parse(fields[3])),
-            amountCents = fields[4].toLong(),
+            categoryId = if (legacy) DEFAULT_INGRESO_CATEGORY_ID else fields[4],
+            amountCents = fields[if (legacy) 4 else 5].toLong(),
         )
     }.getOrNull()
 

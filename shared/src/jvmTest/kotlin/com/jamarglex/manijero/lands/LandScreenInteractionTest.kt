@@ -86,7 +86,7 @@ class LandScreenInteractionTest {
         }
 
     @Test
-    fun theResumenButtonOpensExactlyItsLand() =
+    fun theCuadernoLinkOpensTheSelectedLand() =
         runDesktopComposeUiTest(width = 900, height = 1600) {
             val land = Land(
                 id = "first",
@@ -102,12 +102,12 @@ class LandScreenInteractionTest {
                         state = LandListState(lands = listOf(land)),
                         onAddLand = {}, onEditLand = {}, onRemoveLand = {},
                         onRetry = {}, onQueryChange = {},
-                        onOpenResumen = opened::add,
+                        onOpenCuaderno = opened::add,
                     )
                 }
             }
 
-            onNodeWithContentDescription("Resumen de Los Olivos")
+            onNodeWithContentDescription("Cuaderno de Los Olivos")
                 .assertHeightIsAtLeast(48.dp)
                 .performClick()
 

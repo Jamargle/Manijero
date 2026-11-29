@@ -47,9 +47,6 @@ import org.jetbrains.compose.resources.stringResource
  * retry action instead of the selector and the rows, because a store that could not be read has no
  * campaña to offer and no record to show.
  *
- * [footer] is an optional block below the primary action, present in both the empty and the
- * populated state. It is below every figure and action the list owns, so it can never sit beside
- * one (`Aceituna entregada` puts the Junta's DAT card there).
  */
 @Composable
 internal fun CuadernoListScaffold(
@@ -67,7 +64,6 @@ internal fun CuadernoListScaffold(
     rows: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
     info: (@Composable () -> Unit)? = null,
-    footer: (@Composable () -> Unit)? = null,
 ) {
     ManijeroScreen(modifier = modifier) {
         notice?.invoke()
@@ -99,7 +95,6 @@ internal fun CuadernoListScaffold(
                 rows()
                 PrimaryAction(label = primaryLabel, onClick = onPrimary)
             }
-            footer?.invoke()
         }
     }
 }

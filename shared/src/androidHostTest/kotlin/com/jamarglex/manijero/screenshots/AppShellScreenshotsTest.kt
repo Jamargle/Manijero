@@ -7,6 +7,7 @@ import com.jamarglex.manijero.chat.ChatHomeScreen
 import com.jamarglex.manijero.settings.SettingsScreen
 import com.jamarglex.manijero.coverage.CoverageScreen
 import com.jamarglex.manijero.design.ManijeroTopBarMenuItem
+import com.jamarglex.manijero.design.ManijeroTopBarAction
 import com.jamarglex.manijero.design.ManijeroTopBarSearch
 import com.jamarglex.manijero.lands.LandListScreen
 import com.jamarglex.manijero.theme.ManijeroTheme
@@ -63,6 +64,18 @@ class AppShellScreenshotsTest : AndroidScreenshotTestSupport() {
         capture("app_shell_assistant_compact_large_text", fontScale = 2f) {
             ManijeroTheme(darkTheme = false) { AssistantShell() }
         }
+
+    @Test
+    fun appShellCuadernoCompactLight() =
+        capture("app_shell_cuaderno_compact_light") {
+            ManijeroTheme(darkTheme = false) { CuadernoShell() }
+        }
+
+    @Test
+    fun appShellCuadernoCompactLargeText() =
+        capture("app_shell_cuaderno_compact_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) { CuadernoShell() }
+        }
 }
 
 @Composable
@@ -79,6 +92,7 @@ private fun AssistantShell() {
 private fun LandsShell(searchOpen: Boolean = false) {
     ShellFrame(
         AppSection.Lands,
+        topBarAction = if (searchOpen) null else datTopBarActionFixture(),
         search = ManijeroTopBarSearch(
             open = searchOpen,
             query = if (searchOpen) "loma" else "",
@@ -103,6 +117,19 @@ private fun LandsShell(searchOpen: Boolean = false) {
 }
 
 @Composable
+private fun CuadernoShell() {
+    ShellFrame(AppSection.Cuaderno, topBarAction = datTopBarActionFixture()) {
+        androidx.compose.material3.Text("Cuaderno de campaña")
+    }
+}
+
+private fun datTopBarActionFixture() = ManijeroTopBarAction(
+    label = "DAT",
+    description = "Abrir en el navegador la herramienta oficial del DAT de la Junta de Andalucía",
+    onClick = {},
+)
+
+@Composable
 private fun SettingsShell() {
     ShellFrame(AppSection.Settings) {
         SettingsScreen(onOpenHelp = {}, improvementEnabled = false, onImprovementChange = {}, onOpenBackup = {})
@@ -124,17 +151,20 @@ private fun ShellFrame(
     screenTitle: String? = null,
     tabsVisible: Boolean = true,
     search: ManijeroTopBarSearch? = null,
+    topBarAction: ManijeroTopBarAction? = null,
     content: @Composable () -> Unit,
 ) {
     AppShell(
         selectedSection = section,
         landsAvailable = true,
+        cuadernoAvailable = true,
         navigationVisible = tabsVisible,
         onSectionSelect = {},
         onBack = onBack,
         screenTitle = screenTitle,
         search = search,
         menuItems = menuItems,
+        topBarAction = topBarAction,
         content = content,
     )
 }

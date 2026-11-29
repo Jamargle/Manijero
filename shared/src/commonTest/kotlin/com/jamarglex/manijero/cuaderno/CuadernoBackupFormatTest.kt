@@ -67,7 +67,7 @@ class CuadernoBackupFormatTest {
         assertEquals(
             CuadernoSnapshot(
                 campaigns = listOf(campaign()),
-                ingresos = listOf(Ingreso("ingreso-1", "campaign-1", "land-1", CuadernoDate(2028, 6, 1), 1_000)),
+                ingresos = listOf(Ingreso("ingreso-1", "campaign-1", "land-1", CuadernoDate(2028, 6, 1), "venta_aceituna", 1_000)),
             ),
             outside.toSnapshotOrNull(),
         )
@@ -246,6 +246,34 @@ class CuadernoBackupFormatTest {
     }
 
     @Test
+    fun `a version 3 section carries the category on every ingreso and a version 2 section carries none`() {
+        val v3 = strictWriter().encodeToJsonElement(CuadernoBackup.serializer(), sampleBackup())
+        val ingresoKeys = v3.jsonObject.getValue("ingresos").jsonArray.map { it.jsonObject.keys }
+        assertTrue(ingresoKeys.isNotEmpty() && ingresoKeys.all { "categoryId" in it })
+        assertNotNull(CuadernoBackupFormat.fromJson(v3, withIngresoCategory = true))
+        assertNull(CuadernoBackupFormat.fromJson(v3, withIngresoCategory = false), "a v2 file never carried the key")
+
+        val v2 = JsonObject(
+            v3.jsonObject + ("ingresos" to JsonArray(
+                v3.jsonObject.getValue("ingresos").jsonArray.map { JsonObject(it.jsonObject - "categoryId") },
+            )),
+        )
+        val restored = assertNotNull(CuadernoBackupFormat.fromJson(v2, withIngresoCategory = false))
+        assertTrue(restored.ingresos.all { it.categoryId == DEFAULT_INGRESO_CATEGORY_ID })
+        assertTrue(assertNotNull(restored.toSnapshotOrNull()).ingresos.all { it.categoryId == "venta_aceituna" })
+        assertNull(CuadernoBackupFormat.fromJson(v2, withIngresoCategory = true), "a v3 file must name every category")
+    }
+
+    @Test
+    fun `an unknown or blank income category is refused`() {
+        val base = sampleBackup()
+        listOf("inventada", "", "otros").forEach { bad ->
+            val broken = base.copy(ingresos = base.ingresos.map { it.copy(categoryId = bad) })
+            assertNull(broken.toSnapshotOrNull(), bad)
+        }
+    }
+
+    @Test
     fun `value boundaries the store accepts are kept`() {
         val backup = CuadernoBackup(
             campaigns = listOf(portableCampaign()),
@@ -385,7 +413,7 @@ private fun sampleSnapshot(): CuadernoSnapshot = CuadernoSnapshot(
         Entrega("entrega-2", "campaign-1", "land-2", CuadernoDate(2026, 12, 4), 500_000, 210, EntregaOrigin.SUELO),
     ),
     ingresos = listOf(
-        Ingreso("ingreso-1", "campaign-1", "land-1", CuadernoDate(2027, 1, 20), 50_000),
-        Ingreso("ingreso-2", "campaign-1", "land-desconocida", CuadernoDate(2027, 6, 1), 7_500),
+        Ingreso("ingreso-1", "campaign-1", "land-1", CuadernoDate(2027, 1, 20), "venta_aceituna", 50_000),
+        Ingreso("ingreso-2", "campaign-1", "land-desconocida", CuadernoDate(2027, 6, 1), "venta_aceituna", 7_500),
     ),
 )

@@ -103,7 +103,7 @@ internal object AllLandsScreenshotFixtures {
     )
 
     private fun ingreso(id: String, landId: String, amountCents: Long): Ingreso =
-        Ingreso(id, campaign.id, landId, CuadernoDate(2027, 1, 20), amountCents)
+        Ingreso(id, campaign.id, landId, CuadernoDate(2027, 1, 20), "venta_aceituna", amountCents)
 
     private fun land(id: String, name: String): Land = Land(
         id = id,
