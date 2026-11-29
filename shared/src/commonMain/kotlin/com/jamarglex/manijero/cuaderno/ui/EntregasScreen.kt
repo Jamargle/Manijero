@@ -105,7 +105,7 @@ import org.jetbrains.compose.resources.stringResource
  * confirmation inside the named row. It renders the state and reports every interaction; all reads
  * and writes live in `EntregasController`.
  *
- * The Junta's DAT card is the last block, below the totals card, the rows and `Añadir una entrega`,
+ * The Junta's DAT card is the last block, below the totals card, the rows and `Apuntar una entrega`,
  * so it never sits beside a figure the app computed. This screen owns the card's failure line and the
  * one best-effort open; nothing about a DAT is created, stored, or validated here.
  */

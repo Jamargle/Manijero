@@ -39,7 +39,7 @@ Given a platform whose URI handler fails (no browser, no AWT BROWSE support) · 
 
 ### 4. It never looks like the app computed or sent anything
 
-Given one land with two entregas · When `Aceituna entregada` is shown · Then the card is the last block of the screen, below the totals card, below the rows and below `Añadir una entrega`, and it carries no figure, no date from the cuaderno, no count, and no success state; on that screen the app's own numbers are only above it.
+Given one land with two entregas · When `Aceituna entregada` is shown · Then the card is the last block of the screen, below the totals card, below the rows and below `Apuntar una entrega`, and it carries no figure, no date from the cuaderno, no count, and no success state; on that screen the app's own numbers are only above it.
 
 ### 5. One card, two places, same copy
 

@@ -242,6 +242,28 @@ class DatLinkInteractionTest {
 
             assertEquals(listOf(DAT_TOOL_URL), handler.opened)
         }
+
+    @Test
+    fun ayudaShowsTheManualWayWhenTheBrowserRefusesAndClearsItOnALaterOpen() =
+        runDesktopComposeUiTest(width = 900, height = 2000) {
+            val handler = FakeUriHandler().apply { refusing = true }
+            setContent(ayudaHarness(handler))
+
+            openDatTool()
+
+            onNodeWithText(failure).assertIsDisplayed()
+            onNodeWithText(failure).assert(
+                SemanticsMatcher.expectValue(SemanticsProperties.LiveRegion, LiveRegionMode.Polite),
+            )
+            onNodeWithContentDescription(openDescription).assertIsDisplayed()
+            assertTrue(handler.opened.isEmpty(), "a thrown open reaches no platform")
+
+            handler.refusing = false
+            openDatTool()
+
+            onNodeWithText(failure).assertDoesNotExist()
+            assertEquals(listOf(DAT_TOOL_URL), handler.opened)
+        }
 }
 
 /** The visible texts of every node fully inside the [top]–[bottom] band of the card. */
