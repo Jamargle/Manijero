@@ -233,3 +233,20 @@ Do not over-claim.
 - The retrieval threshold recommendation (`retrieval_threshold_calibration`, 1.5) is report-only over 75 author-reviewed items and BM25 only: it raises trap abstentions from 16 to 18 with no golden right-source loss, but `trap-013` stays answered until 2.5, where golden right sources fall from 29 to 21; the hybrid `vector_min_similarity` floor is uncalibrated, `/ask` keeps the current default, and the value is advisory until a separate feature adopts it. See the [spec](../specs/retrieval_threshold_calibration.md).
 - The evaluation metrics report (`evaluation_metrics_report`) is report-only and covers 49 approved golden items, 26 approved traps, and the reviewed 17-case `/ask` sample (12 answered, 5 abstained, no clarification case today) with BM25 retrieval and extractive answers; faithfulness is `judged` only when the pinned local judge runs and otherwise says `not_judged`, and no metric supports a legal or real-user accuracy claim. See the [spec](../specs/evaluation_metrics_report.md).
 - The CI quality gate (`ci_quality_gates`) runs once inside `./scripts/init.sh --verify` and compares synthetic fixtures plus the 17-case reviewed sample with a baseline the owner reviewed on 2026-11-11; it proves only that those agreed numbers did not get worse, says nothing about live answers or legal accuracy, the review block is an attestation rather than proof of the owner's act, and branch protection was not verified locally. See the [spec](../specs/ci_quality_gates.md).
+- **The cuaderno de campaña is device-local and manually entered.** `cuaderno_local_store`,
+  `cuaderno_campaign`, `land_expenses`, `land_entregas_income`, `land_profitability`,
+  `all_lands_summary`, `cuaderno_backup`, and `dat_link` keep campañas, categories, gastos, entregas,
+  and ingresos in a separate `cuaderno-store-v1` file on the device, with no sync, cloud, telemetry,
+  or use of those figures by `/ask`. Every total is only as accurate as what the person typed; a
+  missing prueba or a missing side reads `Sin datos`/`Prueba pendiente`, never an estimate. The only
+  path off the device is the portable file (`cuaderno_backup`), which is plaintext and user-located;
+  restoring it replaces both stores without atomicity across the two files (a land write can land
+  before a refused cuaderno write), and a `version: 1` file restores lands only and leaves the
+  cuaderno untouched. Fields store whole `Long` units and accept comma or dot with
+  half-away-from-zero rounding; dates are not constrained to their campaña. Acceptance used
+  automated tests and host-rendered screenshots: no owner walkthrough, real Android/Desktop device,
+  screen-reader, or file-picker run was done. `dat_link` only opens the Junta de Andalucía's official
+  DAT tool in the browser (address reviewed 2026-11-28); the app never creates, signs, stores,
+  validates, or files a DAT, and a moved Junta page breaks the button until the constant is
+  re-pinned. See the [local store spec](../specs/cuaderno_local_store.md) and
+  [backup spec](../specs/cuaderno_backup.md).
