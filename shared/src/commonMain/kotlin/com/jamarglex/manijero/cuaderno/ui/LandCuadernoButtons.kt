@@ -18,7 +18,9 @@ import com.jamarglex.manijero.theme.ManijeroSpacing
 import com.jamarglex.manijero.theme.ManijeroTheme
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.cuaderno_entry_description
+import manijero.shared.generated.resources.cuaderno_entry_entregas
 import manijero.shared.generated.resources.cuaderno_entry_gastos
+import manijero.shared.generated.resources.cuaderno_entry_ingresos
 import manijero.shared.generated.resources.cuaderno_section_caption
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
@@ -28,6 +30,8 @@ import org.jetbrains.compose.resources.stringResource
  * route; the card never hosts tabs or a hub. `Resumen` is added by `land_profitability` later.
  */
 internal enum class CuadernoEntry(val title: StringResource) {
+    ENTREGAS(Res.string.cuaderno_entry_entregas),
+    INGRESOS(Res.string.cuaderno_entry_ingresos),
     GASTOS(Res.string.cuaderno_entry_gastos),
 }
 

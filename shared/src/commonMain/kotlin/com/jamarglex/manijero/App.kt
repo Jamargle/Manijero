@@ -32,13 +32,23 @@ import com.jamarglex.manijero.coverage.CoverageScreen
 import com.jamarglex.manijero.cuaderno.CampaignsController
 import com.jamarglex.manijero.cuaderno.CuadernoClock
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.EntregaFormAction
+import com.jamarglex.manijero.cuaderno.EntregasAction
+import com.jamarglex.manijero.cuaderno.EntregasController
 import com.jamarglex.manijero.cuaderno.GastoFormAction
 import com.jamarglex.manijero.cuaderno.GastosAction
 import com.jamarglex.manijero.cuaderno.GastosController
+import com.jamarglex.manijero.cuaderno.IngresoFormAction
+import com.jamarglex.manijero.cuaderno.IngresosAction
+import com.jamarglex.manijero.cuaderno.IngresosController
 import com.jamarglex.manijero.cuaderno.PermanentLandDeletion
 import com.jamarglex.manijero.cuaderno.ui.CampaignsScreen
+import com.jamarglex.manijero.cuaderno.ui.EntregaFormScreen
+import com.jamarglex.manijero.cuaderno.ui.EntregasListScreen
 import com.jamarglex.manijero.cuaderno.ui.GastoFormScreen
 import com.jamarglex.manijero.cuaderno.ui.GastosListScreen
+import com.jamarglex.manijero.cuaderno.ui.IngresoFormScreen
+import com.jamarglex.manijero.cuaderno.ui.IngresosListScreen
 import com.jamarglex.manijero.inspector.AnswerInspectorScreen
 import com.jamarglex.manijero.welcome.WelcomeNotice
 import com.jamarglex.manijero.welcome.WelcomeNoticeStore
@@ -306,6 +316,37 @@ fun App(
         }
     }
 
+    // One land's `Aceituna entregada` and `Dinero recibido`, on the same terms as `Gastos`: they
+    // exist only with both the store and the host clock, and a confirmed save returns to the list.
+    val entregas = remember(cuadernoRepository, cuadernoClock, scope) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            EntregasController(
+                repository = repository,
+                clock = clock,
+                scope = scope,
+                onSaved = { destination = AppDestination.Entregas },
+            )
+        } else {
+            null
+        }
+    }
+    val ingresos = remember(cuadernoRepository, cuadernoClock, scope) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            IngresosController(
+                repository = repository,
+                clock = clock,
+                scope = scope,
+                onSaved = { destination = AppDestination.Ingresos },
+            )
+        } else {
+            null
+        }
+    }
+
     // Which tab reads as selected. Privacy keeps the section it was opened from (its own `Volver`
     // destination), so a detail route never drops or invents a selection.
     val selectedSection = tabForDestination(
@@ -347,6 +388,12 @@ fun App(
         }
         if (target == AppDestination.RemovedLands) {
             permanentlyDeleteLandState = null
+        }
+        if (target == AppDestination.Entregas) {
+            entregas?.cancelForm()
+        }
+        if (target == AppDestination.Ingresos) {
+            ingresos?.cancelForm()
         }
         if (target == AppDestination.Gastos) {
             gastos?.cancelForm()
@@ -544,6 +591,18 @@ fun App(
                         readRemovedLands()
                         destination = AppDestination.RemovedLands
                     },
+                    onOpenEntregas = entregas?.let { controller ->
+                        { land ->
+                            controller.open(land.id, land.name)
+                            destination = AppDestination.Entregas
+                        }
+                    },
+                    onOpenIngresos = ingresos?.let { controller ->
+                        { land ->
+                            controller.open(land.id, land.name)
+                            destination = AppDestination.Ingresos
+                        }
+                    },
                     onOpenGastos = gastos?.let { controller ->
                         { land ->
                             controller.open(land.id, land.name)
@@ -616,6 +675,87 @@ fun App(
                             onCancel = {
                                 controller.cancelForm()
                                 destination = AppDestination.Gastos
+                            },
+                        )
+                    }
+                }
+
+                // One land's deliveries. The list reports its one form action here; the oldest
+                // pending prueba and each row's `Poner la prueba` both open the same edit route.
+                AppDestination.Entregas -> entregas?.let { controller ->
+                    EntregasListScreen(
+                        state = controller.listState,
+                        onAction = { action ->
+                            controller.onAction(action)
+                            when (action) {
+                                EntregasAction.StartAdd -> if (controller.formState != null) {
+                                    destination = AppDestination.AddEntrega
+                                }
+
+                                is EntregasAction.StartEdit -> if (controller.formState != null) {
+                                    destination = AppDestination.EditEntrega
+                                }
+
+                                else -> Unit
+                            }
+                        },
+                    )
+                }
+
+                AppDestination.AddEntrega,
+                AppDestination.EditEntrega,
+                -> entregas?.let { controller ->
+                    val form = controller.formState
+                    if (form == null) {
+                        LaunchedEffect(controller) { destination = AppDestination.Entregas }
+                    } else {
+                        EntregaFormScreen(
+                            state = form,
+                            onAction = controller::onFormAction,
+                            onSave = { controller.onFormAction(EntregaFormAction.Save) },
+                            onCancel = {
+                                controller.cancelForm()
+                                destination = AppDestination.Entregas
+                            },
+                        )
+                    }
+                }
+
+                // One land's money received. It records money on its own and never reads a delivery.
+                AppDestination.Ingresos -> ingresos?.let { controller ->
+                    IngresosListScreen(
+                        state = controller.listState,
+                        onAction = { action ->
+                            controller.onAction(action)
+                            when (action) {
+                                IngresosAction.StartAdd -> if (controller.formState != null) {
+                                    destination = AppDestination.AddIngreso
+                                }
+
+                                is IngresosAction.StartEdit -> if (controller.formState != null) {
+                                    destination = AppDestination.EditIngreso
+                                }
+
+                                else -> Unit
+                            }
+                        },
+                    )
+                }
+
+                AppDestination.AddIngreso,
+                AppDestination.EditIngreso,
+                -> ingresos?.let { controller ->
+                    val form = controller.formState
+                    if (form == null) {
+                        LaunchedEffect(controller) { destination = AppDestination.Ingresos }
+                    } else {
+                        IngresoFormScreen(
+                            state = form,
+                            onAction = controller::onFormAction,
+                            onSave = { controller.onFormAction(IngresoFormAction.Save) },
+                            onCancel = {
+                                controller.cancelForm()
+                                destination = AppDestination.Ingresos
                             },
                         )
                     }

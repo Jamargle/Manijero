@@ -242,6 +242,51 @@ class AppNavigationTest {
     }
 
     @Test
+    fun `the entregas and ingresos routes sit under lands and return to their own parent`() {
+        listOf(
+            AppDestination.Entregas,
+            AppDestination.AddEntrega,
+            AppDestination.EditEntrega,
+            AppDestination.Ingresos,
+            AppDestination.AddIngreso,
+            AppDestination.EditIngreso,
+        ).forEach { destination ->
+            assertEquals(
+                AppSection.Lands,
+                tabForDestination(destination, AppSection.Assistant),
+                destination.name,
+            )
+            assertFalse(navigationVisible(destination), destination.name)
+            assertEquals(
+                AppSection.Lands,
+                rememberedSectionAfterBack(destination, AppSection.Lands),
+            )
+        }
+
+        listOf(AppDestination.Entregas, AppDestination.Ingresos).forEach { list ->
+            assertEquals(
+                AppDestination.LandList,
+                backTarget(list, AppSection.Lands, AppDestination.Chat),
+                list.name,
+            )
+        }
+        listOf(AppDestination.AddEntrega, AppDestination.EditEntrega).forEach { form ->
+            assertEquals(
+                AppDestination.Entregas,
+                backTarget(form, AppSection.Lands, AppDestination.Chat),
+                form.name,
+            )
+        }
+        listOf(AppDestination.AddIngreso, AppDestination.EditIngreso).forEach { form ->
+            assertEquals(
+                AppDestination.Ingresos,
+                backTarget(form, AppSection.Lands, AppDestination.Chat),
+                form.name,
+            )
+        }
+    }
+
+    @Test
     fun `the backup screen is a settings detail route that hides the bars and returns to settings`() {
         assertEquals(
             AppDestination.Settings,

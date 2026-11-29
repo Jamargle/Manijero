@@ -5,9 +5,15 @@ import manijero.shared.generated.resources.add_land_title
 import manijero.shared.generated.resources.connection_title
 import manijero.shared.generated.resources.coverage_title
 import manijero.shared.generated.resources.edit_land_title
+import manijero.shared.generated.resources.entregas_add_title
+import manijero.shared.generated.resources.entregas_edit_title
+import manijero.shared.generated.resources.entregas_title
 import manijero.shared.generated.resources.gastos_add_title
 import manijero.shared.generated.resources.gastos_edit_title
 import manijero.shared.generated.resources.gastos_title
+import manijero.shared.generated.resources.ingresos_add_title
+import manijero.shared.generated.resources.ingresos_edit_title
+import manijero.shared.generated.resources.ingresos_title
 import manijero.shared.generated.resources.inspector_title
 import manijero.shared.generated.resources.land_backup_title
 import manijero.shared.generated.resources.permanently_delete_land_title
@@ -43,6 +49,24 @@ internal enum class AppDestination {
 
     /** The `Campañas` detail route under `Ajustes`: the cuaderno's campañas and their dates. */
     Campaigns,
+
+    /** One land's `Aceituna entregada` list, opened from the cuaderno block on its card. */
+    Entregas,
+
+    /** The `Apuntar una entrega` form under that land's list. */
+    AddEntrega,
+
+    /** The `Cambiar la entrega` form under that land's list. */
+    EditEntrega,
+
+    /** One land's `Dinero recibido` list, opened from the cuaderno block on its card. */
+    Ingresos,
+
+    /** The `Apuntar dinero recibido` form under that land's list. */
+    AddIngreso,
+
+    /** The `Cambiar el dinero recibido` form under that land's list. */
+    EditIngreso,
 
     /** One land's `Gastos` list, opened from the cuaderno block on its card. */
     Gastos,
@@ -108,6 +132,12 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
         AppDestination.RemoveLand,
         AppDestination.RemovedLands,
         AppDestination.PermanentlyDeleteLand,
+        AppDestination.Entregas,
+        AppDestination.AddEntrega,
+        AppDestination.EditEntrega,
+        AppDestination.Ingresos,
+        AppDestination.AddIngreso,
+        AppDestination.EditIngreso,
         AppDestination.Gastos,
         AppDestination.AddGasto,
         AppDestination.EditGasto,
@@ -160,6 +190,12 @@ internal fun screenTitleResource(destination: AppDestination): StringResource? =
     AppDestination.PermanentlyDeleteLand -> Res.string.permanently_delete_land_title
     AppDestination.LandBackup -> Res.string.land_backup_title
     AppDestination.Campaigns -> Res.string.settings_campaigns_title
+    AppDestination.Entregas -> Res.string.entregas_title
+    AppDestination.AddEntrega -> Res.string.entregas_add_title
+    AppDestination.EditEntrega -> Res.string.entregas_edit_title
+    AppDestination.Ingresos -> Res.string.ingresos_title
+    AppDestination.AddIngreso -> Res.string.ingresos_add_title
+    AppDestination.EditIngreso -> Res.string.ingresos_edit_title
     AppDestination.Gastos -> Res.string.gastos_title
     AppDestination.AddGasto -> Res.string.gastos_add_title
     AppDestination.EditGasto -> Res.string.gastos_edit_title
@@ -203,7 +239,18 @@ internal fun backTarget(
     -> AppDestination.LandList
 
     AppDestination.RemovedLands -> AppDestination.LandList
-    AppDestination.Gastos -> AppDestination.LandList
+    AppDestination.Entregas,
+    AppDestination.Ingresos,
+    AppDestination.Gastos,
+    -> AppDestination.LandList
+
+    AppDestination.AddEntrega,
+    AppDestination.EditEntrega,
+    -> AppDestination.Entregas
+
+    AppDestination.AddIngreso,
+    AppDestination.EditIngreso,
+    -> AppDestination.Ingresos
     AppDestination.AddGasto,
     AppDestination.EditGasto,
     -> AppDestination.Gastos

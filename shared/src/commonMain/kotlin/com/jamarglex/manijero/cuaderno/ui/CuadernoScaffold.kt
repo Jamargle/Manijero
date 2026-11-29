@@ -25,6 +25,10 @@ import manijero.shared.generated.resources.campaigns_read_failed
 import manijero.shared.generated.resources.campaigns_retry
 import manijero.shared.generated.resources.cuaderno_cancel
 import manijero.shared.generated.resources.cuaderno_check_fields
+import manijero.shared.generated.resources.cuaderno_delete_body
+import manijero.shared.generated.resources.cuaderno_delete_cancel
+import manijero.shared.generated.resources.cuaderno_delete_confirm
+import manijero.shared.generated.resources.cuaderno_delete_failed
 import manijero.shared.generated.resources.cuaderno_save
 import manijero.shared.generated.resources.cuaderno_save_failed
 import org.jetbrains.compose.resources.stringResource
@@ -33,6 +37,9 @@ import org.jetbrains.compose.resources.stringResource
  * The shared frame of a cuaderno record list: the campaña selector, an optional notice, one
  * guarded read state, an optional header (the list's own total), the caller's rows or the honest
  * empty callout, and the one primary action.
+ *
+ * [info] is the list's own standing statement (the money screen's `No se calcula solo` line); it
+ * sits under the selector and is shown whether or not the campaña has records.
  *
  * The selector only reports [onSelect]; the choice is screen state and is never written here. When
  * [rows] is `null` the caller has no record to show, so [emptyText] is rendered above the primary
@@ -55,6 +62,7 @@ internal fun CuadernoListScaffold(
     emptyText: String,
     rows: (@Composable () -> Unit)?,
     modifier: Modifier = Modifier,
+    info: (@Composable () -> Unit)? = null,
 ) {
     ManijeroScreen(modifier = modifier) {
         notice?.invoke()
@@ -77,6 +85,7 @@ internal fun CuadernoListScaffold(
                 selected = selected,
                 onSelect = onSelect,
             )
+            info?.invoke()
             if (rows == null) {
                 ManijeroCallout(text = emptyText, tone = ManijeroCalloutTone.Info)
                 PrimaryAction(label = primaryLabel, onClick = onPrimary)
@@ -190,5 +199,71 @@ private fun SaveButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
         modifier = modifier.heightIn(min = ManijeroLayout.MinTouchTarget),
     ) {
         Text(stringResource(Res.string.cuaderno_save))
+    }
+}
+
+/**
+ * The inline delete question of one record list, inside exactly the row it names.
+ *
+ * [question] is the list's own sentence (`¿Quitar esta entrega?`); the body and the two actions are
+ * the shared ones. Nothing is written until the person chooses `Sí, quitar`, and [failed] adds the
+ * fixed failure beside the question without closing it.
+ */
+@Composable
+internal fun CuadernoDeleteConfirmation(
+    question: String,
+    failed: Boolean,
+    onCancel: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    ManijeroCallout(
+        title = question,
+        text = stringResource(Res.string.cuaderno_delete_body),
+        tone = ManijeroCalloutTone.Danger,
+        action = {
+            if (usesLargeText()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
+                ) {
+                    DeleteCancelButton(onCancel, Modifier.fillMaxWidth())
+                    DeleteConfirmButton(onConfirm, Modifier.fillMaxWidth())
+                }
+            } else {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
+                ) {
+                    DeleteCancelButton(onCancel, Modifier.weight(1f))
+                    DeleteConfirmButton(onConfirm, Modifier.weight(1f))
+                }
+            }
+        },
+    )
+    if (failed) {
+        ManijeroCallout(
+            text = stringResource(Res.string.cuaderno_delete_failed),
+            tone = ManijeroCalloutTone.Danger,
+        )
+    }
+}
+
+@Composable
+private fun DeleteCancelButton(onClick: () -> Unit, modifier: Modifier) {
+    OutlinedButton(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = ManijeroLayout.MinTouchTarget),
+    ) {
+        Text(stringResource(Res.string.cuaderno_delete_cancel))
+    }
+}
+
+@Composable
+private fun DeleteConfirmButton(onClick: () -> Unit, modifier: Modifier) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.heightIn(min = ManijeroLayout.MinTouchTarget),
+    ) {
+        Text(stringResource(Res.string.cuaderno_delete_confirm))
     }
 }

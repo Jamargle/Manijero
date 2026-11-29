@@ -49,4 +49,11 @@ class CuadernoFormatTest {
         assertEquals("3,5", quantityInputText(3_500))
         assertEquals("45,00", priceInputText(4_500))
     }
+
+    @Test
+    fun thePruebaPrefillsOneDecimalIncludingZero() {
+        assertEquals("21,5", percentInputText(215))
+        assertEquals("0,0", percentInputText(0))
+        assertEquals("100,0", percentInputText(MAX_RENDIMIENTO_TENTHS))
+    }
 }

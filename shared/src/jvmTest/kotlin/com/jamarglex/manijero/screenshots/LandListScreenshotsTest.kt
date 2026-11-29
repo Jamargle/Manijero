@@ -20,6 +20,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                 )
             }
@@ -37,6 +39,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                 )
             }
@@ -54,6 +58,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                 )
             }
@@ -71,6 +77,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                 )
             }
@@ -92,6 +100,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                 )
             }
@@ -112,6 +122,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                 )
             }
@@ -133,6 +145,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
@@ -151,6 +165,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
@@ -169,6 +185,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
@@ -187,6 +205,8 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRemoveLand = {},
                     onRetry = {},
                     onQueryChange = {},
+                    onOpenEntregas = {},
+                    onOpenIngresos = {},
                     onOpenGastos = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )

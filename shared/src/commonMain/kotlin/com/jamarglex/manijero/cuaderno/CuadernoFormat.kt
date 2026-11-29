@@ -34,6 +34,9 @@ internal fun quantityInputText(thousandths: Long): String = scaledText(thousandt
 /** The editable text of a stored unit price: `45,00`. */
 internal fun priceInputText(cents: Long): String = scaledText(cents, 2, trim = false, grouped = false)
 
+/** The editable text of a stored prueba, from tenths of a percent: `21,5`, never grouped. */
+internal fun percentInputText(tenths: Long): String = scaledText(tenths, 1, trim = false, grouped = false)
+
 private fun scaledText(value: Long, scale: Int, trim: Boolean, grouped: Boolean): String {
     val text = value.toString()
     val negative = text.startsWith('-')

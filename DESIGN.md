@@ -420,7 +420,16 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
   and names the limit when it refuses, a product or jornales total below one céntimo says which
   number to raise, the fixed write failures stay separate from field problems, and money reads
   `formatCents` style (`1 234,56 €`, plain-space groups, decimal comma, two decimals). See the
-  [gastos contract](docs/specs/land_expenses.md).
+  [gastos contract](docs/specs/land_expenses.md). `Aceituna entregada` reads kilos first: the same
+  selector, `Has entregado 1 240 kg.` with `N entregas`, then `De aceite: 260 l.` or its partial
+  wording naming how many pruebas are missing, then one card per entrega newest first (date and
+  `Vuelo`/`Suelo`, kilos, litres or `Prueba pendiente` with `Sin datos`, a 0–100 prueba, and
+  `Cambiar`/`Quitar`, plus `Poner la prueba` / `Completar la prueba` when it is missing), then
+  `Apuntar una entrega`; a missing prueba never reads `0` and the total never shows a partial figure
+  without that sentence. `Dinero recibido` enters each amount on its own and states on screen that it
+  is not calculated from the entregas, with the same selector, money format, delete confirmation and
+  refusal rules. Both keep the viewed campaña in screen state. See the
+  [entregas and ingresos contract](docs/specs/land_entregas_income.md).
 - **Chat:** distinguish the person from the assistant and keep sources, scope, uncertainty, and
   recovery actions easy to find. The [chat](docs/specs/chat_screen_refresh.md),
   [response-state](docs/specs/response_states.md), and [source-card](docs/specs/answer_source_cards.md)

@@ -18,8 +18,8 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 
 /**
- * The cuaderno block on the saved-land card: absent without its callback, otherwise one named
- * `Gastos` button after `Quitar` that opens exactly the land it belongs to.
+ * The cuaderno block on the saved-land card: absent without a callback, otherwise one named button
+ * per wired entry after `Quitar`, each opening exactly the land it belongs to.
  */
 @OptIn(ExperimentalTestApi::class)
 class LandCuadernoButtonsTest {
@@ -73,6 +73,7 @@ class LandCuadernoButtonsTest {
 
             onAllNodesWithContentDescription("Gastos de El Llano").assertCountEquals(1)
             onAllNodesWithContentDescription("Gastos de La Loma").assertCountEquals(1)
+            onAllNodesWithContentDescription("Aceituna entregada de El Llano").assertCountEquals(0)
             onAllNodesWithText("Cuaderno de este terreno").assertCountEquals(2)
 
             onNodeWithContentDescription("Gastos de La Loma")
@@ -80,6 +81,62 @@ class LandCuadernoButtonsTest {
                 .performClick()
 
             assertEquals(listOf(loma), opened)
+        }
+
+    @Test
+    fun eachWiredEntryHasItsOwnNamedButtonThatOpensThatLand() =
+        runDesktopComposeUiTest(width = 900, height = 1800) {
+            val opened = mutableListOf<String>()
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    LandListScreen(
+                        state = LandListState(lands = listOf(llano)),
+                        onAddLand = {}, onEditLand = {}, onRemoveLand = {},
+                        onRetry = {}, onQueryChange = {},
+                        onOpenEntregas = { opened += "entregas:" + it.name },
+                        onOpenIngresos = { opened += "ingresos:" + it.name },
+                        onOpenGastos = { opened += "gastos:" + it.name },
+                    )
+                }
+            }
+
+            onAllNodesWithText("Aceituna entregada").assertCountEquals(1)
+            onAllNodesWithText("Dinero recibido").assertCountEquals(1)
+            onAllNodesWithText("Gastos").assertCountEquals(1)
+
+            onNodeWithContentDescription("Aceituna entregada de El Llano")
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
+            onNodeWithContentDescription("Dinero recibido de El Llano")
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
+            onNodeWithContentDescription("Gastos de El Llano")
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
+
+            assertEquals(
+                listOf("entregas:El Llano", "ingresos:El Llano", "gastos:El Llano"),
+                opened,
+            )
+        }
+
+    @Test
+    fun onlyTheWiredEntriesAppearInTheFixedOrder() =
+        runDesktopComposeUiTest(width = 900, height = 1800) {
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    LandListScreen(
+                        state = LandListState(lands = listOf(llano)),
+                        onAddLand = {}, onEditLand = {}, onRemoveLand = {},
+                        onRetry = {}, onQueryChange = {},
+                        onOpenIngresos = {},
+                    )
+                }
+            }
+
+            onNodeWithText("Dinero recibido").assertExists()
+            onNodeWithText("Aceituna entregada").assertDoesNotExist()
+            onNodeWithText("Gastos").assertDoesNotExist()
         }
 
     @Test

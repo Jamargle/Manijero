@@ -80,6 +80,15 @@
 
 <!-- Implementer appends here: date, each command with its one-line result, manual checks in one or two lines. No pasted logs. -->
 
+2026-11-29 — implementer self-verification on `feature/cuaderno-campana`.
+
+- `./scripts/init.sh --feature land_entregas_income` (the published 4-command block) — passed: JVM suites (47 tests across the four new state/controller suites, `EntregasScreenInteractionTest` 11, `AppNavigationTest` 28, `CuadernoFormatTest` 6, `LandCuadernoButtonsTest` 5), both Kotlin compiles, and `verifyDesktopScreenshots`/`verifyAndroidScreenshots` for the land-list and entregas fixtures.
+- `./scripts/init.sh --fast` — all 10 offline checks passed; backend 3526 passed, 137 skipped; harness 23 passed; retrieval MRR 0.857.
+- `./scripts/init.sh --verify` — fast tier green again, quality gate passed, full tier (`:shared:testAndroidHostTest :androidApp:assembleDebug :desktopApp:build`) passed.
+- Goldens: Desktop 54 (52 + `entregas_list_light`, `entregas_form_large_text`), Android 46 (44 + the same two). The 900×1000 land-list captures changed only because the card gains `Aceituna entregada` and `Dinero recibido`; phone-height captures stay unchanged.
+- Manual screen check (`EntregasScreenInteractionTest` plus the desktop previews): a pending prueba reads `Prueba pendiente`/`Sin datos` and completes from both card and form, the litres total names the missing pruebas, `Dinero recibido` states it is not calculated and does not move when an entrega changes, deleting keeps no undo, and a refused field is marked before any write.
+- Durable docs updated: `DESIGN.md` Cuaderno bullet, the pending-prueba/money MUST in `docs/constraints/cuaderno.md`, the ingreso line in `docs/domain-model.md`, the litre risk row, and the golden counts.
+
 ## Validator checklist
 
 - [ ] Scope matches the contract; non-goals respected (`Resumen`, per-delivery price, derived money absent).

@@ -87,10 +87,16 @@ internal sealed interface ParsedCuadernoNumber {
 /**
  * Reads [raw] exactly as [CuadernoNumbers.parseScaled] does, but returns the refusal instead of
  * throwing so a field can name its own problem. A blank value is [ParsedCuadernoNumber.Absent]; a
- * value outside the stored range is [CuadernoFieldProblem.TOO_BIG], since the copy table has no
- * separate "too small" sentence.
+ * value outside [minValue]..[maxValue] is [CuadernoFieldProblem.TOO_BIG], since the copy table has
+ * no separate "too small" sentence. [minValue] is `1` for a required positive value and `0` for a
+ * field where zero is real, such as the prueba.
  */
-internal fun parseCuadernoNumber(raw: String, scale: Int, maxValue: Long): ParsedCuadernoNumber {
+internal fun parseCuadernoNumber(
+    raw: String,
+    scale: Int,
+    maxValue: Long,
+    minValue: Long = 1,
+): ParsedCuadernoNumber {
     val text = raw.trim()
     if (text.isEmpty()) return ParsedCuadernoNumber.Absent
     val separators = text.count { it == ',' || it == '.' }
@@ -99,7 +105,7 @@ internal fun parseCuadernoNumber(raw: String, scale: Int, maxValue: Long): Parse
         text.none { it in '0'..'9' }
     if (invalid) return ParsedCuadernoNumber.Invalid(CuadernoFieldProblem.INVALID)
     return try {
-        val value = CuadernoNumbers.parseScaled(text, scale, 1, maxValue)
+        val value = CuadernoNumbers.parseScaled(text, scale, minValue, maxValue)
         if (value == null) {
             ParsedCuadernoNumber.Invalid(CuadernoFieldProblem.INVALID)
         } else {

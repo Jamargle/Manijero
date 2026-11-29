@@ -11,6 +11,7 @@ Durable MUST/MUST NOT rules for the local cuaderno aggregate, its stored units a
 
 - **MUST**: every total, product-line céntimos, jornales céntimos, litres, and rentabilidad MUST be recomputed on read from the stored values, never stored. Each component rounds to whole céntimos before summing; land totals exclude general gastos and campaña totals include them. Reason: [`cuaderno_local_store`](../specs/cuaderno_local_store.md).
 - **MUST**: an absent side MUST read as `null`, never `0`; the owning screen renders `Sin datos`. Rentabilidad exists only when both gastos and ingresos exist and MUST be labelled as an estimate. A pending prueba leaves litres `null` with no estimate. Reason: [`cuaderno_local_store`](../specs/cuaderno_local_store.md).
+- **MUST**: a pending prueba MUST stay completable from the list card and from the record form, and MUST never render as `0`, as an estimated litre figure, or as a partial total that does not say how many pruebas are missing; money received MUST be entered as separate dated ingresos and MUST NOT be derived from entregas or from the litre figure. Reason: [`land_entregas_income`](../specs/land_entregas_income.md) keeps an absent cooperative prueba visible instead of inventing a yield.
 
 ## Cuaderno deletion cascade
 

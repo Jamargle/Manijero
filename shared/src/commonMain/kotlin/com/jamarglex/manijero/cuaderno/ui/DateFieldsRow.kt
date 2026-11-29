@@ -9,6 +9,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.input.KeyboardType
 import com.jamarglex.manijero.cuaderno.CampaignDateProblem
+import com.jamarglex.manijero.cuaderno.RecordDateProblem
 import com.jamarglex.manijero.design.ManijeroMeasureField
 import com.jamarglex.manijero.theme.ManijeroSpacing
 import manijero.shared.generated.resources.Res
@@ -82,6 +83,17 @@ private fun DateField(
         errorText = errorText,
         keyboardType = KeyboardType.Number,
     )
+}
+
+/**
+ * The selector-style problem one of a record's three date fields shows in [DateFieldsRow], or
+ * `null` when the whole date is blank: a blank date has its own sentence under the row.
+ */
+internal fun RecordDateProblem.dateFieldsProblem(): CampaignDateProblem? = when (this) {
+    RecordDateProblem.MISSING -> null
+    RecordDateProblem.INCOMPLETE -> CampaignDateProblem.INCOMPLETE
+    RecordDateProblem.IMPOSSIBLE -> CampaignDateProblem.IMPOSSIBLE
+    RecordDateProblem.YEAR -> CampaignDateProblem.YEAR
 }
 
 /** Text scale from which a form stacks its fields and actions instead of squeezing them. */
