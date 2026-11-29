@@ -5,7 +5,7 @@
 - `id`: `cuaderno_backup` · `area`: `cuaderno` · `depends_on`: `all_lands_summary`, `portable_land_backup` · `status` at planning: `not_started`
 - User-visible behavior: `Ajustes` → `Copia en un archivo` saves the lands **and** the whole cuaderno in one plaintext file, and restoring it replaces both, with a preview that counts every record. A file saved before this feature still restores its lands and leaves the cuaderno untouched, and the preview says so.
 - Verification: focused shared backup, cuaderno-repository, and backup-interaction tests; commands are in Focused verification.
-- Notes: owner decisions 2026-11-28 (one file = lands + cuaderno, v1 files still import, replace-all with an explicit counting preview, no merge/encryption/cloud/automatic transfer). The six decisions the owner left open are settled in [the appendix](cuaderno_backup.appendix.md#planning-decisions) with the risk each leaves.
+- Notes: owner decisions 2026-11-28 (one file = lands + cuaderno, v1 files still import, replace-all with an explicit counting preview, no merge/encryption/cloud/automatic transfer). The six decisions the owner left open are settled in [the appendix](../archive/specs/cuaderno_backup.appendix.md#planning-decisions) with the risk each leaves.
 
 ## Goal
 
@@ -115,4 +115,4 @@ No captured surface changes, so this feature owns no screenshot golden and does 
 
 ## Appendix
 
-See [`cuaderno_backup.appendix.md`](cuaderno_backup.appendix.md) for research, the six settled decisions with their risks, the plan, evidence, and the validator checklist.
+See [`docs/archive/specs/cuaderno_backup.appendix.md`](../archive/specs/cuaderno_backup.appendix.md) for research, the six settled decisions with their risks, the plan, evidence, and the validator checklist.
