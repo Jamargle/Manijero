@@ -113,4 +113,4 @@ UI involved: yes. One read-only detail screen and `Resumen` as the first button 
 
 ## Appendix
 
-See [`land_profitability.appendix.md`](land_profitability.appendix.md) for research, plan, evidence, and the validator checklist.
+See [`docs/archive/specs/land_profitability.appendix.md`](../archive/specs/land_profitability.appendix.md) on 2026-11-29 to keep this contract short.
