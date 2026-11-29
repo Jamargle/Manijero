@@ -8,11 +8,18 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.jamarglex.manijero.dat.DAT_TOOL_URL
+import com.jamarglex.manijero.dat.DatLinkCard
 import com.jamarglex.manijero.design.ManijeroCallout
 import com.jamarglex.manijero.design.ManijeroCalloutTone
 import com.jamarglex.manijero.design.ManijeroCard
@@ -29,6 +36,10 @@ import manijero.shared.generated.resources.*
  * The `Ayuda` screen, a detail route under `Ajustes` with its own `Volver` ([onBack]) when the
  * shell wires it. [onOpenTestTools] is non-null only in test builds that inject the connection
  * tools; then a `Herramientas de prueba` card ends the screen. Without it the screen is unchanged.
+ *
+ * After `Dónde pedir ayuda` and before `Ver bienvenida` the screen offers the Junta's DAT card: it
+ * only opens the official page in the browser, so it is not a coverage section and does not enter
+ * the disclosure model.
  */
 @Composable
 fun CoverageScreen(
@@ -38,6 +49,8 @@ fun CoverageScreen(
     onShowWelcome: (() -> Unit)? = null,
     onBack: (() -> Unit)? = null,
 ) {
+    val uriHandler = LocalUriHandler.current
+    var datOpenFailed by remember { mutableStateOf(false) }
     ManijeroScreen(modifier) {
         Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(Res.string.coverage_intro), style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -56,6 +69,10 @@ fun CoverageScreen(
             CoverageLines(listOf(Res.string.coverage_help_body))
             TextButton(onClick = onPrivacyClick, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.coverage_privacy_link)) }
         }
+        DatLinkCard(
+            failure = datOpenFailed,
+            onOpen = { datOpenFailed = runCatching { uriHandler.openUri(DAT_TOOL_URL) }.isFailure },
+        )
         if (onShowWelcome != null) {
             TextButton(onClick = onShowWelcome, modifier = Modifier.fillMaxWidth()) { Text(stringResource(Res.string.coverage_show_welcome)) }
         }

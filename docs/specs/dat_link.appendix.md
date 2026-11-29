@@ -65,6 +65,20 @@
 
 <!-- Implementer appends here: date, each command with its one-line result, manual checks in one or two lines. No pasted logs. -->
 
+### 2026-11-29 — implementer
+
+- `./gradlew :shared:jvmTest --tests 'DatLinkInteractionTest' --tests 'EntregasScreenInteractionTest' --tests 'CoverageContentTest'` — green; the fake handler received `DAT_TOOL_URL` exactly once from `Aceituna entregada` and from `Ayuda`.
+- `./scripts/init.sh --feature dat_link` — focused tier passed (both contract commands, including `:shared:verifyScreenshots`).
+- `./scripts/init.sh --fast` — all 10 offline checks passed (915 shared host tests, 3526 backend tests).
+- `./scripts/init.sh --verify` — fast tier, quality gate, and full tier (Android host tests, Android/Desktop builds) passed.
+- Re-recorded and opened, diff confined to the card band: Desktop `entregas_list_light` (y 684–907), `coverage_light`/`coverage_dark` (y 932–1155), `coverage_welcome_link_light` (y 932–1202, the `Ver bienvenida` link moved down with the card); Android `entregas_list_light` (y 684–907), `coverage_light`/`coverage_dark` (y 908–1131). The 360×800 coverage frames and `app_shell_help_compact_up_light` end above the card and did not change.
+- Findings and decisions the contract did not cover:
+  1. `UpNavigationInteractionTest` asserted exactly three headings on the `Ayuda` route; the DAT card's real heading makes four, so that expectation and the contract's expected-file-changes list were updated (the card is not a `COVERAGE_SECTIONS` entry and `CoverageContentTest` still expects three).
+  2. The failure line relies on `ManijeroCallout`'s existing polite live region instead of adding a second `semantics { liveRegion = Polite }` wrapper, so the sentence is announced once; `DatLinkInteractionTest` asserts the raised line carries `LiveRegionMode.Polite`.
+  3. The primary action is `Apuntar una entrega` (`entregas_add_action`), not the contract's `Añadir una entrega`; the placement assertion uses the accepted label.
+  4. The footer renders only in the readable branch, so an unreadable store shows its retry callout alone instead of the DAT card.
+- Not run here: opening the Junta page in a real browser on Android and on the owner's Mac stays an acceptance check.
+
 ## Validator checklist
 
 - [ ] The app only opens the page: no network call of its own, no stored DAT, no claim of filing, signing, or validating.

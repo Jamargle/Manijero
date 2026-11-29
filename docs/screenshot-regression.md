@@ -80,6 +80,16 @@ land-list capture moved and the totals stay 56 Desktop / 48 Android.
 
 `all_lands_summary` adds `all_lands_detail_light` at 900×1000 dp and `all_lands_detail_large_text` at 360×800 dp with 2× text on both hosts, and both show the shared selector, the three all-lands figures and the estimate sentence. The 900×1000 pair also carries `Por terreno` with its note and the breakdown rows (a saved land, a second saved land, a `Terreno quitado` land and `Otros terrenos`). In the 360×800 2× pair the rows stay below the fold on both hosts, and only the Android frame reaches the `Por terreno` heading and the first lines of its note at the bottom edge. The general section is below the fold of both frames. The empty, general-only and unreadable states stay preview-covered, and the general section is covered by the interaction tests. The land-list captures changed by intent — Desktop `land_list_light`, `land_list_empty_dark`, `land_list_light_phone`, `land_list_empty_dark_phone`, `land_list_recovery_light`, `land_list_recovery_dark`, `land_list_recovery_light_phone`, `land_list_recovery_dark_phone`, `land_list_search_filtered`, `land_list_search_no_results`; Android `land_list_light`, `land_list_empty_dark`, `land_list_recovery_light`, `land_list_recovery_dark`, `land_list_recovery_light_phone`, `land_list_recovery_dark_phone`, `land_list_search_filtered`, `land_list_search_no_results` — because the `Cuaderno de todos tus terrenos` card (heading, selector, three figures, estimate sentence and its own 48 dp `Ver el desglose por terreno` button) is now inserted between the description and the rest of the screen. Each was opened after recording: the card and its button row are the only new content, and every element below it renders exactly as before, only shifted down by the card's height. The `app_shell_*` captures did not change. Totals are now 58 Desktop / 50 Android.
 
+`dat_link` adds the `El DAT de la aceituna` card to `Aceituna entregada` and `Ayuda`, so seven
+goldens changed by intent: Desktop `entregas_list_light`, `coverage_light`, `coverage_dark` and
+`coverage_welcome_link_light`, and Android `entregas_list_light`, `coverage_light` and
+`coverage_dark`. Each was opened after recording, and the changed pixels stay inside the card's band
+— Desktop entregas y 684–907, Desktop coverage y 932–1155 (`coverage_welcome_link_light` reaches
+y 1202 because its `Ver bienvenida` link moves down with the card), Android entregas y 684–907,
+Android coverage y 908–1131 — so nothing above the card changed. The 360×800 coverage frames and
+`app_shell_help_compact_up_light` on both hosts end above the card and did not change. Totals stay 58
+Desktop / 50 Android.
+
 The app scenes are the same on both platforms and use the shared, code-owned fixtures in
 `shared/src/commonTest/kotlin/com/jamarglex/manijero/screenshots/ScreenshotFixtures.kt`: chat idle
 (light), chat answered with a source card (dark), chat abstention with its state label (dark), chat

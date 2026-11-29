@@ -65,6 +65,7 @@ Given a keyboard and a screen reader · When the person reaches the card · Then
 - `shared/src/commonMain/kotlin/com/jamarglex/manijero/coverage/CoverageScreen.kt` — modify; the card after the help card.
 - `shared/src/commonMain/composeResources/values/strings.xml` — modify; the six strings in Visual design impact.
 - `shared/src/jvmTest/kotlin/com/jamarglex/manijero/dat/DatLinkInteractionTest.kt` — create.
+- `shared/src/jvmTest/kotlin/com/jamarglex/manijero/navigation/UpNavigationInteractionTest.kt` — modify; the `Ayuda` detail route now carries four headings (top-bar title plus topics, help and DAT section headings), not three.
 - `shared/src/jvmTest/screenshots/` and `shared/src/androidHostTest/screenshots/` — re-record only the goldens this feature owns, after visual review.
 
 ## Visual design impact

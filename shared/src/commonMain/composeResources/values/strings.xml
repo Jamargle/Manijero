@@ -533,6 +533,12 @@
     <string name="welcome_lands">Puedes empezar sin añadir ningún terreno. Más detalles en Ayuda, donde también puedes volver a ver este mensaje.</string>
     <string name="welcome_dismiss">Entendido</string>
     <string name="coverage_show_welcome">Ver bienvenida</string>
+    <string name="dat_link_heading">El DAT de la aceituna</string>
+    <string name="dat_link_what">El DAT es el documento que acompaña a la aceituna cuando se lleva al molino o a la cooperativa.</string>
+    <string name="dat_link_responsibility">La Junta de Andalucía tiene una herramienta oficial para rellenarlo. Manijero no lo rellena, no lo firma y no lo envía: eso lo haces tú en el navegador.</string>
+    <string name="dat_link_open">Abrir la herramienta de la Junta</string>
+    <string name="dat_link_open_description">Abrir en el navegador la herramienta oficial del DAT de la Junta de Andalucía</string>
+    <string name="dat_link_open_failed">No se ha podido abrir el navegador. Abre tu navegador y busca «DAT Junta de Andalucía».</string>
     <string name="chat_inspect_link">Inspeccionar</string>
     <string name="chat_feedback_useful">Útil</string>
     <string name="chat_feedback_not_useful">No útil</string>

@@ -65,3 +65,14 @@ Durable MUST/MUST NOT rules for brand vectors, the shared component layer, and a
   `TestBuildGatingGuardTest` guards this. See [`local_service_connection`](../specs/local_service_connection.md). The development-only answer inspector follows the same gating: only a test-tools host passes
   `acceptInspection = true`, the fixed-URL `KtorAnswerService` constructor cannot accept it, and the
   extended `TestBuildGatingGuardTest` checks both ([`rag_inspector_view`](../specs/rag_inspector_view.md)).
+
+## Official external links
+
+- **MUST**: a screen that offers an official page outside the app opens it only through
+  `LocalUriHandler`, with the address pinned in shared code (never a host, settings, or typed value),
+  one best-effort `runCatching { openUri(...) }`, and `contentDescription = null` on a decorative
+  external-link icon. A failed open MUST NOT crash: it MUST say so in plain Spanish, keep the control
+  usable, and clear the line on a later successful open. See [`dat_link`](../specs/dat_link.md).
+- **MUST NOT**: the app create, sign, store, validate, prefill, or claim to file the document an
+  external link leads to, and MUST NOT offer a second destination for the same procedure.
+  Reason: [`dat_link`](../specs/dat_link.md) — the Junta's DAT tool is opened, never issued.

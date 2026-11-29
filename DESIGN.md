@@ -397,6 +397,13 @@ that may accompany a question. See [the feature contract](docs/specs/help_privac
 `Ayuda` also offers one full-width `TextButton` `Ver bienvenida` after the help card, which shows
 the chat welcome card again, and ends with a `Volver` that returns to where it was opened from.
 
+`Ayuda` closes its card stack with the `El DAT de la aceituna` card — outlined, one heading, two
+short sentences in one paragraph, and one full-width 48 dp `Abrir la herramienta de la Junta` button —
+between `Dónde pedir ayuda` and `Ver bienvenida`. It says what the DAT is and states that Manijero
+does not fill it, sign it, or send it; the button only opens the Junta de Andalucía's official tool in
+the browser, and a browser that cannot open shows one `Caution` line with the manual way in. The card
+is not a coverage section and adds no destination. See the [DAT contract](docs/specs/dat_link.md).
+
 ## MVP surface intent
 
 - **Cuaderno:** `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
@@ -447,9 +454,12 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
   `Vuelo`/`Suelo`, kilos, litres or `Prueba pendiente` with `Sin datos`, a 0–100 prueba, and
   `Cambiar`/`Quitar`, plus `Poner la prueba` / `Completar la prueba` when it is missing), then
   `Apuntar una entrega`; a missing prueba never reads `0` and the total never shows a partial figure
-  without that sentence. `Dinero recibido` enters each amount on its own and states on screen that it
-  is not calculated from the entregas, with the same selector, money format, delete confirmation and
-  refusal rules. Both keep the viewed campaña in screen state. See the
+  without that sentence. The screen ends with the `El DAT de la aceituna` card below `Apuntar una
+  entrega` and every figure above it, so it carries no number of its own; it only opens the Junta's
+  official tool. See the [DAT contract](docs/specs/dat_link.md).
+  `Dinero recibido` enters each amount on its own and states on screen that it is not calculated
+  from the entregas, with the same selector, money format, delete confirmation and refusal rules.
+  Both keep the viewed campaña in screen state. See the
   [entregas and ingresos contract](docs/specs/land_entregas_income.md).
 - **Chat:** distinguish the person from the assistant and keep sources, scope, uncertainty, and
   recovery actions easy to find. The [chat](docs/specs/chat_screen_refresh.md),
