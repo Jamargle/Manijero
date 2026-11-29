@@ -79,6 +79,12 @@ Implementer, 2026-11-29:
 - No captured surface changed: `Copia en un archivo` has no golden and `Ajustes` keeps its one entry, so `:shared:verifyScreenshots` was not run or re-recorded.
 - Implementation interpretations recorded above: decision 2 step (f) and decision 3 host-without-cuaderno case.
 
+Repair after the validator returned `revise` (F1), 2026-11-29:
+
+- `LandBackupController.export` now decodes the file it just built and answers `EXPORT_FAILED` when the reader would refuse it, before any save.
+- `LandBackupRestoreTest` gains ``a readable store the reader would refuse is not exported as a copy``: a readable primary holding a gasto and an ingreso with one id yields `EXPORT_FAILED`, no save call and no file; inversion probe confirmed the test fails without the guard.
+- Re-ran the focused block (19 tests in `LandBackupRestoreTest`, all green) and `./scripts/init.sh --fast` (10/10); `./scripts/init.sh --verify` after the repair.
+
 ## Validator checklist
 
 - [ ] Scope matches the contract; no merge, encryption, cloud, transfer, or new screen appeared.

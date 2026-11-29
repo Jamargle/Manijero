@@ -5,6 +5,7 @@ import com.jamarglex.manijero.cuaderno.CuadernoBackup
 import com.jamarglex.manijero.cuaderno.CuadernoBackupCounts
 import com.jamarglex.manijero.cuaderno.CuadernoPurgeMarkerFormat
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.CuadernoStoreFormat
 import com.jamarglex.manijero.cuaderno.PortableCampaign
 import com.jamarglex.manijero.cuaderno.PortableCategory
 import com.jamarglex.manijero.cuaderno.PortableGasto
@@ -122,6 +123,33 @@ class LandBackupRestoreTest {
         advanceUntilIdle()
 
         assertEquals(LandBackupNotice.CUADERNO_UNREADABLE, controller.state.notice)
+        assertEquals(0, files.saveCalls)
+        assertNull(files.saved)
+    }
+
+    @Test
+    fun `a readable store the reader would refuse is not exported as a copy`() = runTest {
+        val repository = LandRepository(RecordingStore(), idGenerator = ids())
+        repository.create(LandDraft("Los Olivos", "El Llano"), 1)
+        val cuadernoStorage = MemoryCuadernoStorage()
+        val seeded = seededCuaderno(cuadernoStorage)
+        // A hand-damaged primary can hold a gasto and an ingreso sharing one id: the store still
+        // reads, but the portable reader refuses the whole cuaderno. Saving it would tell the person
+        // the copy is safe when restore would reject it.
+        cuadernoStorage.primary = CuadernoStoreFormat.encode(
+            seeded.snapshot().let { snapshot ->
+                snapshot.copy(ingresos = snapshot.ingresos.map { it.copy(id = snapshot.gastos.first().id) })
+            },
+        )
+        val cuaderno = testCuadernoRepository(cuadernoStorage)
+        assertEquals(1, cuaderno.snapshot().ingresos.size, "the device store is still readable")
+        val files = FakeFiles()
+        val controller = LandBackupController(repository, files, this, cuadernoRepository = cuaderno)
+
+        controller.export()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.EXPORT_FAILED, controller.state.notice)
         assertEquals(0, files.saveCalls)
         assertNull(files.saved)
     }

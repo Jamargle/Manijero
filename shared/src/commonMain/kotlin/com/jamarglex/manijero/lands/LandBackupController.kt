@@ -18,7 +18,9 @@ import kotlinx.coroutines.launch
  *
  * - [export] reads the whole land aggregate and, when [cuadernoRepository] is present, the whole
  *   cuaderno **through its own read path** before anything is encoded: a cuaderno that cannot be read
- *   refuses the export instead of writing a file that claims an empty one. It writes nothing locally.
+ *   refuses the export instead of writing a file that claims an empty one. The encoded file is decoded
+ *   once more, so an export never writes a copy this app would refuse to restore. It writes nothing
+ *   locally.
  * - [chooseFile] reads one file and validates **all** of it before anything else happens. A refused
  *   file only produces a message: neither repository is called for writing, so neither store nor any
  *   automatic copy can change. A file with a cuaderno also needs both stores readable before its
@@ -55,6 +57,12 @@ class LandBackupController(
             is ExportCuaderno.Read -> LandBackupFormat.encode(snapshot, CuadernoBackup.of(cuaderno.snapshot))
         }
         if (contents.encodeToByteArray().size > MAX_BACKUP_BYTES) {
+            return@runExclusive finish(LandBackupNotice.EXPORT_FAILED)
+        }
+        // A store can be readable and still hold something the reader refuses, such as one id shared
+        // by a gasto and an ingreso. Saving it would tell the person the copy is safe when this very
+        // app could not restore it, so the export refuses what the restore would refuse.
+        if (LandBackupFormat.decode(contents) !is LandBackupDecodeResult.Valid) {
             return@runExclusive finish(LandBackupNotice.EXPORT_FAILED)
         }
         val result = files.save(LAND_BACKUP_SUGGESTED_FILE_NAME, contents)
