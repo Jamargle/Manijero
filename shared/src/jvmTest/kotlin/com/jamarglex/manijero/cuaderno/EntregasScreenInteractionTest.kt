@@ -3,6 +3,7 @@ package com.jamarglex.manijero.cuaderno
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -250,6 +251,100 @@ class EntregasScreenInteractionTest {
         }
 
     @Test
+    fun theCardActionOpensThePendingEntregaFormFromTheRealApp() =
+        runDesktopComposeUiTest(width = 900, height = 1700) {
+            val directory = Files.createTempDirectory("manijero-entregas-pending-route")
+            try {
+                val lands = LandRepository(FileLandStorage(directory.resolve("lands.txt")))
+                val land = lands.create(LandDraft("El Llano", "Camino de la Fuente"), now = 1)
+                val cuaderno = testCuadernoRepository(MemoryCuadernoStorage())
+                cuaderno.createCampaign(marchDraft("2026/2027"))
+                cuaderno.createEntrega(
+                    EntregaDraft(
+                        campaignId = cuaderno.campaignId(),
+                        landId = land.id,
+                        date = CuadernoDate(2026, 12, 3),
+                        weightKilos = "1000",
+                        origin = EntregaOrigin.VUELO,
+                    ),
+                )
+                setContent {
+                    App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
+                }
+
+                onNodeWithContentDescription("Aceituna entregada de El Llano")
+                    .assertHeightIsAtLeast(48.dp)
+                    .performClick()
+                onNodeWithText("Completar la prueba").assertExists()
+                onNodeWithText("Completar la prueba").performClick()
+
+                // The card action must leave the list route like the row's `Poner la prueba` does.
+                onNodeWithText("Cambiar la entrega").assertExists()
+                onNodeWithText("Prueba (de 0 a 100)").assertExists()
+                onNodeWithText("1000").assertExists()
+            } finally {
+                directory.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
+    fun theTotalNamesTwoMissingPruebasAndThenOne() =
+        runDesktopComposeUiTest(width = 900, height = 1900) {
+            val repository = seededRepository()
+            val campaignId = repository.campaignId()
+            repository.createEntrega(
+                EntregaDraft(campaignId, "land-1", CuadernoDate(2026, 12, 9), "2000", EntregaOrigin.SUELO),
+            )
+            repository.createEntrega(
+                EntregaDraft(campaignId, "land-1", CuadernoDate(2026, 12, 5), "500", EntregaOrigin.SUELO),
+            )
+            repository.createEntrega(
+                EntregaDraft(
+                    campaignId, "land-1", CuadernoDate(2026, 12, 3), "1000", EntregaOrigin.VUELO,
+                    rendimiento = "21,5",
+                ),
+            )
+            val controller = entregasController(repository)
+            controller.open("land-1", "El Llano")
+            setContent(entregasHarness(controller))
+
+            onNodeWithText("De aceite: 215,0 l. Faltan 2 pruebas.").assertExists()
+            onNodeWithText("De aceite: 215,0 l.").assertDoesNotExist()
+            onNodeWithText("Falta 1 prueba", substring = true).assertDoesNotExist()
+
+            onNodeWithText("Completar la prueba").performClick()
+            onNodeWithText("Prueba (de 0 a 100)").performScrollTo().performTextReplacement("20")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+
+            onNodeWithText("De aceite: 315,0 l. Falta 1 prueba.").assertExists()
+            onNodeWithText("De aceite: 315,0 l.").assertDoesNotExist()
+            onNodeWithText("Faltan 2 pruebas", substring = true).assertDoesNotExist()
+        }
+
+    @Test
+    fun aLandWithDeliveriesAndNoMoneyReadsSinDatosAndNeverADerivedFigure() =
+        runDesktopComposeUiTest(width = 900, height = 1600) {
+            val repository = seededRepository()
+            repository.createEntrega(
+                entregaDraft(repository.campaignId(), weightKilos = "1000", rendimiento = "21,5"),
+            )
+            val controller = ingresosController(repository)
+            controller.open("land-1", "El Llano")
+            setContent(ingresosHarness(controller))
+
+            // The money side has no record of its own, so its total stays `Sin datos` (`null`) and is
+            // never filled in from the delivery's kilos or litres.
+            assertNull(controller.listState.ingresosCents, "a delivery never fills the money total")
+            assertNull(
+                landTotals(repository.snapshot(), repository.campaignId(), "land-1").ingresosCents,
+                "the land's money total stays Sin datos beside a known delivery",
+            )
+            onNodeWithText("Todavía no hay dinero apuntado en la campaña 2026/2027.").assertExists()
+            onAllNodesWithText("€", substring = true).assertCountEquals(0)
+            onNodeWithText("215,0", substring = true).assertDoesNotExist()
+        }
+
+    @Test
     fun removingAnEntregaAsksInsideItsRowAndOnlyTheConfirmationWrites() =
         runDesktopComposeUiTest(width = 900, height = 1700) {
             val repository = seededRepository()
@@ -270,6 +365,28 @@ class EntregasScreenInteractionTest {
             onNodeWithText("Entrega quitada.").assertExists()
             onNodeWithText("Prueba pendiente").assertDoesNotExist()
             assertTrue(repository.snapshot().entregas.isEmpty())
+        }
+
+    @Test
+    fun aRefusedDeleteNamesTheFailureInsideTheConfirmation() =
+        runDesktopComposeUiTest(width = 900, height = 1700) {
+            val storage = MemoryCuadernoStorage()
+            val repository = testCuadernoRepository(storage)
+            repository.createCampaign(marchDraft("2026/2027"))
+            repository.createEntrega(entregaDraft(repository.campaignId()))
+            val controller = entregasController(repository)
+            controller.open("land-1", "El Llano")
+            setContent(entregasHarness(controller))
+
+            onNodeWithText("Quitar").performClick()
+            onNodeWithText("¿Quitar esta entrega?").assertExists()
+            storage.refusePrimaryWrite = true
+            onNodeWithText("Sí, quitar").performClick()
+
+            onNodeWithText("No se ha podido quitar. Inténtalo otra vez.").assertExists()
+            onNodeWithText("¿Quitar esta entrega?").assertExists()
+            onNodeWithText("3/12/2026 · Vuelo · 1 234,5 kg · Prueba pendiente").assertExists()
+            assertEquals(1, repository.snapshot().entregas.size)
         }
 
     @Test

@@ -696,6 +696,10 @@ fun App(
                                     destination = AppDestination.EditEntrega
                                 }
 
+                                EntregasAction.StartOldestPending -> if (controller.formState != null) {
+                                    destination = AppDestination.EditEntrega
+                                }
+
                                 else -> Unit
                             }
                         },
