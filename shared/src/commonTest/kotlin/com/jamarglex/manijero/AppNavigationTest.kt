@@ -2,6 +2,9 @@ package com.jamarglex.manijero
 
 import com.jamarglex.manijero.design.selectedDestinationIndex
 import manijero.shared.generated.resources.Res
+import manijero.shared.generated.resources.all_lands_title
+import manijero.shared.generated.resources.general_gastos_add_title
+import manijero.shared.generated.resources.general_gastos_edit_title
 import manijero.shared.generated.resources.resumen_title
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -305,6 +308,49 @@ class AppNavigationTest {
         )
         assertTrue(showsUpNavigation(AppDestination.Resumen))
         assertEquals(Res.string.resumen_title, screenTitleResource(AppDestination.Resumen))
+    }
+
+    @Test
+    fun `the all lands routes sit under lands and return to their own parent`() {
+        listOf(
+            AppDestination.AllLandsDetail,
+            AppDestination.AddGeneralGasto,
+            AppDestination.EditGeneralGasto,
+        ).forEach { destination ->
+            assertEquals(
+                AppSection.Lands,
+                tabForDestination(destination, AppSection.Assistant),
+                destination.name,
+            )
+            assertFalse(navigationVisible(destination), destination.name)
+            assertEquals(
+                AppSection.Lands,
+                rememberedSectionAfterBack(destination, AppSection.Lands),
+            )
+            assertTrue(showsUpNavigation(destination), destination.name)
+        }
+
+        assertEquals(
+            AppDestination.LandList,
+            backTarget(AppDestination.AllLandsDetail, AppSection.Lands, AppDestination.Chat),
+        )
+        listOf(AppDestination.AddGeneralGasto, AppDestination.EditGeneralGasto).forEach { form ->
+            assertEquals(
+                AppDestination.AllLandsDetail,
+                backTarget(form, AppSection.Lands, AppDestination.Chat),
+                form.name,
+            )
+        }
+
+        assertEquals(Res.string.all_lands_title, screenTitleResource(AppDestination.AllLandsDetail))
+        assertEquals(
+            Res.string.general_gastos_add_title,
+            screenTitleResource(AppDestination.AddGeneralGasto),
+        )
+        assertEquals(
+            Res.string.general_gastos_edit_title,
+            screenTitleResource(AppDestination.EditGeneralGasto),
+        )
     }
 
     @Test

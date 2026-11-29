@@ -11,11 +11,13 @@ Durable MUST/MUST NOT rules for the local cuaderno aggregate, its stored units a
 
 - **MUST**: every total, product-line céntimos, jornales céntimos, litres, and rentabilidad MUST be recomputed on read from the stored values, never stored. Each component rounds to whole céntimos before summing; land totals exclude general gastos and campaña totals include them. Reason: [`cuaderno_local_store`](../specs/cuaderno_local_store.md).
 - **MUST**: an absent side MUST read as `null`, never `0`; the owning screen renders `Sin datos`. Rentabilidad exists only when both gastos and ingresos exist and MUST be labelled as an estimate. A pending prueba leaves litres `null` with no estimate. Reason: [`cuaderno_local_store`](../specs/cuaderno_local_store.md).
+- **MUST**: the all-lands breakdown MUST list every active land, every removed land with records, `Otros terrenos` for an unknown land id and the general-gastos row, and its rows plus general gastos MUST equal `campaignTotals`; a general gasto (`landId` null) MUST belong to no land and MUST count only in the all-lands totals. Reason: [`all_lands_summary`](../specs/all_lands_summary.md).
 - **MUST**: a pending prueba MUST stay completable from the list card and from the record form, and MUST never render as `0`, as an estimated litre figure, or as a partial total that does not say how many pruebas are missing; money received MUST be entered as separate dated ingresos and MUST NOT be derived from entregas or from the litre figure. Reason: [`land_entregas_income`](../specs/land_entregas_income.md) keeps an absent cooperative prueba visible instead of inventing a yield.
 
 ## Cuaderno deletion cascade
 
 - **MUST**: permanent land deletion MUST confirm the id is in the removed list, purge the cuaderno first, abort on `StorageFailed` without touching the land, then call `LandRepository.permanentlyDelete` and return its result unchanged. `Done` and `Pending` both proceed; a pending purge hides the records from every read until a later `purgeLand` retries. Ordinary removal and restore MUST NOT touch cuaderno records. Reason: [`cuaderno_local_store`](../specs/cuaderno_local_store.md) accepted the two stores have no shared transaction and fixed this order.
+- **MUST**: before a permanent land deletion is confirmed, the screen MUST state the gastos, entregas and ingresos that go with the land across every campaña, or that there are none, or that they could not be read; it MUST read the counts once on opening and write nothing. Reason: [`all_lands_summary`](../specs/all_lands_summary.md).
 
 ## Campaña dates and creation
 

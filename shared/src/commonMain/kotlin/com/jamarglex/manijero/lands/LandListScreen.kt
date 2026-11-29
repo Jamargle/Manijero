@@ -27,6 +27,9 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.design.ManijeroCard
 import com.jamarglex.manijero.design.ManijeroCardTone
+import com.jamarglex.manijero.cuaderno.CampaignChoice
+import com.jamarglex.manijero.cuaderno.AllLandsCardState
+import com.jamarglex.manijero.cuaderno.ui.AllLandsCard
 import com.jamarglex.manijero.cuaderno.ui.CuadernoEntry
 import com.jamarglex.manijero.cuaderno.ui.LandCuadernoButtons
 import com.jamarglex.manijero.design.ManijeroCallout
@@ -151,6 +154,11 @@ fun LandListScreen(
     onOpenEntregas: ((Land) -> Unit)? = null,
     onOpenIngresos: ((Land) -> Unit)? = null,
     onOpenGastos: ((Land) -> Unit)? = null,
+    // The read-only all-lands cuaderno card, above the removed-lands link and the summary and outside
+    // the land search. A host without a cuaderno store passes `null` and the whole block is absent.
+    allLands: AllLandsCardState? = null,
+    onOpenAllLands: (() -> Unit)? = null,
+    onSelectAllLandsCampaign: ((CampaignChoice) -> Unit)? = null,
 ) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
             val wideWindow = maxWidth >= WideWindowBreakpoint
@@ -179,6 +187,17 @@ fun LandListScreen(
                                     Text(stringResource(Res.string.land_list_recovery_dismiss))
                                 }
                             },
+                        )
+                    }
+
+                    // The card sits above the removed-lands link and above the summary, and is not
+                    // filtered by the land search. A failed read and a host without a cuaderno pass
+                    // `null`, so neither the card nor its heading nor its selector is invented.
+                    if (allLands != null && onOpenAllLands != null && !state.loadFailed) {
+                        AllLandsCard(
+                            state = allLands,
+                            onOpen = onOpenAllLands,
+                            onSelectCampaign = onSelectAllLandsCampaign ?: {},
                         )
                     }
 

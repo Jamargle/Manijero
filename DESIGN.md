@@ -416,6 +416,20 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
   gastado.`, and the standing line that general gastos count only in the all-lands summary. An
   absent side or figure reads `Sin datos`, never `0 €`, one `Info` callout names the missing side,
   and no kilos or litres figure appears. See the [resumen contract](docs/specs/land_profitability.md).
+  Under the `Mis terrenos` description (after the recovery callout when one is shown) a
+  `Cuaderno de todos tus terrenos` card carries the same shared selector and the three all-lands
+  figures — `Gastos` → `Ingresos` → `Rentabilidad estimada` — with the estimate sentence and its own
+  48 dp `Ver el desglose por terreno` `TextButton`; the card is never clickable, is not filtered by
+  the land search, and is absent when the land store failed or no cuaderno exists. The detail opens
+  with the same selector and figures, then `Por terreno` and the note that general gastos count only
+  in the total of all: one row per active land in list order (or `Sin apuntes en esta campaña.`),
+  removed lands with records marked `Terreno quitado`, any unknown land id as `Otros terrenos`, and a
+  last `Gastos generales (sin terreno)` row; the rows plus that row always equal the all-lands
+  figures. Then `Gastos generales` lists its records and offers `Añadir un gasto general`, the same
+  gasto form with no land named, and an absent side reads `Sin datos`, never `0 €`. The
+  permanent-deletion confirmation states how many gastos, entregas and ingresos go with the land
+  across every campaña, and ordinary removal says the records stay. See the
+  [all-lands contract](docs/specs/all_lands_summary.md).
   `Gastos` reads list first: the shared campaña selector, then `Total de gastos` with its
   `N apuntes`, then one outlined card per record newest first (date and category, the description, `N productos · M
   jornales`, the amount, and `Cambiar`/`Quitar`), then the one `Añadir un gasto` action; an empty

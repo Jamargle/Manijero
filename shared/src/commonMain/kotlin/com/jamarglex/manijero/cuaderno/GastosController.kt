@@ -18,12 +18,16 @@ import kotlinx.coroutines.launch
  *
  * [onSaved] is the navigation hook: the composition root returns to the list only after the
  * controller has reread the store and set its notice.
+ *
+ * [onChanged] is the freshness hook: every `Done` write re-reads the all-lands overview through the
+ * composition root, so a general gasto is counted there the moment it is saved or removed.
  */
 internal class GastosController(
     private val repository: CuadernoRepository,
     private val clock: CuadernoClock,
     private val scope: CoroutineScope,
     private val onSaved: () -> Unit = {},
+    private val onChanged: () -> Unit = {},
 ) {
     var listState: GastosListState by mutableStateOf(GastosListState(today = clock.today()))
         private set
@@ -38,6 +42,18 @@ internal class GastosController(
         val today = clock.today()
         listState = GastosListState(landId = landId, landName = landName, today = today)
         refresh(selected = null, notice = null)
+    }
+
+    /**
+     * Opens the general list: the same `Gastos` surface filtered to the records that belong to no
+     * land (`landId == null`). [selected] is the campaña the caller was viewing, so the detail, the
+     * card and this list all read the same campaña until one of them chooses another.
+     */
+    fun openGeneral(selected: CampaignChoice? = null) {
+        formState = null
+        val today = clock.today()
+        listState = GastosListState(today = today, general = true)
+        refresh(selected = selected, notice = null)
     }
 
     /** The single entry point from the list. */
@@ -99,7 +115,17 @@ internal class GastosController(
             listState = buildListState(snapshot, listState.selected, listState.notice)
             return
         }
-        val landId = gasto.landId ?: return
+        // The row must belong to the list being shown: the same land, or no land for the general
+        // list. A stale row can therefore never open a form for another land or for a land at all.
+        val belongs = if (listState.general) {
+            gasto.landId == null
+        } else {
+            gasto.landId == listState.landId
+        }
+        if (!belongs) {
+            listState = buildListState(snapshot, listState.selected, listState.notice)
+            return
+        }
         listState = listState.copy(campaigns = snapshot.campaigns, categories = snapshot.categories)
         formState = GastoFormState.fromGasto(
             gasto = gasto,
@@ -108,7 +134,7 @@ internal class GastosController(
             campaigns = snapshot.campaigns,
             categories = snapshot.categories,
         )
-        listState = listState.copy(landId = landId, notice = null, deleteId = null, deleteFailed = false)
+        listState = listState.copy(landId = gasto.landId, notice = null, deleteId = null, deleteFailed = false)
     }
 
     private fun askDelete(gastoId: String) {
@@ -120,10 +146,13 @@ internal class GastosController(
         scope.launch {
             val result = caught { repository.deleteGasto(gastoId) }
             when (result) {
-                CuadernoWriteResult.Done -> refresh(
-                    selected = listState.selected,
-                    notice = GastosNotice.REMOVED,
-                )
+                CuadernoWriteResult.Done -> {
+                    refresh(
+                        selected = listState.selected,
+                        notice = GastosNotice.REMOVED,
+                    )
+                    onChanged()
+                }
 
                 CuadernoWriteResult.Missing -> refresh(
                     selected = listState.selected,
@@ -276,6 +305,7 @@ internal class GastosController(
                 notice = if (working.editingId == null) GastosNotice.SAVED else GastosNotice.CHANGED,
             )
             formState = null
+            onChanged()
             onSaved()
         }
     }
@@ -361,7 +391,10 @@ internal class GastosController(
             emptyList()
         } else {
             snapshot.gastos
-                .filter { it.campaignId == campaignId && it.landId == listState.landId }
+                .filter { gasto ->
+                    gasto.campaignId == campaignId &&
+                        if (listState.general) gasto.landId == null else gasto.landId == listState.landId
+                }
                 .sortedByDescending { it.date }
                 .map { gasto ->
                     GastoRowState(gasto, categoryLabel(gasto.categoryId, snapshot.categories))
@@ -370,6 +403,7 @@ internal class GastosController(
         return GastosListState(
             landId = listState.landId,
             landName = listState.landName,
+            general = listState.general,
             today = listState.today,
             campaigns = snapshot.campaigns,
             categories = snapshot.categories,

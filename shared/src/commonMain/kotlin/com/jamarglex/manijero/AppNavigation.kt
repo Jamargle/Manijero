@@ -2,6 +2,7 @@ package com.jamarglex.manijero
 
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.add_land_title
+import manijero.shared.generated.resources.all_lands_title
 import manijero.shared.generated.resources.connection_title
 import manijero.shared.generated.resources.coverage_title
 import manijero.shared.generated.resources.edit_land_title
@@ -11,6 +12,8 @@ import manijero.shared.generated.resources.entregas_title
 import manijero.shared.generated.resources.gastos_add_title
 import manijero.shared.generated.resources.gastos_edit_title
 import manijero.shared.generated.resources.gastos_title
+import manijero.shared.generated.resources.general_gastos_add_title
+import manijero.shared.generated.resources.general_gastos_edit_title
 import manijero.shared.generated.resources.ingresos_add_title
 import manijero.shared.generated.resources.ingresos_edit_title
 import manijero.shared.generated.resources.ingresos_title
@@ -81,6 +84,15 @@ internal enum class AppDestination {
     /** The `Cambiar el gasto` form under that land's list. */
     EditGasto,
 
+    /** The all-lands `Cuaderno` detail, opened from the card at the top of `Mis terrenos`. */
+    AllLandsDetail,
+
+    /** The `Añadir un gasto general` form under the all-lands detail: a gasto with no land. */
+    AddGeneralGasto,
+
+    /** The `Cambiar el gasto general` form under the all-lands detail. */
+    EditGeneralGasto,
+
     /** The `Ajustes` tab: links to `Ayuda` and to `Copia en un archivo`. */
     Settings,
 
@@ -146,6 +158,9 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
         AppDestination.Gastos,
         AppDestination.AddGasto,
         AppDestination.EditGasto,
+        AppDestination.AllLandsDetail,
+        AppDestination.AddGeneralGasto,
+        AppDestination.EditGeneralGasto,
         -> AppSection.Lands
 
         AppDestination.Settings,
@@ -205,6 +220,9 @@ internal fun screenTitleResource(destination: AppDestination): StringResource? =
     AppDestination.Gastos -> Res.string.gastos_title
     AppDestination.AddGasto -> Res.string.gastos_add_title
     AppDestination.EditGasto -> Res.string.gastos_edit_title
+    AppDestination.AllLandsDetail -> Res.string.all_lands_title
+    AppDestination.AddGeneralGasto -> Res.string.general_gastos_add_title
+    AppDestination.EditGeneralGasto -> Res.string.general_gastos_edit_title
     AppDestination.Privacy -> Res.string.privacy_title
     AppDestination.Coverage -> Res.string.coverage_title
     AppDestination.Connection -> Res.string.connection_title
@@ -249,6 +267,7 @@ internal fun backTarget(
     AppDestination.Entregas,
     AppDestination.Ingresos,
     AppDestination.Gastos,
+    AppDestination.AllLandsDetail,
     -> AppDestination.LandList
 
     AppDestination.AddEntrega,
@@ -261,6 +280,9 @@ internal fun backTarget(
     AppDestination.AddGasto,
     AppDestination.EditGasto,
     -> AppDestination.Gastos
+    AppDestination.AddGeneralGasto,
+    AppDestination.EditGeneralGasto,
+    -> AppDestination.AllLandsDetail
     AppDestination.LandBackup -> AppDestination.Settings
     AppDestination.Campaigns -> AppDestination.Settings
     AppDestination.PermanentlyDeleteLand -> AppDestination.RemovedLands

@@ -24,6 +24,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -44,6 +47,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -64,6 +70,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -84,6 +93,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -108,6 +120,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -131,6 +146,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -155,6 +173,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -176,6 +197,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -197,6 +221,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -218,6 +245,9 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }

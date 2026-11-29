@@ -1,5 +1,7 @@
 package com.jamarglex.manijero.lands
 
+import com.jamarglex.manijero.cuaderno.LandRecordCounts
+
 /** Why the permanent deletion did not happen, so copy and tests can tell the two cases apart. */
 enum class PermanentlyDeleteFailure { WRITE_FAILED, LAND_MISSING }
 
@@ -27,14 +29,24 @@ data class PermanentlyDeleteLandState(
     val areaHectares: Double?,
     val treeCount: Int?,
     val failure: PermanentlyDeleteFailure? = null,
+    /**
+     * How many cuaderno records leave with the land, counted across every campaña when the
+     * confirmation opened: `null` means the cuaderno could not be read, so the screen claims nothing.
+     */
+    val counts: LandRecordCounts? = null,
 )
 
 /**
  * The confirmation target for [this] removed record: the stored name and every detail the shared
  * `LandDetails` renders are copied verbatim. Nothing is renamed, defaulted, or guessed, and no notes,
  * removal timestamp, or unrelated value is carried into the confirmation.
+ *
+ * [counts] is the guarded read the caller took when the confirmation opened, or `null` when the
+ * cuaderno could not be read; it is never invented here.
  */
-fun RemovedLand.toPermanentlyDeleteLandState(): PermanentlyDeleteLandState =
+fun RemovedLand.toPermanentlyDeleteLandState(
+    counts: LandRecordCounts? = null,
+): PermanentlyDeleteLandState =
     PermanentlyDeleteLandState(
         landId = land.id,
         name = land.name,
@@ -46,6 +58,7 @@ fun RemovedLand.toPermanentlyDeleteLandState(): PermanentlyDeleteLandState =
         varietyOther = land.varietyOther,
         areaHectares = land.areaHectares,
         treeCount = land.treeCount,
+        counts = counts,
     )
 
 sealed interface PermanentlyDeleteLandAction {

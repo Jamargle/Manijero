@@ -244,8 +244,8 @@ internal data class GastoFormValidation(
  * is the March campaña a valid save may create. No clock is read and no store is touched here.
  */
 internal data class GastoFormState(
-    val landId: String,
-    val landName: String,
+    val landId: String?,
+    val landName: String?,
     val today: CuadernoDate,
     val campaigns: List<Campaña> = emptyList(),
     val categories: List<GastoCategory> = emptyList(),
@@ -359,10 +359,13 @@ internal data class GastoFormState(
     }
 
     companion object {
-        /** A new form for [landId], with the shared March campaña offered for creation. */
+        /**
+         * A new form for [landId], with the shared March campaña offered for creation. A `null`
+         * [landId] is a general gasto: the shared form with no land named anywhere.
+         */
         fun newFor(
-            landId: String,
-            landName: String,
+            landId: String?,
+            landName: String?,
             today: CuadernoDate,
             campaigns: List<Campaña>,
             categories: List<GastoCategory>,
@@ -378,17 +381,20 @@ internal data class GastoFormState(
             productLines = listOf(ProductLineFormState()),
         )
 
-        /** Every stored value prefilled exactly, so an edit changes only what the person changes. */
+        /**
+         * Every stored value prefilled exactly, so an edit changes only what the person changes. A
+         * general gasto keeps its `null` land, so the edit can never attach it to a land.
+         */
         fun fromGasto(
             gasto: Gasto,
-            landName: String,
+            landName: String?,
             today: CuadernoDate,
             campaigns: List<Campaña>,
             categories: List<GastoCategory>,
         ): GastoFormState {
             val campaign = campaigns.firstOrNull { it.id == gasto.campaignId }
             return GastoFormState(
-                landId = requireNotNull(gasto.landId) { "A land gasto needs its land" },
+                landId = gasto.landId,
                 landName = landName,
                 today = today,
                 campaigns = campaigns,
@@ -731,8 +737,10 @@ internal data class GastoRowState(val gasto: Gasto, val categoryLabel: String?)
  * open delete confirmation. Nothing here writes or reads a clock.
  */
 internal data class GastosListState(
-    val landId: String = "",
-    val landName: String = "",
+    val landId: String? = null,
+    val landName: String? = null,
+    /** `true` for the general list: rows are exactly the gastos with no land (`landId == null`). */
+    val general: Boolean = false,
     val today: CuadernoDate,
     val campaigns: List<Campaña> = emptyList(),
     val categories: List<GastoCategory> = emptyList(),

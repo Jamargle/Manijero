@@ -62,10 +62,6 @@ import com.jamarglex.manijero.theme.ManijeroTheme
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.cuaderno_cancel
 import manijero.shared.generated.resources.cuaderno_change_action
-import manijero.shared.generated.resources.cuaderno_delete_body
-import manijero.shared.generated.resources.cuaderno_delete_cancel
-import manijero.shared.generated.resources.cuaderno_delete_confirm
-import manijero.shared.generated.resources.cuaderno_delete_failed
 import manijero.shared.generated.resources.cuaderno_field_date
 import manijero.shared.generated.resources.cuaderno_missing_date
 import manijero.shared.generated.resources.cuaderno_no_data
@@ -116,6 +112,7 @@ import manijero.shared.generated.resources.gasto_product_total
 import manijero.shared.generated.resources.gasto_product_unit
 import manijero.shared.generated.resources.gasto_product_unit_too_long
 import manijero.shared.generated.resources.gasto_total_line
+import manijero.shared.generated.resources.general_gastos_intro
 import manijero.shared.generated.resources.gastos_add_action
 import manijero.shared.generated.resources.gastos_changed
 import manijero.shared.generated.resources.gastos_count
@@ -167,14 +164,26 @@ internal fun GastosListScreen(
         rows = if (state.rows.isEmpty()) {
             null
         } else {
-            { state.rows.forEach { row -> GastoRow(row, state, onAction) } }
+            {
+                state.rows.forEach { row ->
+                    GastoRow(
+                        row = row,
+                        deleteOpen = state.deleteId == row.gasto.id,
+                        deleteFailed = state.deleteFailed,
+                        onEdit = { onAction(GastosAction.StartEdit(row.gasto.id)) },
+                        onRemove = { onAction(GastosAction.AskDelete(row.gasto.id)) },
+                        onCancelDelete = { onAction(GastosAction.CancelDelete) },
+                        onConfirmDelete = { onAction(GastosAction.ConfirmDelete) },
+                    )
+                }
+            }
         },
         modifier = modifier,
     )
 }
 
 @Composable
-private fun GastosNoticeCallout(notice: GastosNotice) {
+internal fun GastosNoticeCallout(notice: GastosNotice) {
     val text = when (notice) {
         GastosNotice.SAVED -> stringResource(Res.string.gastos_saved)
         GastosNotice.CHANGED -> stringResource(Res.string.gastos_changed)
@@ -202,12 +211,22 @@ private fun GastosTotalCard(state: GastosListState) {
     }
 }
 
-/** One stored gasto: date and category, its parts, the amount, and its two own actions. */
+/**
+ * One stored gasto: date and category, its parts, the amount, and its two own actions. The delete
+ * question lives inside exactly this row; opening it writes nothing. The parameters are narrow so
+ * the same row renders a land's list and the all-lands general section without either screen owning
+ * the other's list state.
+ */
 @Composable
-private fun GastoRow(
+internal fun GastoRow(
     row: GastoRowState,
-    state: GastosListState,
-    onAction: (GastosAction) -> Unit,
+    deleteOpen: Boolean,
+    deleteFailed: Boolean,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val gasto = row.gasto
     val date = gasto.date.dayMonthYearText()
@@ -222,7 +241,7 @@ private fun GastoRow(
     val changeDescription = stringResource(Res.string.gastos_row_change_description, date)
     val removeDescription = stringResource(Res.string.gastos_row_remove_description, date)
 
-    ManijeroCard(tone = ManijeroCardTone.Outlined) {
+    ManijeroCard(modifier = modifier, tone = ManijeroCardTone.Outlined) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
@@ -265,7 +284,7 @@ private fun GastoRow(
             horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
         ) {
             TextButton(
-                onClick = { onAction(GastosAction.StartEdit(gasto.id)) },
+                onClick = onEdit,
                 modifier = Modifier
                     .heightIn(min = ManijeroLayout.MinTouchTarget)
                     .semantics { contentDescription = changeDescription },
@@ -273,7 +292,7 @@ private fun GastoRow(
                 Text(stringResource(Res.string.cuaderno_change_action))
             }
             TextButton(
-                onClick = { onAction(GastosAction.AskDelete(gasto.id)) },
+                onClick = onRemove,
                 modifier = Modifier
                     .heightIn(min = ManijeroLayout.MinTouchTarget)
                     .semantics { contentDescription = removeDescription },
@@ -281,64 +300,14 @@ private fun GastoRow(
                 Text(stringResource(Res.string.cuaderno_remove_action))
             }
         }
-        if (state.deleteId == gasto.id) {
-            DeleteConfirmation(state = state, onAction = onAction)
+        if (deleteOpen) {
+            CuadernoDeleteConfirmation(
+                question = stringResource(Res.string.gastos_delete_question),
+                failed = deleteFailed,
+                onCancel = onCancelDelete,
+                onConfirm = onConfirmDelete,
+            )
         }
-    }
-}
-
-/** The inline delete question, inside exactly the row it names; nothing is written on opening it. */
-@Composable
-private fun DeleteConfirmation(state: GastosListState, onAction: (GastosAction) -> Unit) {
-    ManijeroCallout(
-        title = stringResource(Res.string.gastos_delete_question),
-        text = stringResource(Res.string.cuaderno_delete_body),
-        tone = ManijeroCalloutTone.Danger,
-        action = {
-            if (usesLargeText()) {
-                Column(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-                ) {
-                    DeleteCancelButton(onAction, Modifier.fillMaxWidth())
-                    DeleteConfirmButton(onAction, Modifier.fillMaxWidth())
-                }
-            } else {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-                ) {
-                    DeleteCancelButton(onAction, Modifier.weight(1f))
-                    DeleteConfirmButton(onAction, Modifier.weight(1f))
-                }
-            }
-        },
-    )
-    if (state.deleteFailed) {
-        ManijeroCallout(
-            text = stringResource(Res.string.cuaderno_delete_failed),
-            tone = ManijeroCalloutTone.Danger,
-        )
-    }
-}
-
-@Composable
-private fun DeleteCancelButton(onAction: (GastosAction) -> Unit, modifier: Modifier) {
-    OutlinedButton(
-        onClick = { onAction(GastosAction.CancelDelete) },
-        modifier = modifier.heightIn(min = ManijeroLayout.MinTouchTarget),
-    ) {
-        Text(stringResource(Res.string.cuaderno_delete_cancel))
-    }
-}
-
-@Composable
-private fun DeleteConfirmButton(onAction: (GastosAction) -> Unit, modifier: Modifier) {
-    Button(
-        onClick = { onAction(GastosAction.ConfirmDelete) },
-        modifier = modifier.heightIn(min = ManijeroLayout.MinTouchTarget),
-    ) {
-        Text(stringResource(Res.string.cuaderno_delete_confirm))
     }
 }
 
@@ -346,6 +315,9 @@ private fun DeleteConfirmButton(onAction: (GastosAction) -> Unit, modifier: Modi
  * One gasto form: the shared frame plus the date, category, description, optional amount,
  * repeatable product lines, and the jornales block. Every field reports its own plain-Spanish
  * problem; the total line is the stored formula over whatever is valid so far.
+ *
+ * A general gasto ([GastoFormState.landId] `null`) mounts the same frame with no land named anywhere:
+ * only the intro sentence changes, and its draft stores `landId = null`.
  */
 @Composable
 internal fun GastoFormScreen(
@@ -357,7 +329,11 @@ internal fun GastoFormScreen(
 ) {
     val validation = state.validation()
     CuadernoFormScaffold(
-        intro = stringResource(Res.string.gastos_intro, state.landName),
+        intro = if (state.landId == null) {
+            stringResource(Res.string.general_gastos_intro)
+        } else {
+            stringResource(Res.string.gastos_intro, state.landName.orEmpty())
+        },
         campaigns = state.campaigns,
         today = state.today,
         selected = state.selected,

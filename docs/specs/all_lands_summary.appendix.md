@@ -71,6 +71,22 @@
 
 <!-- Implementer appends here: date, each command with its one-line result, manual checks in one or two lines. No pasted logs. -->
 
+2026-11-29 · implementer (session resumed from the plan's handoff).
+
+Commands, one line each:
+
+- `./gradlew --quiet :shared:jvmTest --tests 'com.jamarglex.manijero.cuaderno.*' --tests 'com.jamarglex.manijero.lands.*' --tests AppNavigationTest` — 492 tests, 0 failures, 0 errors, 0 skipped (59 classes).
+- `./gradlew --quiet :androidApp:compileDebugKotlin :desktopApp:compileKotlin` — both host compiles passed.
+- `./gradlew :shared:verifyDesktopScreenshots --tests …LandListScreenshotsTest --tests …AllLandsScreenshotsTest` — 12 passed: 2 new `all_lands_detail_*` + 10 re-recorded land-list captures match.
+- `./gradlew :shared:verifyAndroidScreenshots --tests …LandListAndroidScreenshotsTest --tests …AllLandsAndroidScreenshotsTest` — 10 passed: 2 new `all_lands_detail_*` + 8 re-recorded land-list captures match.
+- `./scripts/init.sh --feature all_lands_summary` — passed (4 command lines; focused log `build/verify-logs/feature-all_lands_summary.log`).
+- `./scripts/init.sh --fast` — all 10 offline checks passed (backend 3526 passed, 137 skipped; harness 23; evaluators 0 differing).
+- `./scripts/init.sh --verify` — fast tier, quality gate and full tier passed.
+
+**Golden review:** every changed PNG was opened after recording. The 10 Desktop + 8 Android land-list captures now carry the `Cuaderno de todos tus terrenos` card between the description and `Resumen`; the card's heading, selector, three figures, estimate sentence and its own 48 dp `Ver el desglose por terreno` `TextButton` are the only new content, and every element below renders as before, only shifted down. The `app_shell_*` goldens did not change. The two new captures per host show the detail (`all_lands_detail_light` at 900×1000 dp and `all_lands_detail_large_text` at 360 dp, 2×). Totals moved from 104 to 108 baselines (58 Desktop, 50 Android); `docs/screenshot-regression.md`, `docs/progress/known-limitations.md` and `PROGRESS.md` carry that count.
+
+**Manual:** no device or screen-reader run in this session. The jvmTest cases assert the card opens the detail, the several card states, the 48 dp `Ver el desglose por terreno` target, the breakdown rows and the general section; the 2× capture shows the card and detail reflow without clipping. The screen-reader read of the card, breakdown and deletion warning at 2× text remains for the validator or a later manual pass.
+
 ## Validator checklist
 
 - [ ] Scope matches the contract; non-goals respected (gastos only for general records, no per-land change, no scaffold fork).

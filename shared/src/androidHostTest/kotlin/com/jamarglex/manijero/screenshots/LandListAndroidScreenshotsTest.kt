@@ -31,6 +31,9 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -51,6 +54,9 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -77,6 +83,9 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -102,6 +111,9 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                 )
             }
         }
@@ -128,6 +140,9 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -150,6 +165,9 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -171,6 +189,9 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -192,6 +213,9 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onOpenEntregas = {},
                     onOpenIngresos = {},
                     onOpenGastos = {},
+                    allLands = AllLandsScreenshotFixtures.card,
+                    onOpenAllLands = {},
+                    onSelectAllLandsCampaign = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }

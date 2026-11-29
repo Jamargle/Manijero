@@ -345,6 +345,23 @@
     <string name="resumen_empty_no_campaign">Todavía no hay apuntes de este terreno.</string>
     <string name="resumen_missing_ingresos">Todavía no has apuntado dinero recibido de este terreno en esta campaña.</string>
     <string name="resumen_missing_gastos">Todavía no has apuntado gastos de este terreno en esta campaña.</string>
+    <string name="all_lands_title">Cuaderno de todos tus terrenos</string>
+    <string name="all_lands_scope">Campaña %1$s</string>
+    <string name="all_lands_open">Ver el desglose por terreno</string>
+    <string name="all_lands_empty">Todavía no hay apuntes en la campaña %1$s.</string>
+    <string name="all_lands_breakdown_title">Por terreno</string>
+    <string name="all_lands_breakdown_note">Los gastos generales no son de un terreno: cuentan solo en el total de todos.</string>
+    <string name="all_lands_land_empty">Sin apuntes en esta campaña.</string>
+    <string name="all_lands_land_removed">Terreno quitado</string>
+    <string name="all_lands_unknown_land">Otros terrenos</string>
+    <string name="all_lands_general_row">Gastos generales (sin terreno)</string>
+    <string name="all_lands_general_title">Gastos generales</string>
+    <string name="all_lands_general_total">Total de gastos generales: %1$s</string>
+    <string name="all_lands_general_empty">Todavía no hay gastos generales en la campaña %1$s.</string>
+    <string name="all_lands_general_add">Añadir un gasto general</string>
+    <string name="general_gastos_intro">Apunta un gasto que no es de un terreno concreto, como el seguro o la luz.</string>
+    <string name="general_gastos_add_title">Añadir un gasto general</string>
+    <string name="general_gastos_edit_title">Cambiar el gasto general</string>
     <string name="removed_lands_title">Terrenos eliminados</string>
     <string name="removed_lands_description">Aquí están los terrenos que has quitado de Mis terrenos. Puedes recuperarlos o borrarlos para siempre.</string>
     <string name="removed_lands_empty_title">No hay terrenos eliminados</string>
@@ -361,6 +378,21 @@
     <string name="removed_lands_back">Volver</string>
     <string name="permanently_delete_land_title">Borrar para siempre</string>
     <string name="permanently_delete_land_confirm">¿Seguro que quieres borrar para siempre el terreno «%1$s»? Esta vez no se puede deshacer.</string>
+    <string name="permanently_delete_land_records">Se borrarán también los apuntes de este terreno en el cuaderno: %1$s, %2$s y %3$s.</string>
+    <plurals name="permanently_delete_land_gastos">
+        <item quantity="one">1 gasto</item>
+        <item quantity="other">%1$s gastos</item>
+    </plurals>
+    <plurals name="permanently_delete_land_entregas">
+        <item quantity="one">1 entrega</item>
+        <item quantity="other">%1$s entregas</item>
+    </plurals>
+    <plurals name="permanently_delete_land_ingresos">
+        <item quantity="one">1 ingreso</item>
+        <item quantity="other">%1$s ingresos</item>
+    </plurals>
+    <string name="permanently_delete_land_no_records">Este terreno no tiene apuntes en el cuaderno.</string>
+    <string name="permanently_delete_land_counts_failed">No se han podido contar los apuntes de este terreno en el cuaderno.</string>
     <string name="permanently_delete_land_action">Borrar para siempre el terreno</string>
     <string name="permanently_delete_land_action_description">Borrar para siempre el terreno «%1$s»</string>
     <string name="permanently_delete_land_failed">No se ha podido borrar el terreno. Puedes intentarlo otra vez.</string>
@@ -373,6 +405,7 @@
     <string name="edit_land_missing">Ese terreno ya no está guardado. No se ha cambiado nada. Vuelve a la lista para ver los terrenos que tienes.</string>
     <string name="remove_land_title">Quitar terreno</string>
     <string name="remove_land_confirm">¿Quieres quitar el terreno «%1$s» de Mis terrenos? Pasará a Terrenos eliminados y podrás recuperarlo cuando quieras.</string>
+    <string name="remove_land_records_hint">Quitar no borra sus apuntes del cuaderno: si lo recuperas, seguirán ahí.</string>
     <string name="remove_land_remove">Quitar el terreno</string>
     <string name="remove_land_removed">El terreno se ha movido a Terrenos eliminados.</string>
     <string name="remove_land_failed">No se ha podido quitar el terreno. Puedes intentarlo otra vez.</string>

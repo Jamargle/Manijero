@@ -76,7 +76,7 @@ A **cuaderno** is the local record of what a land cost and produced in one **cam
 
 Money, weight, and percentages are stored as whole units (céntimos, gramos, tenths of a percent) so repeated totals never drift; comma or dot entry is accepted and rounded like the land surface. Any record can be edited or deleted in any campaña, and totals are recomputed from the records rather than stored. Gastos are entered per land from the cuaderno block on `Mis terrenos` → `Gastos`, categories are global to the cuaderno, and the viewed campaña is screen state that is never stored.
 
-A land can be removed and restored with its cuaderno intact. **Permanent deletion deletes that land's records with it**, after a confirmation that counts the expenses, entregas, and ingresos that will go. General expenses belong to no land, so they survive every land deletion.
+A land can be removed and restored with its cuaderno intact. **Permanent deletion deletes that land's records with it**, after a confirmation that counts the expenses, entregas, and ingresos that will go. General expenses belong to no land, so they survive every land deletion. A gasto with no land is a **general expense** of the campaña and counts only in the all-lands totals: `Mis terrenos` shows them for the viewed campaña, and its `Por terreno` breakdown (active lands, removed lands' records, unknown ids as `Otros terrenos`, general expenses last) always adds up to that total.
 
 ```text
 Local user 1 ── 0..* Land 1 ── 0..* Gasto / Entrega / Ingreso

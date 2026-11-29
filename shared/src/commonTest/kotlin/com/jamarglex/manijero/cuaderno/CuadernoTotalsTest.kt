@@ -1,8 +1,11 @@
 package com.jamarglex.manijero.cuaderno
 
+import com.jamarglex.manijero.lands.Land
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 
 class CuadernoTotalsTest {
     private val campaign = Campaña("campaign-0", "2026/2027", CuadernoDate(2026, 3, 1), CuadernoDate(2027, 2, 28))
@@ -106,6 +109,109 @@ class CuadernoTotalsTest {
     }
 
     @Test
+    fun the_breakdown_rows_plus_the_general_row_always_equal_the_campaign_totals() {
+        val snapshot = CuadernoSnapshot(
+            campaigns = listOf(campaign, otherCampaign),
+            gastos = listOf(
+                gasto("gasto-0", campaign.id, "land-1", 1_000),
+                gasto("gasto-1", campaign.id, "land-2", 4_000),
+                gasto("gasto-2", campaign.id, null, 8_000),
+                gasto("gasto-3", campaign.id, "land-removed", 16_000),
+                gasto("gasto-4", campaign.id, "land-gone", 32_000),
+                gasto("gasto-5", otherCampaign.id, "land-1", 64_000),
+            ),
+            ingresos = listOf(
+                ingreso("ingreso-0", campaign.id, "land-1", 5_000),
+                ingreso("ingreso-1", campaign.id, "land-2", 9_000),
+                ingreso("ingreso-2", campaign.id, "land-gone", 13_000),
+                ingreso("ingreso-3", otherCampaign.id, "land-1", 64_000),
+            ),
+        )
+        val active = listOf(
+            land("land-1", "El Llano"),
+            land("land-2", "La Loma"),
+            land("land-3", "El Cerro"),
+        )
+        val removed = listOf(
+            land("land-removed", "La Cañada"),
+            land("land-empty", "Sin apuntes"),
+        )
+
+        val rows = campaignBreakdown(snapshot, campaign.id, active, removed)
+        val totals = campaignTotals(snapshot, campaign.id)
+
+        assertEquals(
+            listOf(
+                Triple(BreakdownRowKind.LAND, "land-1", "El Llano"),
+                Triple(BreakdownRowKind.LAND, "land-2", "La Loma"),
+                Triple(BreakdownRowKind.LAND, "land-3", "El Cerro"),
+                Triple(BreakdownRowKind.REMOVED, "land-removed", "La Cañada"),
+                Triple(BreakdownRowKind.UNKNOWN, "land-gone", null),
+                Triple(BreakdownRowKind.GENERAL, null, null),
+            ),
+            rows.map { Triple(it.kind, it.landId, it.landName) },
+        )
+
+        // The non-negotiable invariant: every row plus the general row equals the all-lands figures.
+        assertEquals(61_000L, totals.gastosCents)
+        assertEquals(27_000L, totals.ingresosCents)
+        assertEquals(totals.gastosCents, rows.sumOf { it.totals.gastosCents ?: 0L })
+        assertEquals(totals.ingresosCents, rows.sumOf { it.totals.ingresosCents ?: 0L })
+
+        // Every land row is exactly that land's own summary, so the two can never disagree.
+        rows.filter { it.kind == BreakdownRowKind.LAND || it.kind == BreakdownRowKind.REMOVED }
+            .forEach { row ->
+                assertEquals(
+                    landTotals(snapshot, campaign.id, requireNotNull(row.landId)),
+                    row.totals,
+                    row.landName,
+                )
+            }
+        val general = rows.last()
+        assertEquals(CuadernoTotals(gastosCents = 8_000), general.totals)
+        assertNull(general.totals.ingresosCents, "a general row never counts money received")
+        assertFalse(rows[2].hasRecords, "an active land with no apunte is still listed and empty")
+        assertEquals(CuadernoTotals(), rows[2].totals)
+        assertEquals(
+            landTotals(snapshot, campaign.id, "land-gone"),
+            rows[4].totals,
+            "an orphan land id keeps its own row",
+        )
+        assertTrue(rows[3].totals.gastosCents != null, "a removed land's records stay counted")
+    }
+
+    @Test
+    fun record_counts_span_every_campaign_and_leave_general_and_other_lands_out() {
+        val snapshot = CuadernoSnapshot(
+            campaigns = listOf(campaign, otherCampaign),
+            gastos = listOf(
+                gasto("gasto-0", campaign.id, "land-1", 1_000),
+                gasto("gasto-1", otherCampaign.id, "land-1", 2_000),
+                gasto("gasto-2", campaign.id, null, 4_000),
+                gasto("gasto-3", campaign.id, "land-2", 8_000),
+            ),
+            entregas = listOf(
+                entrega("entrega-0", campaign.id, "land-1"),
+                entrega("entrega-1", otherCampaign.id, "land-1"),
+                entrega("entrega-2", campaign.id, "land-2"),
+            ),
+            ingresos = listOf(
+                ingreso("ingreso-0", campaign.id, "land-1", 16_000),
+                ingreso("ingreso-1", otherCampaign.id, "land-2", 32_000),
+            ),
+        )
+
+        assertEquals(
+            LandRecordCounts(gastos = 2, entregas = 2, ingresos = 1),
+            landRecordCounts(snapshot, "land-1"),
+        )
+        assertFalse(landRecordCounts(snapshot, "land-1").isEmpty)
+        val none = landRecordCounts(snapshot, "land-9")
+        assertEquals(LandRecordCounts(), none)
+        assertTrue(none.isEmpty, "a land with no apunte says so instead of guessing")
+    }
+
+    @Test
     fun litres_are_computed_from_the_stored_weight_and_prueba_or_absent() {
         val pending = Entrega("entrega-0", campaign.id, "land-1", CuadernoDate(2026, 12, 1), 5_000_000, null, EntregaOrigin.VUELO)
         val known = pending.copy(id = "entrega-1", rendimientoTenths = 216)
@@ -131,4 +237,15 @@ class CuadernoTotalsTest {
 
     private fun ingreso(id: String, campaignId: String, landId: String, amountCents: Long): Ingreso =
         Ingreso(id, campaignId, landId, CuadernoDate(2027, 1, 1), amountCents)
+
+    private fun entrega(id: String, campaignId: String, landId: String): Entrega =
+        Entrega(id, campaignId, landId, CuadernoDate(2026, 12, 1), 5_000_000, null, EntregaOrigin.VUELO)
+
+    private fun land(id: String, name: String): Land = Land(
+        id = id,
+        name = name,
+        zone = "Camino de la Fuente",
+        createdAtEpochMillis = 0,
+        updatedAtEpochMillis = 0,
+    )
 }
