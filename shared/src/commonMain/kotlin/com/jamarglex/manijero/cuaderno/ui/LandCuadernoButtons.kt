@@ -21,15 +21,18 @@ import manijero.shared.generated.resources.cuaderno_entry_description
 import manijero.shared.generated.resources.cuaderno_entry_entregas
 import manijero.shared.generated.resources.cuaderno_entry_gastos
 import manijero.shared.generated.resources.cuaderno_entry_ingresos
+import manijero.shared.generated.resources.cuaderno_entry_resumen
 import manijero.shared.generated.resources.cuaderno_section_caption
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
  * One cuaderno surface a land card offers. Each value is a plain button that opens its own detail
- * route; the card never hosts tabs or a hub. `Resumen` is added by `land_profitability` later.
+ * route; the card never hosts tabs or a hub. [RESUMEN] is first because it is the one read-only
+ * surface: it summarizes what the other three record.
  */
 internal enum class CuadernoEntry(val title: StringResource) {
+    RESUMEN(Res.string.cuaderno_entry_resumen),
     ENTREGAS(Res.string.cuaderno_entry_entregas),
     INGRESOS(Res.string.cuaderno_entry_ingresos),
     GASTOS(Res.string.cuaderno_entry_gastos),
@@ -85,6 +88,19 @@ internal fun LandCuadernoButtons(
 @Preview(name = "Cuaderno del terreno")
 @Composable
 private fun LandCuadernoButtonsPreview() {
+    ManijeroTheme(darkTheme = false) {
+        LandCuadernoButtons(
+            landName = "El Llano",
+            entries = CuadernoEntry.entries,
+            onOpen = {},
+        )
+    }
+}
+
+/** The four entries at 2× text, where the `FlowRow` wraps instead of clipping. */
+@Preview(name = "Cuaderno del terreno — texto grande", widthDp = 360, fontScale = 2f)
+@Composable
+private fun LandCuadernoButtonsLargeTextPreview() {
     ManijeroTheme(darkTheme = false) {
         LandCuadernoButtons(
             landName = "El Llano",

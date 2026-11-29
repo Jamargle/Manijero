@@ -121,10 +121,11 @@ enum class LandListConfirmation { ADDED, UPDATED, REMOVED }
  * after the active list became empty. `Copia en un archivo` lives in `Ajustes`, reachable in every
  * state, so a person with an empty list can still restore a file.
  *
- * When any of [onOpenEntregas], [onOpenIngresos] or [onOpenGastos] is wired, every saved row also
- * shows `Cuaderno de este terreno` and the matching entry buttons after `Quitar`; each button opens
- * that one land's records and never a hub or a tab. Without a callback its entry is absent instead
- * of dead, and with none wired the whole block is absent.
+ * When any of [onOpenResumen], [onOpenEntregas], [onOpenIngresos] or [onOpenGastos] is wired, every
+ * saved row also shows `Cuaderno de este terreno` and the matching entry buttons after `Quitar`;
+ * `Resumen` is offered first when it is wired, then the three record entries. Each button opens that
+ * one land's records and never a hub or a tab. Without a callback its entry is absent instead of
+ * dead, and with none wired the whole block is absent.
  *
  * When [recovery] is not null the primary store could not be read and the newest same-device
  * automatic copy was restored. That is a recovered state, not a failure: it keeps its own neutral
@@ -146,6 +147,7 @@ fun LandListScreen(
     onDismissRecovery: () -> Unit = {},
     // The cuaderno block appears only when the app can open a land's records; previews and a host
     // without a cuaderno store leave it absent rather than showing a dead button.
+    onOpenResumen: ((Land) -> Unit)? = null,
     onOpenEntregas: ((Land) -> Unit)? = null,
     onOpenIngresos: ((Land) -> Unit)? = null,
     onOpenGastos: ((Land) -> Unit)? = null,
@@ -235,6 +237,7 @@ fun LandListScreen(
                             onEditLand = onEditLand,
                             onRemoveLand = onRemoveLand,
                             onQueryChange = onQueryChange,
+                            onOpenResumen = onOpenResumen,
                             onOpenEntregas = onOpenEntregas,
                             onOpenIngresos = onOpenIngresos,
                             onOpenGastos = onOpenGastos,
@@ -288,6 +291,7 @@ private fun LandListContent(
     onEditLand: (Land) -> Unit,
     onRemoveLand: (Land) -> Unit,
     onQueryChange: (String) -> Unit,
+    onOpenResumen: ((Land) -> Unit)?,
     onOpenEntregas: ((Land) -> Unit)?,
     onOpenIngresos: ((Land) -> Unit)?,
     onOpenGastos: ((Land) -> Unit)?,
@@ -317,6 +321,7 @@ private fun LandListContent(
                 land = land,
                 onEdit = { onEditLand(land) },
                 onRemove = { onRemoveLand(land) },
+                onOpenResumen = onOpenResumen?.let { open -> { open(land) } },
                 onOpenEntregas = onOpenEntregas?.let { open -> { open(land) } },
                 onOpenIngresos = onOpenIngresos?.let { open -> { open(land) } },
                 onOpenGastos = onOpenGastos?.let { open -> { open(land) } },
@@ -506,6 +511,7 @@ private fun LandRow(
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenResumen: (() -> Unit)? = null,
     onOpenEntregas: (() -> Unit)? = null,
     onOpenIngresos: (() -> Unit)? = null,
     onOpenGastos: (() -> Unit)? = null,
@@ -558,6 +564,7 @@ private fun LandRow(
                 Text(stringResource(Res.string.land_list_remove))
             }
             val entries = buildList {
+                if (onOpenResumen != null) add(CuadernoEntry.RESUMEN)
                 if (onOpenEntregas != null) add(CuadernoEntry.ENTREGAS)
                 if (onOpenIngresos != null) add(CuadernoEntry.INGRESOS)
                 if (onOpenGastos != null) add(CuadernoEntry.GASTOS)
@@ -568,6 +575,7 @@ private fun LandRow(
                     entries = entries,
                     onOpen = { entry ->
                         when (entry) {
+                            CuadernoEntry.RESUMEN -> onOpenResumen?.invoke()
                             CuadernoEntry.ENTREGAS -> onOpenEntregas?.invoke()
                             CuadernoEntry.INGRESOS -> onOpenIngresos?.invoke()
                             CuadernoEntry.GASTOS -> onOpenGastos?.invoke()
@@ -760,6 +768,7 @@ private fun LandListCuadernoBlockPreview() {
             onRemoveLand = {},
             onRetry = {},
             onQueryChange = {},
+            onOpenResumen = {},
             onOpenEntregas = {},
             onOpenIngresos = {},
             onOpenGastos = {},

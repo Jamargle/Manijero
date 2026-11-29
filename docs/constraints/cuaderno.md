@@ -34,6 +34,7 @@ Durable MUST/MUST NOT rules for the local cuaderno aggregate, its stored units a
 - **MUST**: a value the store would refuse MUST be refused before the write, with that field marked and a sentence naming its limit or the change to make; a screen MUST NOT say `Revisa los datos marcados.` when no field is marked. Reason: [`land_expenses`](../specs/land_expenses.md).
 - **MUST**: a campaña or category a save has already created MUST become that screen's own selection, so a retry writes only the record. Reason: [`land_expenses`](../specs/land_expenses.md).
 - **MUST**: a store that could not be read MUST show only the read failure and its retry, never the "nothing yet" copy of a list it did not read. Reason: [`land_expenses`](../specs/land_expenses.md).
+- **MUST**: a rentabilidad figure MUST be shown only beside both totals it subtracts and MUST be labelled an estimate; an absent side MUST read `Sin datos` with the sentence naming what is missing, general gastos MUST stay out, and a land `Resumen` MUST NOT show any litres figure. Reason: [`land_profitability`](../specs/land_profitability.md).
 
 ## Cuaderno logging and locality
 

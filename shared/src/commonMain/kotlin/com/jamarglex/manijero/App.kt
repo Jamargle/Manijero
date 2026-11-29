@@ -30,6 +30,7 @@ import com.jamarglex.manijero.connection.ConnectionScreen
 import com.jamarglex.manijero.connection.ConnectionTools
 import com.jamarglex.manijero.coverage.CoverageScreen
 import com.jamarglex.manijero.cuaderno.CampaignsController
+import com.jamarglex.manijero.cuaderno.CampaignChoice
 import com.jamarglex.manijero.cuaderno.CuadernoClock
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
 import com.jamarglex.manijero.cuaderno.EntregaFormAction
@@ -42,6 +43,7 @@ import com.jamarglex.manijero.cuaderno.IngresoFormAction
 import com.jamarglex.manijero.cuaderno.IngresosAction
 import com.jamarglex.manijero.cuaderno.IngresosController
 import com.jamarglex.manijero.cuaderno.PermanentLandDeletion
+import com.jamarglex.manijero.cuaderno.ProfitabilityController
 import com.jamarglex.manijero.cuaderno.ui.CampaignsScreen
 import com.jamarglex.manijero.cuaderno.ui.EntregaFormScreen
 import com.jamarglex.manijero.cuaderno.ui.EntregasListScreen
@@ -49,6 +51,7 @@ import com.jamarglex.manijero.cuaderno.ui.GastoFormScreen
 import com.jamarglex.manijero.cuaderno.ui.GastosListScreen
 import com.jamarglex.manijero.cuaderno.ui.IngresoFormScreen
 import com.jamarglex.manijero.cuaderno.ui.IngresosListScreen
+import com.jamarglex.manijero.cuaderno.ui.ResumenScreen
 import com.jamarglex.manijero.inspector.AnswerInspectorScreen
 import com.jamarglex.manijero.welcome.WelcomeNotice
 import com.jamarglex.manijero.welcome.WelcomeNoticeStore
@@ -184,6 +187,12 @@ fun App(
     var coverageReturn by remember { mutableStateOf(AppDestination.Settings) }
     // The transcript entry whose `Inspeccionar` link was tapped. In memory only; never persisted.
     var inspected by remember { mutableStateOf<ChatMessage?>(null) }
+    // The one campaña the cuaderno is reading, shared by every surface of this session: the Resumen
+    // opens with it and reports a new choice back. In memory only, never `rememberSaveable`, never
+    // stored, so a restart starts again from the campaña advised for today.
+    var viewedCampaign by remember { mutableStateOf<CampaignChoice?>(null) }
+    // The land the `Resumen` route was opened for. The route reads the store once for exactly it.
+    var resumenLand by remember { mutableStateOf<Land?>(null) }
     var addLandState by remember { mutableStateOf(AddLandState()) }
     // Hydrate the launch list once in memory so the default `Mis terrenos` frame never flashes the
     // empty state before a post-composition read can answer. The fold is the same guarded one used
@@ -341,6 +350,23 @@ fun App(
                 clock = clock,
                 scope = scope,
                 onSaved = { destination = AppDestination.Ingresos },
+            )
+        } else {
+            null
+        }
+    }
+
+    // One land's `Resumen`. It reads the store once per entry and writes nothing at all; the one
+    // campaña choice it resolves is reported back into `viewedCampaign`, so a later entry of this or
+    // any other cuaderno surface starts from the same campaña without anything being stored.
+    val profitability = remember(cuadernoRepository, cuadernoClock) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            ProfitabilityController(
+                repository = repository,
+                clock = clock,
+                onCampaignChosen = { choice -> viewedCampaign = choice },
             )
         } else {
             null
@@ -591,6 +617,12 @@ fun App(
                         readRemovedLands()
                         destination = AppDestination.RemovedLands
                     },
+                    onOpenResumen = profitability?.let {
+                        { land: Land ->
+                            resumenLand = land
+                            destination = AppDestination.Resumen
+                        }
+                    },
                     onOpenEntregas = entregas?.let { controller ->
                         { land ->
                             controller.open(land.id, land.name)
@@ -635,6 +667,23 @@ fun App(
                         state = controller.state,
                         onAction = controller::onAction,
                     )
+                }
+
+                // One land's read-only summary. Entering the route reads the store once for the land
+                // it was opened for; choosing another campaña re-reads the same land and reports the
+                // choice back, and nothing is ever written. Until that read lands nothing is drawn,
+                // so the screen can never show another land's figures.
+                AppDestination.Resumen -> {
+                    val land = resumenLand
+                    val controller = profitability
+                    if (land != null && controller != null) {
+                        LaunchedEffect(controller, land) {
+                            controller.open(land.id, land.name, viewedCampaign)
+                        }
+                        if (controller.state.landId == land.id) {
+                            ResumenScreen(state = controller.state, onAction = controller::onAction)
+                        }
+                    }
                 }
 
                 // One land's records. Entering the route reads the store once through `open`; the

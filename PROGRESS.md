@@ -130,7 +130,7 @@ before making any claim in its area.
   "these agreed numbers did not get worse"; no general-accuracy or legal-review claim.
 - The question-scope guard is lexical: questions on declared omissions (aid amounts, individual cases,
   reclamaciones) abstain before retrieval, but an unlisted paraphrase can still reach retrieval.
-- The 100 screenshot baselines (54 Desktop, 46 Android) are host-rendered pixel checks, not device, accessibility, usability, or iOS
+- The 104 screenshot baselines (56 Desktop, 48 Android) are host-rendered pixel checks, not device, accessibility, usability, or iOS
   evidence; known 2× text wrapping on compact layouts.
 - Land-field, search, and summary decisions have no target-user or real-device upgrade evidence.
 - Usability: the session kit and `--usability-record` are ready (`usability_session`, `passing`); no real session has run, and the recorder's personal-data screen is lexical.

@@ -408,9 +408,15 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
   state, never on the device. In the date editor the six fields and `Cancelar`/`Guardar` take one
   full-width row each from 1.5× text, so a four-digit year never clips. See the [campaña contract](docs/specs/cuaderno_campaign.md).
   Each saved land's card ends with `Cuaderno de este terreno` and its plain entry buttons in a
-  `FlowRow` (here only `Gastos`, named `Gastos de El Llano`), never tabs or a hub. `Gastos` reads
-  list first: the shared campaña selector, then `Total de gastos` with its `N apuntes`, then one
-  outlined card per record newest first (date and category, the description, `N productos · M
+  `FlowRow` — `Resumen` first, then `Aceituna entregada`, `Dinero recibido`, `Gastos`, each named
+  after its land (`Resumen de El Llano`) — never tabs or a hub. `Resumen` is read-only: the same
+  selector, then one card whose three lines read `Gastos` → `Ingresos` → `Rentabilidad estimada` as
+  one sentence, the quiet line `Es una estimación: el dinero que has ingresado menos el que has
+  gastado.`, and the standing line that general gastos count only in the all-lands summary. An
+  absent side or figure reads `Sin datos`, never `0 €`, one `Info` callout names the missing side,
+  and no kilos or litres figure appears. See the [resumen contract](docs/specs/land_profitability.md).
+  `Gastos` reads list first: the shared campaña selector, then `Total de gastos` with its
+  `N apuntes`, then one outlined card per record newest first (date and category, the description, `N productos · M
   jornales`, the amount, and `Cambiar`/`Quitar`), then the one `Añadir un gasto` action; an empty
   campaña shows its empty sentence and no total. The form reads date, category, `Para qué fue`,
   optional `Importe`, repeatable product rows and a `Jornales` checkbox, and its `Importe total`

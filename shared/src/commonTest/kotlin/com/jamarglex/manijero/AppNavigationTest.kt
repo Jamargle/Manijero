@@ -1,6 +1,8 @@
 package com.jamarglex.manijero
 
 import com.jamarglex.manijero.design.selectedDestinationIndex
+import manijero.shared.generated.resources.Res
+import manijero.shared.generated.resources.resumen_title
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -284,6 +286,25 @@ class AppNavigationTest {
                 form.name,
             )
         }
+    }
+
+    @Test
+    fun `the resumen route sits under lands and returns to the lands list`() {
+        assertEquals(
+            AppSection.Lands,
+            tabForDestination(AppDestination.Resumen, AppSection.Assistant),
+        )
+        assertFalse(navigationVisible(AppDestination.Resumen))
+        assertEquals(
+            AppDestination.LandList,
+            backTarget(AppDestination.Resumen, AppSection.Lands, AppDestination.Chat),
+        )
+        assertEquals(
+            AppSection.Lands,
+            rememberedSectionAfterBack(AppDestination.Resumen, AppSection.Lands),
+        )
+        assertTrue(showsUpNavigation(AppDestination.Resumen))
+        assertEquals(Res.string.resumen_title, screenTitleResource(AppDestination.Resumen))
     }
 
     @Test

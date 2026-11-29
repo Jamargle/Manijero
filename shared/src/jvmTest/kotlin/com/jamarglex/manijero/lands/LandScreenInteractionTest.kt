@@ -86,6 +86,35 @@ class LandScreenInteractionTest {
         }
 
     @Test
+    fun theResumenButtonOpensExactlyItsLand() =
+        runDesktopComposeUiTest(width = 900, height = 1600) {
+            val land = Land(
+                id = "first",
+                name = "Los Olivos",
+                zone = "El Llano",
+                createdAtEpochMillis = 0,
+                updatedAtEpochMillis = 0,
+            )
+            val opened = mutableListOf<Land>()
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    LandListScreen(
+                        state = LandListState(lands = listOf(land)),
+                        onAddLand = {}, onEditLand = {}, onRemoveLand = {},
+                        onRetry = {}, onQueryChange = {},
+                        onOpenResumen = opened::add,
+                    )
+                }
+            }
+
+            onNodeWithContentDescription("Resumen de Los Olivos")
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
+
+            assertEquals(listOf(land), opened)
+        }
+
+    @Test
     fun theRecoveryNoticeExplainsTheRestoreAndIsDismissed() =
         runDesktopComposeUiTest(width = 900, height = 1200) {
             var dismissed = 0

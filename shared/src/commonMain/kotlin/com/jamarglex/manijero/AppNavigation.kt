@@ -20,6 +20,7 @@ import manijero.shared.generated.resources.permanently_delete_land_title
 import manijero.shared.generated.resources.privacy_title
 import manijero.shared.generated.resources.remove_land_title
 import manijero.shared.generated.resources.removed_lands_title
+import manijero.shared.generated.resources.resumen_title
 import manijero.shared.generated.resources.settings_campaigns_title
 import org.jetbrains.compose.resources.StringResource
 
@@ -49,6 +50,9 @@ internal enum class AppDestination {
 
     /** The `Campañas` detail route under `Ajustes`: the cuaderno's campañas and their dates. */
     Campaigns,
+
+    /** One land's `Resumen`, opened first from the cuaderno block on its card: a read-only total. */
+    Resumen,
 
     /** One land's `Aceituna entregada` list, opened from the cuaderno block on its card. */
     Entregas,
@@ -132,6 +136,7 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
         AppDestination.RemoveLand,
         AppDestination.RemovedLands,
         AppDestination.PermanentlyDeleteLand,
+        AppDestination.Resumen,
         AppDestination.Entregas,
         AppDestination.AddEntrega,
         AppDestination.EditEntrega,
@@ -190,6 +195,7 @@ internal fun screenTitleResource(destination: AppDestination): StringResource? =
     AppDestination.PermanentlyDeleteLand -> Res.string.permanently_delete_land_title
     AppDestination.LandBackup -> Res.string.land_backup_title
     AppDestination.Campaigns -> Res.string.settings_campaigns_title
+    AppDestination.Resumen -> Res.string.resumen_title
     AppDestination.Entregas -> Res.string.entregas_title
     AppDestination.AddEntrega -> Res.string.entregas_add_title
     AppDestination.EditEntrega -> Res.string.entregas_edit_title
@@ -239,6 +245,7 @@ internal fun backTarget(
     -> AppDestination.LandList
 
     AppDestination.RemovedLands -> AppDestination.LandList
+    AppDestination.Resumen,
     AppDestination.Entregas,
     AppDestination.Ingresos,
     AppDestination.Gastos,

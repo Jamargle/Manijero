@@ -187,6 +187,7 @@
     <string name="campaign_selector_new">Se creará al guardar</string>
 
     <string name="cuaderno_section_caption">Cuaderno de este terreno</string>
+    <string name="cuaderno_entry_resumen">Resumen</string>
     <string name="cuaderno_entry_gastos">Gastos</string>
     <string name="cuaderno_entry_entregas">Aceituna entregada</string>
     <string name="cuaderno_entry_ingresos">Dinero recibido</string>
@@ -332,6 +333,16 @@
     <string name="ingresos_row_remove_description">Quitar el dinero del %1$s</string>
     <string name="ingresos_field_amount">Importe</string>
     <string name="ingresos_missing_amount">Falta el importe.</string>
+    <string name="resumen_title">Resumen</string>
+    <string name="cuaderno_line_gastos">Gastos: %1$s</string>
+    <string name="cuaderno_line_ingresos">Ingresos: %1$s</string>
+    <string name="cuaderno_line_rentabilidad">Rentabilidad estimada: %1$s</string>
+    <string name="cuaderno_rentabilidad_note">Es una estimación: el dinero que has ingresado menos el que has gastado.</string>
+    <string name="cuaderno_rentabilidad_missing_note">Para calcularla hacen falta gastos e ingresos de esta campaña.</string>
+    <string name="resumen_general_note">Los gastos generales, los que no son de un terreno, no entran aquí: cuentan solo en el resumen de todos tus terrenos.</string>
+    <string name="resumen_empty">Todavía no hay apuntes de este terreno en la campaña %1$s.</string>
+    <string name="resumen_missing_ingresos">Todavía no has apuntado dinero recibido de este terreno en esta campaña.</string>
+    <string name="resumen_missing_gastos">Todavía no has apuntado gastos de este terreno en esta campaña.</string>
     <string name="removed_lands_title">Terrenos eliminados</string>
     <string name="removed_lands_description">Aquí están los terrenos que has quitado de Mis terrenos. Puedes recuperarlos o borrarlos para siempre.</string>
     <string name="removed_lands_empty_title">No hay terrenos eliminados</string>

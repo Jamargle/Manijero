@@ -65,6 +65,43 @@
 
 <!-- Implementer appends here: date, each command with its one-line result, manual checks in one or two lines. No pasted logs. -->
 
+2026-11-29 · implementer (interrupted session resumed; leftovers completed).
+
+**Kept from the interrupted session:** `ProfitabilityState`, the controller shape, the `ResumenScreen`
+body and its six state previews (light/dark, 360 dp 2×, wide), the pinned copy keys, `CuadernoEntry.RESUMEN`
+first, the `LandListScreen`/`AppNavigation`/`App` wiring, and the new controller, interaction and
+screenshot tests. **Rewritten:** the controller-test write baselines (seeding already wrote), two `0 €`
+assertions (exact text, because `900,00 €` contains `0 €`), and the App journey's land id (the fixture
+default while `LandRepository.create` generates one).
+
+**Leftover repair:** `resolveSelected` returned `null` when the caller's named campaña was no longer
+stored, contradicting the contract's "falls back to `selectorChoice(campaigns, today)` like the gasto
+list". It now falls back; `a_campaign_the_store_no_longer_holds_falls_back_to_the_advised_one` pins it.
+No store, format, repository or public API changed.
+
+Commands, one line each:
+
+- `./gradlew --quiet :shared:jvmTest --tests 'com.jamarglex.manijero.cuaderno.*' --tests 'com.jamarglex.manijero.lands.*' --tests AppNavigationTest` — passed; the whole host suite then reported 832 tests, 0 failed.
+- `./gradlew --quiet :androidApp:compileDebugKotlin :desktopApp:compileKotlin` — passed.
+- `./gradlew :shared:recordDesktopScreenshots --tests …LandListScreenshotsTest --tests …ResumenScreenshotsTest` — 4 land-list PNGs re-recorded, 2 new `resumen_*` captures.
+- `./gradlew :shared:recordAndroidScreenshots --tests …LandListAndroidScreenshotsTest --tests …ResumenAndroidScreenshotsTest` — 3 land-list PNGs re-recorded, 2 new `resumen_*` captures.
+- `./scripts/init.sh --feature land_profitability` — passed (4 command lines; screenshot verification 12 Desktop / 10 Android captures, 0 failed).
+- `./scripts/init.sh --fast` — all 10 offline checks passed.
+- `./scripts/init.sh --verify` — fast tier, quality gate and full tier passed (Android host tests 610, 0 failed).
+
+**Golden review:** every changed PNG was opened after recording and compared pixel by pixel against
+the committed baseline: on each of the 7 re-recorded land-list captures the only difference is one new
+48 dp button row, `Resumen` first with no clipping or reflow (Desktop y 644 / 632 / 832–879, Android y
+632 / 832–879). The phone-width land captures did not change and still end above the block. Totals
+moved from 100 to 104 baselines (56 Desktop, 48 Android); `docs/screenshot-regression.md`,
+`docs/progress/known-limitations.md` and `PROGRESS.md` carry that count.
+
+**Manual:** no device or screen-reader run in this session; the jvmTest cases assert the merged
+three-line node read `Gastos` → `Ingresos` → `Rentabilidad estimada`, the 48 dp `Resumen de El Llano`
+target, and the no-action rule. Note for the validator: `formatCents` groups with a plain space, so at
+360 dp and 2× text a grouped amount can wrap inside the number on any surface (existing known
+limitation); this feature does not change the format.
+
 ## Validator checklist
 
 - [ ] Scope matches the contract; non-goals respected (no litres, no all-lands card, no record actions on the Resumen).

@@ -13,6 +13,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
+import com.jamarglex.manijero.cuaderno.ui.CuadernoEntry
 import com.jamarglex.manijero.theme.ManijeroTheme
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -53,6 +54,7 @@ class LandCuadernoButtonsTest {
 
             onNodeWithText("Cuaderno de este terreno").assertDoesNotExist()
             onNodeWithContentDescription("Gastos de El Llano").assertDoesNotExist()
+            onNodeWithContentDescription("Resumen de El Llano").assertDoesNotExist()
             onNodeWithText("Gastos").assertDoesNotExist()
         }
 
@@ -84,6 +86,19 @@ class LandCuadernoButtonsTest {
         }
 
     @Test
+    fun resumenIsTheFirstEntryOfTheLandBlock() {
+        assertEquals(
+            listOf(
+                CuadernoEntry.RESUMEN,
+                CuadernoEntry.ENTREGAS,
+                CuadernoEntry.INGRESOS,
+                CuadernoEntry.GASTOS,
+            ),
+            CuadernoEntry.entries,
+        )
+    }
+
+    @Test
     fun eachWiredEntryHasItsOwnNamedButtonThatOpensThatLand() =
         runDesktopComposeUiTest(width = 900, height = 1800) {
             val opened = mutableListOf<String>()
@@ -93,6 +108,7 @@ class LandCuadernoButtonsTest {
                         state = LandListState(lands = listOf(llano)),
                         onAddLand = {}, onEditLand = {}, onRemoveLand = {},
                         onRetry = {}, onQueryChange = {},
+                        onOpenResumen = { opened += "resumen:" + it.name },
                         onOpenEntregas = { opened += "entregas:" + it.name },
                         onOpenIngresos = { opened += "ingresos:" + it.name },
                         onOpenGastos = { opened += "gastos:" + it.name },
@@ -104,6 +120,9 @@ class LandCuadernoButtonsTest {
             onAllNodesWithText("Dinero recibido").assertCountEquals(1)
             onAllNodesWithText("Gastos").assertCountEquals(1)
 
+            onNodeWithContentDescription("Resumen de El Llano")
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
             onNodeWithContentDescription("Aceituna entregada de El Llano")
                 .assertHeightIsAtLeast(48.dp)
                 .performClick()
@@ -115,7 +134,12 @@ class LandCuadernoButtonsTest {
                 .performClick()
 
             assertEquals(
-                listOf("entregas:El Llano", "ingresos:El Llano", "gastos:El Llano"),
+                listOf(
+                    "resumen:El Llano",
+                    "entregas:El Llano",
+                    "ingresos:El Llano",
+                    "gastos:El Llano",
+                ),
                 opened,
             )
         }
