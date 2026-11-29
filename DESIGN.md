@@ -409,7 +409,8 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
   full-width row each from 1.5× text, so a four-digit year never clips. See the [campaña contract](docs/specs/cuaderno_campaign.md).
   Each saved land's card ends with `Cuaderno de este terreno` and its plain entry buttons in a
   `FlowRow` — `Resumen` first, then `Aceituna entregada`, `Dinero recibido`, `Gastos`, each named
-  after its land (`Resumen de El Llano`) — never tabs or a hub. `Resumen` is read-only: the same
+  after its land (`Resumen de El Llano`) — never tabs or a hub. `Resumen` is read-only: one sentence
+  naming its land (`Aquí ves lo que has gastado y lo que has ingresado en El Llano.`), the same
   selector, then one card whose three lines read `Gastos` → `Ingresos` → `Rentabilidad estimada` as
   one sentence, the quiet line `Es una estimación: el dinero que has ingresado menos el que has
   gastado.`, and the standing line that general gastos count only in the all-lands summary. An

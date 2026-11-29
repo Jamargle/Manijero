@@ -37,7 +37,9 @@ import manijero.shared.generated.resources.cuaderno_no_data
 import manijero.shared.generated.resources.cuaderno_rentabilidad_missing_note
 import manijero.shared.generated.resources.cuaderno_rentabilidad_note
 import manijero.shared.generated.resources.resumen_empty
+import manijero.shared.generated.resources.resumen_empty_no_campaign
 import manijero.shared.generated.resources.resumen_general_note
+import manijero.shared.generated.resources.resumen_intro
 import manijero.shared.generated.resources.resumen_missing_gastos
 import manijero.shared.generated.resources.resumen_missing_ingresos
 import org.jetbrains.compose.resources.stringResource
@@ -53,6 +55,9 @@ import org.jetbrains.compose.resources.stringResource
  * keeps general gastos out of this screen: they belong to no land and are counted only in the
  * summary of all lands. No kilos or litres figure appears here at all, and the screen has no
  * primary action and no record action: it is read-only and writes nothing.
+ *
+ * The first line names the land whose numbers these are, as one plain sentence like the record
+ * screens' intros, because the top bar only says `Resumen`.
  *
  * An unreadable store shows only its failure and `Reintentar`, exactly like the record lists, and
  * renders no selector, no figure and no `Sin datos`.
@@ -75,6 +80,11 @@ internal fun ResumenScreen(
                 },
             )
         } else {
+            Text(
+                text = stringResource(Res.string.resumen_intro, state.landName),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
             CampaignSelector(
                 campaigns = state.campaigns,
                 today = state.today,
@@ -148,7 +158,9 @@ private fun ProfitabilityCard(state: ProfitabilityState) {
 /** The one missing-side sentence, or `null` when there is nothing to report. */
 @Composable
 private fun ProfitabilityState.nudgeText(): String? = when (nudge) {
-    ProfitabilityNudge.EMPTY -> stringResource(Res.string.resumen_empty, campaignLabel)
+    ProfitabilityNudge.EMPTY -> campaignLabel
+        ?.let { label -> stringResource(Res.string.resumen_empty, label) }
+        ?: stringResource(Res.string.resumen_empty_no_campaign)
     ProfitabilityNudge.MISSING_INGRESOS -> stringResource(Res.string.resumen_missing_ingresos)
     ProfitabilityNudge.MISSING_GASTOS -> stringResource(Res.string.resumen_missing_gastos)
     ProfitabilityNudge.NONE -> null

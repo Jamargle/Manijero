@@ -8,6 +8,7 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.App
@@ -69,6 +70,8 @@ class ResumenScreenInteractionTest {
                     "el resumen de todos tus terrenos.",
             ).assertExists()
             onNodeWithText("Campaña").assertExists()
+            onNodeWithText("Aquí ves lo que has gastado y lo que has ingresado en El Llano.")
+                .assertExists()
         }
 
     @Test
@@ -189,12 +192,90 @@ class ResumenScreenInteractionTest {
 
             onNodeWithText("No se ha podido abrir el cuaderno. Inténtalo otra vez.").assertExists()
             onNodeWithText("Campaña").assertDoesNotExist()
+            onAllNodesWithText("Aquí ves", substring = true).assertCountEquals(0)
             onAllNodesWithText("Sin datos").assertCountEquals(0)
             onAllNodesWithText("Para calcularla", substring = true).assertCountEquals(0)
             onAllNodes(hasText("Gastos:", substring = true)).assertCountEquals(0)
 
             onNodeWithText("Reintentar").performClick()
             assertEquals(listOf<ProfitabilityAction>(ProfitabilityAction.Retry), actions)
+        }
+
+    @Test
+    fun theChosenCampaignTravelsFromOneLandsResumenToAnother() =
+        runDesktopComposeUiTest(width = 900, height = 1600) {
+            val directory = Files.createTempDirectory("manijero-resumen-campaign")
+            try {
+                val lands = LandRepository(FileLandStorage(directory.resolve("lands.txt")))
+                val llano = lands.create(LandDraft("El Llano", "Camino de la Fuente"), now = 1)
+                val loma = lands.create(LandDraft("La Loma", "Camino del Molino"), now = 2)
+                val cuaderno = testCuadernoRepository(MemoryCuadernoStorage())
+                cuaderno.createCampaign(marchDraft("2026/2027"))
+                val current = cuaderno.campaignId("2026/2027")
+                cuaderno.createCampaign(marchDraft("2025/2026"))
+                val previous = cuaderno.campaignId("2025/2026")
+                cuaderno.createGasto(gastoDraft(current, landId = llano.id, amount = "900,00"))
+                cuaderno.createIngreso(ingresoDraft(current, landId = llano.id, amount = "1450,00"))
+                cuaderno.createGasto(gastoDraft(current, landId = loma.id, amount = "700,00"))
+                cuaderno.createIngreso(ingresoDraft(current, landId = loma.id, amount = "5000,00"))
+                cuaderno.createGasto(gastoDraft(previous, landId = llano.id, amount = "100,00"))
+                cuaderno.createIngreso(ingresoDraft(previous, landId = llano.id, amount = "600,00"))
+                cuaderno.createGasto(gastoDraft(previous, landId = loma.id, amount = "250,00"))
+                cuaderno.createIngreso(ingresoDraft(previous, landId = loma.id, amount = "300,00"))
+                setContent {
+                    App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
+                }
+
+                onNodeWithContentDescription("Resumen de El Llano").performScrollTo().performClick()
+                onNodeWithText("Aquí ves lo que has gastado y lo que has ingresado en El Llano.")
+                    .assertExists()
+                onNode(
+                    hasText("Gastos: 900,00 €") and
+                        hasText("Ingresos: 1 450,00 €") and
+                        hasText("Rentabilidad estimada: 550,00 €"),
+                ).assertExists()
+
+                // Choosing the older campaña re-reads this land and keeps the choice in `App`.
+                onNodeWithText("2026/2027").performClick()
+                onNodeWithText("2025/2026").performClick()
+                onNode(
+                    hasText("Gastos: 100,00 €") and
+                        hasText("Ingresos: 600,00 €") and
+                        hasText("Rentabilidad estimada: 500,00 €"),
+                ).assertExists()
+
+                onNodeWithContentDescription("Volver").performClick()
+
+                // Another land opens on the campaña the person was reading, never on today's.
+                onNodeWithContentDescription("Resumen de La Loma").performScrollTo().performClick()
+                onNodeWithText("Aquí ves lo que has gastado y lo que has ingresado en La Loma.")
+                    .assertExists()
+                onNodeWithText("2025/2026").assertExists()
+                onNode(
+                    hasText("Gastos: 250,00 €") and
+                        hasText("Ingresos: 300,00 €") and
+                        hasText("Rentabilidad estimada: 50,00 €"),
+                ).assertExists()
+            } finally {
+                directory.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
+    fun withNoStoredCampaignTheEmptySentenceNamesNone() =
+        runDesktopComposeUiTest(width = 900, height = 1200) {
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    ResumenScreen(
+                        state = state(CuadernoTotals()).copy(campaigns = emptyList(), selected = null),
+                        onAction = {},
+                    )
+                }
+            }
+
+            onNodeWithText("Todavía no hay campañas.").assertExists()
+            onNodeWithText("Todavía no hay apuntes de este terreno.").assertExists()
+            onAllNodesWithText("en la campaña", substring = true).assertCountEquals(0)
         }
 
     @Test

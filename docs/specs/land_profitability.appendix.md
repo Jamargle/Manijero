@@ -58,6 +58,9 @@
 - `ProfitabilityControllerTest` — both sides, negative, one side, none, unreadable, and that general gastos and other lands never change a figure.
 - `LandCuadernoButtonsTest`/`LandScreenInteractionTest` — `Resumen` is first, named `Resumen de El Llano`, opens the route, and is absent with no store.
 - `AppNavigationTest` — `Resumen` keeps the `Lands` tab and backs to `LandList`.
+- `ResumenScreenInteractionTest` — the campaña chosen in one land's Resumen opens the next land's
+  Resumen on it (scenario 5 at the real `App`), the screen names its land, and with no stored campaña
+  the empty sentence names none.
 - `ResumenScreenshotsTest`, `ResumenAndroidScreenshotsTest` — the two captures per host.
 - The re-recorded land-list capture names in `docs/screenshot-regression.md`.
 
@@ -99,8 +102,45 @@ moved from 100 to 104 baselines (56 Desktop, 48 Android); `docs/screenshot-regre
 **Manual:** no device or screen-reader run in this session; the jvmTest cases assert the merged
 three-line node read `Gastos` → `Ingresos` → `Rentabilidad estimada`, the 48 dp `Resumen de El Llano`
 target, and the no-action rule. Note for the validator: `formatCents` groups with a plain space, so at
-360 dp and 2× text a grouped amount can wrap inside the number on any surface (existing known
-limitation); this feature does not change the format.
+360 dp and 2× text a grouped amount can wrap inside the number on any surface; this feature does not
+change the format, and the limit is now recorded in `docs/progress/known-limitations.md` (repair
+below, F3).
+
+Repair 2026-11-29 (validator `revise` on `0b49f21`; F1, F3, F4, F5):
+
+- **F1 — scenario 5 pinned at the real `App`.** `ResumenScreenInteractionTest.theChosenCampaignTravelsFromOneLandsResumenToAnother`
+  opens `El Llano`'s Resumen, chooses `2025/2026` in the selector, reads its figures, goes back, and
+  reads `2025/2026` and its figures on `La Loma`'s Resumen. Two probes were applied, run and reverted:
+  `controller.open(land.id, land.name, null)` fails it, and `onCampaignChosen = {}` fails it, both at
+  the `2025/2026` selector assertion.
+- **F3 — the large-text money wrap is durable.** One honest line added to the screenshot-baselines
+  item in `docs/progress/known-limitations.md` (Desktop 2× splits `Ingresos: 1` / `450,00 €`;
+  1.4×/1.5× orphan the `€`; nothing is clipped). `formatCents` is unchanged.
+- **F4 — the Resumen names its land.** New `resumen_intro` sentence rendered as the screen's first
+  line, as the record screens' intros do; copy table, scenario 2, empty-case copy, `DESIGN.md` and
+  `docs/screenshot-regression.md` updated. The two resumen captures per host were the only goldens
+  re-recorded (see below).
+- **F5 — no campaña invented.** `ProfitabilityState.campaignLabel` is now `null` when the store holds
+  no campaña, and the empty callout falls back to the new `resumen_empty_no_campaign` sentence, so it
+  no longer names the advised label beside the selector's `Todavía no hay campañas.`
+  `ProfitabilityControllerTest.with_no_stored_campaign_there_is_no_label_to_name` and
+  `ResumenScreenInteractionTest.withNoStoredCampaignTheEmptySentenceNamesNone` pin it.
+
+Commands, one line each:
+
+- `./gradlew --quiet :shared:jvmTest --tests …ResumenScreenInteractionTest --tests …ProfitabilityControllerTest` — 10 + 10 passed.
+- The same selection as the published block (`…cuaderno.*`, `…lands.*`, `AppNavigationTest`) — 56 suites, 465 tests, 0 failures; `:androidApp:compileDebugKotlin :desktopApp:compileKotlin` passed.
+- The two F1 probes (`App.kt` edited, run, reverted) — the new journey failed on each.
+- `./gradlew :shared:recordDesktopScreenshots --tests …ResumenScreenshotsTest` and `…recordAndroid…` — only the 4 `resumen_*` PNGs changed; no land-list capture moved.
+- `./gradlew --quiet :shared:verifyScreenshots` — 56 Desktop + 48 Android captures, 0 failed.
+- `./scripts/init.sh --feature land_profitability` — passed (4 command lines).
+- `./scripts/init.sh --fast` — all 10 offline checks passed (backend 3526 passed / 137 skipped, harness 23, MRR 0.857).
+
+**Golden review (repair):** compared the re-recorded `resumen_light`/`resumen_large_text` on both
+hosts against the committed baseline pixel by pixel: at 900×1000 dp 947 of the 960 old rows are
+identical at a 40 px offset, so the new intro band is the only addition; at 2× the card's own
+wrapping is identical and only the visible part of the frame is shorter because the intro takes the
+top. Totals stay 104 (56 Desktop, 48 Android).
 
 ## Validator checklist
 

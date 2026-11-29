@@ -44,12 +44,20 @@ internal data class ProfitabilityState(
             else -> ProfitabilityNudge.NONE
         }
 
-    /** The label the empty sentence names, so a summary never says `Sin datos` of no campaña. */
-    val campaignLabel: String
-        get() = when (val choice = selected) {
-            is CampaignChoice.Stored -> choice.campaign.label
-            is CampaignChoice.New -> choice.label
-            null -> CampaignLabel.forDate(today).text
+    /**
+     * The label the empty sentence may name, so a summary neither says `Sin datos` of no campaña nor
+     * names one the store does not hold: with no campaña at all the selector reads `Todavía no hay
+     * campañas.` and this is `null`, so the sentence drops the label instead of inventing it.
+     */
+    val campaignLabel: String?
+        get() = if (campaigns.isEmpty()) {
+            null
+        } else {
+            when (val choice = selected) {
+                is CampaignChoice.Stored -> choice.campaign.label
+                is CampaignChoice.New -> choice.label
+                null -> CampaignLabel.forDate(today).text
+            }
         }
 }
 

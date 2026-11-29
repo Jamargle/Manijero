@@ -96,6 +96,17 @@ class ProfitabilityControllerTest {
     }
 
     @Test
+    fun with_no_stored_campaign_there_is_no_label_to_name() {
+        val controller = controller(testCuadernoRepository(MemoryCuadernoStorage()))
+
+        controller.open("land-1", "El Llano")
+
+        assertNull(controller.state.campaignLabel)
+        assertNull(controller.state.selected)
+        assertEquals(ProfitabilityNudge.EMPTY, controller.state.nudge)
+    }
+
+    @Test
     fun only_gastos_names_the_missing_money_and_leaves_the_estimate_absent() {
         val repository = testCuadernoRepository(MemoryCuadernoStorage())
         repository.createCampaign(marchDraft("2026/2027"))

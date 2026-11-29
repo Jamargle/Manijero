@@ -70,6 +70,14 @@ are that one 48 dp button row (Desktop y 644/632/832–879 depending on the capt
 and the empty, negative, only-one-side and unreadable states stay preview-covered. No other golden
 changed.
 
+Repair 2026-11-29: the two resumen captures on each host were re-recorded alone because the screen's
+first line now names its land (`Aquí ves lo que has gastado y lo que has ingresado en El Llano.`).
+At 900×1000 dp the selector and card are identical and only move down 40 px; at 360 dp with 2× text
+the intro takes four lines on Desktop and three on Android, and the card's own wrapping is unchanged
+(`Ingresos: 1` / `450,00 €` on Desktop, the orphaned `€` after `550,00` on Android), with the shorter
+visible part ending inside the card or the general-gastos line because the screen scrolls. No
+land-list capture moved and the totals stay 56 Desktop / 48 Android.
+
 The app scenes are the same on both platforms and use the shared, code-owned fixtures in
 `shared/src/commonTest/kotlin/com/jamarglex/manijero/screenshots/ScreenshotFixtures.kt`: chat idle
 (light), chat answered with a source card (dark), chat abstention with its state label (dark), chat
