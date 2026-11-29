@@ -5,6 +5,7 @@ import com.jamarglex.manijero.design.ManijeroTopBarSearch
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.chat_home_privacy
 import manijero.shared.generated.resources.coverage_open
+import manijero.shared.generated.resources.dat_link_open_failed
 import manijero.shared.generated.resources.ic_help
 import manijero.shared.generated.resources.ic_info
 import manijero.shared.generated.resources.land_search_clear
@@ -22,6 +23,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.backhandler.BackHandler
+import androidx.compose.ui.platform.LocalUriHandler
 import com.jamarglex.manijero.chat.AnswerService
 import com.jamarglex.manijero.chat.ChatHomeScreen
 import com.jamarglex.manijero.chat.UnavailableAnswerService
@@ -29,6 +31,8 @@ import com.jamarglex.manijero.connection.ConnectionController
 import com.jamarglex.manijero.connection.ConnectionScreen
 import com.jamarglex.manijero.connection.ConnectionTools
 import com.jamarglex.manijero.coverage.CoverageScreen
+import com.jamarglex.manijero.dat.DAT_TOOL_URL
+import com.jamarglex.manijero.dat.datTopBarAction
 import com.jamarglex.manijero.cuaderno.CampaignsController
 import com.jamarglex.manijero.cuaderno.CampaignChoice
 import com.jamarglex.manijero.cuaderno.AllLandsAction
@@ -158,6 +162,11 @@ fun App(
     cuadernoClock: CuadernoClock? = null,
 ) {
     val scope = rememberCoroutineScope()
+    val uriHandler = LocalUriHandler.current
+    var datFailed by remember { mutableStateOf(false) }
+    val openDat = {
+        datFailed = runCatching { uriHandler.openUri(DAT_TOOL_URL) }.isFailure
+    }
     // The first-use card exists only when a host injects its dismissed-flag store.
     val welcome = remember(welcomeNotice) { welcomeNotice?.let { store -> WelcomeNotice(store) } }
     // The chat reads the land list at submit time and again on every retry, so a land added, edited
@@ -574,6 +583,14 @@ fun App(
             menuItems = if (destination == AppDestination.Chat) chatMenuItems else emptyList(),
             screenTitle = screenTitleResource(destination)?.let { stringResource(it) },
             search = landSearch,
+            topBarAction = if (
+                destination == AppDestination.LandList || destination == AppDestination.CuadernoHome
+            ) {
+                datTopBarAction(onOpen = openDat)
+            } else {
+                null
+            },
+            topBarNotice = if (datFailed) stringResource(Res.string.dat_link_open_failed) else null,
         ) {
             when (destination) {
                 AppDestination.Chat -> ChatHomeScreen(

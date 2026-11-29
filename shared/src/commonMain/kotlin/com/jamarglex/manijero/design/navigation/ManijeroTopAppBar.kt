@@ -4,15 +4,18 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.sizeIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -27,6 +30,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.heading
@@ -36,6 +40,7 @@ import androidx.compose.ui.tooling.preview.Preview
 import com.jamarglex.manijero.theme.ManijeroIconSize
 import com.jamarglex.manijero.theme.ManijeroLayout
 import com.jamarglex.manijero.theme.ManijeroSpacing
+import com.jamarglex.manijero.theme.ManijeroShapes
 import com.jamarglex.manijero.theme.ManijeroTheme
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.ic_back
@@ -69,6 +74,13 @@ internal data class ManijeroTopBarMenuItem(
     val onClick: () -> Unit,
 )
 
+/** A single named top-bar action rendered as a compact, high-contrast pill. */
+internal data class ManijeroTopBarAction(
+    val label: String,
+    val description: String,
+    val onClick: () -> Unit,
+)
+
 /**
  * The flat brand bar: the 32 dp [ManijeroBrandMark] (identity, never a status), the caller's
  * [title], and an optional privacy-style action over a `surfaceContainerLowest` surface with a 1 dp
@@ -90,6 +102,9 @@ internal data class ManijeroTopBarMenuItem(
  * With [search], a magnifier button sits at the end of the bar (before the menu), always visible and
  * never inside the `⋮` menu; opening it turns the bar into the search field.
  *
+ * With [topBarAction], one compact pill follows the title and precedes the search and menu actions.
+ * It is omitted when its accessible description is blank.
+ *
  * When [menuItems] and the menu button's accessible name [menuDescription] are given, a `⋮`
  * button (`ic_more`, 48 dp) at the end of the bar opens a menu with one labelled row per item, each
  * with an optional decorative glyph. The menu is omitted without a name.
@@ -109,6 +124,7 @@ internal fun ManijeroTopAppBar(
     menuDescription: String? = null,
     screenTitle: Boolean = false,
     search: ManijeroTopBarSearch? = null,
+    topBarAction: ManijeroTopBarAction? = null,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     val actionName = privacyDescription ?: privacyLabel
@@ -174,9 +190,33 @@ internal fun ManijeroTopAppBar(
                         modifier = Modifier
                             .weight(1f)
                             .then(if (screenTitle) Modifier.semantics { heading() } else Modifier),
-                        maxLines = 2,
+                        maxLines = if (topBarAction?.description?.isNotBlank() == true) 1 else 2,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    topBarAction?.takeIf { it.description.isNotBlank() }?.let { action ->
+                        Surface(
+                            modifier = Modifier.sizeIn(
+                                minWidth = ManijeroLayout.MinTouchTarget,
+                                minHeight = ManijeroLayout.MinTouchTarget,
+                            ),
+                            shape = ManijeroShapes.Pill,
+                            color = MaterialTheme.colorScheme.primary,
+                            contentColor = MaterialTheme.colorScheme.onPrimary,
+                        ) {
+                            TextButton(
+                                onClick = action.onClick,
+                                modifier = Modifier
+                                    .heightIn(min = ManijeroLayout.MinTouchTarget)
+                                    .semantics { contentDescription = action.description },
+                                contentPadding = PaddingValues(horizontal = ManijeroSpacing.Comfortable),
+                                colors = ButtonDefaults.textButtonColors(
+                                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                                ),
+                            ) {
+                                Text(text = action.label, maxLines = 1)
+                            }
+                        }
+                    }
                     if (search != null) {
                         IconButton(
                             onClick = search.onOpen,
@@ -269,8 +309,13 @@ private fun ManijeroTopAppBarPreviewFrame(dark: Boolean) {
                     title = "Manijero",
                     onPrivacyClick = {},
                     privacyDescription = "Privacidad",
+                    topBarAction = ManijeroTopBarAction("DAT", "Abrir DAT", {}),
                 )
                 ManijeroTopAppBar(title = "Manijero")
+                ManijeroTopAppBar(
+                    title = "Manijero",
+                    topBarAction = ManijeroTopBarAction("DAT", "Abrir DAT", {}),
+                )
                 ManijeroTopAppBar(title = "Manijero", onBack = {}, backDescription = "Volver")
                 ManijeroTopAppBar(
                     title = "Terrenos eliminados",

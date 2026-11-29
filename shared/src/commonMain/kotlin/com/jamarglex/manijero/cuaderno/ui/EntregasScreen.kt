@@ -12,13 +12,8 @@ import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -43,8 +38,6 @@ import com.jamarglex.manijero.cuaderno.dayMonthYearText
 import com.jamarglex.manijero.cuaderno.formatKilos
 import com.jamarglex.manijero.cuaderno.formatLitres
 import com.jamarglex.manijero.cuaderno.formatPercent
-import com.jamarglex.manijero.dat.DAT_TOOL_URL
-import com.jamarglex.manijero.dat.DatLinkCard
 import com.jamarglex.manijero.design.ManijeroCallout
 import com.jamarglex.manijero.design.ManijeroCalloutTone
 import com.jamarglex.manijero.design.ManijeroCard
@@ -105,9 +98,8 @@ import org.jetbrains.compose.resources.stringResource
  * confirmation inside the named row. It renders the state and reports every interaction; all reads
  * and writes live in `EntregasController`.
  *
- * The Junta's DAT card is the last block, below the totals card, the rows and `Apuntar una entrega`,
- * so it never sits beside a figure the app computed. This screen owns the card's failure line and the
- * one best-effort open; nothing about a DAT is created, stored, or validated here.
+ * The screen ends with its own totals, rows and `Apuntar una entrega`; it carries no DAT card or
+ * DAT-specific figure. The official link remains on the Cuaderno tab and `Ayuda`.
  */
 @Composable
 internal fun EntregasListScreen(
@@ -118,8 +110,6 @@ internal fun EntregasListScreen(
     val notice: (@Composable () -> Unit)? = state.notice?.let { notice ->
         { EntregasNoticeCallout(notice) }
     }
-    val uriHandler = LocalUriHandler.current
-    var datOpenFailed by remember { mutableStateOf(false) }
     CuadernoListScaffold(
         campaigns = state.campaigns,
         today = state.today,
@@ -140,14 +130,6 @@ internal fun EntregasListScreen(
             null
         } else {
             { state.rows.forEach { row -> EntregaRow(row, state, onAction) } }
-        },
-        footer = {
-            DatLinkCard(
-                failure = datOpenFailed,
-                onOpen = {
-                    datOpenFailed = runCatching { uriHandler.openUri(DAT_TOOL_URL) }.isFailure
-                },
-            )
         },
         modifier = modifier,
     )

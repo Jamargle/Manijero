@@ -72,7 +72,11 @@ Durable MUST/MUST NOT rules for brand vectors, the shared component layer, and a
   `LocalUriHandler`, with the address pinned in shared code (never a host, settings, or typed value),
   one best-effort `runCatching { openUri(...) }`, and `contentDescription = null` on a decorative
   external-link icon. A failed open MUST NOT crash: it MUST say so in plain Spanish, keep the control
-  usable, and clear the line on a later successful open. See [`dat_link`](../specs/dat_link.md).
+  usable, and clear the line on a later successful open. The shared DAT shortcut MUST appear only in
+  the `Mis terrenos` and `Cuaderno` top bars, retain its long accessible name and 48 dp target, and
+  keep its label at 4.5:1 contrast and its pill boundary at 3:1 against the top-bar surface in both
+  themes. A refusal notice belongs directly below that bar as a polite callout. See
+  [`dat_topbar_access`](../specs/dat_topbar_access.md).
 - **MUST NOT**: the app create, sign, store, validate, prefill, or claim to file the document an
   external link leads to, and MUST NOT offer a second destination for the same procedure.
   Reason: [`dat_link`](../specs/dat_link.md) — the Junta's DAT tool is opened, never issued.

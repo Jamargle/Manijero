@@ -295,6 +295,13 @@ them; feature specs own screen-specific behavior.
   platform default applies. The shell is the **single** owner of the status bar, navigation bar,
   horizontal system-bar and ime insets; the bars and screens add none.
   Privacy remains reachable from the assistant's `⋮` menu and the help screen.
+  `Mis terrenos` and `Cuaderno` add one `DAT` pill after the app title and before search/menu. It has
+  a 48 dp minimum target, the long accessible name from `dat_link_open_description`, white-on-primary
+  text (at least 4.5:1), and a primary-on-surface boundary (at least 3:1). With the pill present, the
+  app title stays on one line and truncates before the pill. If the browser refuses the URL, a
+  polite caution callout appears immediately under the top bar and clears after a successful retry.
+  Detail routes have no pill; `Ayuda` keeps its explanatory DAT card, while `Aceituna entregada`
+  ends at its own `Apuntar una entrega` action. See the [DAT access contract](docs/specs/dat_topbar_access.md).
 - **Evidence.** The review-only `commonTest` gallery is captured at 1200×3000 dp and at 360 dp with
   2× text on both hosts; see `docs/screenshot-regression.md`.
 
@@ -459,9 +466,8 @@ is not a coverage section and adds no destination. See the [DAT contract](docs/s
   `Vuelo`/`Suelo`, kilos, litres or `Prueba pendiente` with `Sin datos`, a 0–100 prueba, and
   `Cambiar`/`Quitar`, plus `Poner la prueba` / `Completar la prueba` when it is missing), then
   `Apuntar una entrega`; a missing prueba never reads `0` and the total never shows a partial figure
-  without that sentence. The screen ends with the `El DAT de la aceituna` card below `Apuntar una
-  entrega` and every figure above it, so it carries no number of its own; it only opens the Junta's
-  official tool. See the [DAT contract](docs/specs/dat_link.md).
+  without that sentence. The screen ends with `Apuntar una entrega`; the one-tap DAT pill is in the
+  top bar shared with `Mis terrenos` and `Cuaderno`. See the [DAT access contract](docs/specs/dat_topbar_access.md).
   `Dinero recibido` enters each amount on its own and states on screen that it is not calculated
   from the entregas, with the same selector, money format, delete confirmation and refusal rules.
   Both keep the viewed campaña in screen state. See the

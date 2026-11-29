@@ -540,6 +540,7 @@
     <string name="welcome_dismiss">Entendido</string>
     <string name="coverage_show_welcome">Ver bienvenida</string>
     <string name="dat_link_heading">El DAT de la aceituna</string>
+    <string name="dat_link_top_bar_label">DAT</string>
     <string name="dat_link_what">El DAT es el documento que acompaña a la aceituna cuando se lleva al molino o a la cooperativa.</string>
     <string name="dat_link_responsibility">La Junta de Andalucía tiene una herramienta oficial para rellenarlo. Manijero no lo rellena, no lo firma y no lo envía: eso lo haces tú en el navegador.</string>
     <string name="dat_link_open">Abrir la herramienta de la Junta</string>

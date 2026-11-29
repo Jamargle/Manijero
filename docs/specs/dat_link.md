@@ -7,6 +7,16 @@
 - Verification: one focused Compose interaction test with a fake URI handler, plus the screenshot suite because two captured screens gain the card.
 - Notes: owner decisions 2026-11-28 (browser link only; the `Aceituna entregada` screen and `Ayuda`; no new tab or settings entry; plain Spanish for someone who does not know what the DAT is). Addresses reviewed on 2026-11-28 are pinned in `DatLink.kt`; the Junta source and its reviewed date are cited in Technical approach.
 
+### Superseded placement note — 2026-11-29
+
+[`dat_topbar_access`](dat_topbar_access.md) supersedes this spec's original placement on `Aceituna
+entregada` and its “no new tab, destination, or settings entry” clause only as to an additional entry
+point: the compact `DAT` badge adds a shortcut in the `Mis terrenos` and `Cuaderno` top bars while
+retaining the same external `DAT_TOOL_URL`. It opens that URL in the browser and creates no in-app
+destination, tab, or settings route. The explanatory card remains on `Ayuda`, and a failed open is
+announced below the bar. The plain-Spanish explanation and boundary that Manijero never issues a DAT
+remain as specified here.
+
 ## Goal
 
 Let a person who is carrying olives to the mill or the cooperative reach the Junta's own DAT tool from the screen where their entregas live, with no doubt about who fills, signs, and sends it.

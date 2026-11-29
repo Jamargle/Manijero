@@ -18,9 +18,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.design.ManijeroBottomNavigation
+import com.jamarglex.manijero.design.ManijeroCallout
+import com.jamarglex.manijero.design.ManijeroCalloutTone
 import com.jamarglex.manijero.design.ManijeroDestination
 import com.jamarglex.manijero.design.ManijeroNavigationRail
 import com.jamarglex.manijero.design.ManijeroTopAppBar
+import com.jamarglex.manijero.design.ManijeroTopBarAction
 import com.jamarglex.manijero.design.ManijeroTopBarMenuItem
 import com.jamarglex.manijero.design.ManijeroTopBarSearch
 import com.jamarglex.manijero.design.selectedDestinationIndex
@@ -62,6 +65,9 @@ import org.jetbrains.compose.resources.stringResource
  * [onBack], when given, shows the up arrow at the start of the top bar; the composition root passes
  * it on every detail route and the forms, and omits it on the top-level tabs.
  *
+ * [topBarAction] adds one named action to the top bar. [topBarNotice], when present, is shown as a
+ * polite callout below the bar divider and above the screen content.
+ *
  * When [navigationVisible] is false (a land form holds unsaved input) only the top app bar remains.
  * The top app bar's only right-side control is the assistant's `⋮` menu ([menuItems]); privacy
  * stays reachable from that menu and from the help screen under `Ajustes`.
@@ -78,6 +84,8 @@ internal fun AppShell(
     menuItems: List<ManijeroTopBarMenuItem> = emptyList(),
     screenTitle: String? = null,
     search: ManijeroTopBarSearch? = null,
+    topBarAction: ManijeroTopBarAction? = null,
+    topBarNotice: String? = null,
     content: @Composable () -> Unit,
 ) {
     val sections = availableSections(landsAvailable, cuadernoAvailable)
@@ -108,7 +116,15 @@ internal fun AppShell(
                             menuItems = menuItems,
                             menuDescription = stringResource(Res.string.nav_more),
                             search = search,
+                            topBarAction = topBarAction,
                         )
+                        topBarNotice?.let { notice ->
+                            ManijeroCallout(
+                                text = notice,
+                                tone = ManijeroCalloutTone.Caution,
+                                modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                            )
+                        }
                     }
                 }
             },

@@ -37,6 +37,17 @@
 
 ## Feature evidence
 
+- `./gradlew --console=plain :shared:jvmTest --tests 'DatLinkInteractionTest' --tests 'EntregasScreenInteractionTest' --tests 'CoverageContentTest' --tests 'UpNavigationInteractionTest'` — passed; 28 focused interaction, coverage and navigation tests.
+- `./scripts/init.sh --feature dat_topbar_access` — passed; focused verification commands passed.
+- `./scripts/init.sh --fast` — passed; all 10 offline checks passed (`backend-tests`: 3,526 passed, 137 skipped, 1 warning; `harness-tests`: 23 passed; contract examples and the five offline evaluator checks passed).
+- `./scripts/init.sh --verify` — passed; repeated fast checks, reviewed retrieval/abstention quality gate, Android host tests, and Android/Desktop builds.
+- `./gradlew --console=plain :shared:verifyScreenshots` — passed on Desktop and Android; all captures matched, including the four new Cuaderno shell captures.
+- `git diff --name-only -- shared/src/jvmTest/screenshots/coverage_ shared/src/androidHostTest/screenshots/coverage_` — empty; Coverage goldens are byte-identical.
+- Validator repairs — screenshot table and current limitation count now read 62 Desktop / 54 Android / 116 total; the `dat_link` supersession note clarifies the retained URL and added entry point without an in-app destination. `git diff --check` is clean.
+- `./scripts/init.sh --feature dat_topbar_access` after the validator repairs — passed.
+- Documentation count correction — the `dat_topbar_access` screenshot paragraph now matches the 62/54 aggregate; `cuaderno_home_tab`'s historical 60/52 paragraph remains unchanged. Only documentation changed, so focused gate inputs remain unchanged.
+- Visual review — opened all changed/new goldens: both hosts' `app_shell_lands_rail_dark`, `entregas_list_light`, `app_shell_cuaderno_compact_light`, and `app_shell_cuaderno_compact_large_text`. The pill label measures 10.68:1 light / 6.73:1 dark; pill-to-topbar surface is 10.68:1 light / 7.24:1 dark. The 48 dp action remains visible at 2×; Desktop truncates the app title first, Android fits it.
+
 ## Validator checklist
 
 - [ ] Badge appears only on `Mis Terrenos` and `Cuaderno`, opens exactly `DAT_TOOL_URL`, and stores/sends nothing.
