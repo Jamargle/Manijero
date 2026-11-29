@@ -438,6 +438,7 @@ class AllLandsScreenInteractionTest {
 
                 onNodeWithText("2025/2026").assertExists()
                 onNode(hasText("Gastos generales (sin terreno)") and hasText("50,00 €")).assertExists()
+                onNodeWithText("2/5/2025 · Abonos").assertExists()
                 onNodeWithText("Total de gastos generales: 50,00 €").assertExists()
 
                 // Choosing another campaña here re-reads the breakdown and the general list, and the
@@ -445,24 +446,32 @@ class AllLandsScreenInteractionTest {
                 onNodeWithText("2025/2026").performClick()
                 onNodeWithText("2026/2027").performClick()
                 onNode(hasText("Gastos generales (sin terreno)") and hasText("30,00 €")).assertExists()
+                onNodeWithText("2/4/2026 · Abonos").assertExists()
+                onAllNodesWithText("2/5/2025 · Abonos").assertCountEquals(0)
                 onNodeWithText("Total de gastos generales: 30,00 €").assertExists()
+
+                // Return to the older campaña, so the card and the land summary cannot pass by
+                // falling back to the one advised for today.
+                onNodeWithText("2026/2027").performClick()
+                onNodeWithText("2025/2026").performClick()
+                onNodeWithText("Total de gastos generales: 50,00 €").assertExists()
 
                 onNodeWithContentDescription("Volver").performClick()
 
-                onNodeWithText("Campaña 2026/2027").assertExists()
+                onNodeWithText("Campaña 2025/2026").assertExists()
                 onNode(
-                    hasText("Gastos: 930,00 €") and
-                        hasText("Ingresos: 1 450,00 €") and
-                        hasText("Rentabilidad estimada: 520,00 €"),
+                    hasText("Gastos: 150,00 €") and
+                        hasText("Ingresos: 600,00 €") and
+                        hasText("Rentabilidad estimada: 450,00 €"),
                 ).assertExists()
 
                 onNodeWithContentDescription("Resumen de El Llano").performScrollTo().performClick()
 
-                onNodeWithText("2026/2027").assertExists()
+                onNodeWithText("2025/2026").assertExists()
                 onNode(
-                    hasText("Gastos: 900,00 €") and
-                        hasText("Ingresos: 1 450,00 €") and
-                        hasText("Rentabilidad estimada: 550,00 €"),
+                    hasText("Gastos: 100,00 €") and
+                        hasText("Ingresos: 600,00 €") and
+                        hasText("Rentabilidad estimada: 500,00 €"),
                 ).assertExists()
 
                 assertEquals(stored, cuaderno.snapshot(), "choosing a campaña writes nothing")
