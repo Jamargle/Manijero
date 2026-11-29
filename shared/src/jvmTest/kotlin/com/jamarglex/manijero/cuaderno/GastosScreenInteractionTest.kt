@@ -1,8 +1,11 @@
 package com.jamarglex.manijero.cuaderno
 
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -197,6 +200,147 @@ class GastosScreenInteractionTest {
 
             onNodeWithText("Total de jornales: 157,50 €").assertExists()
             onNodeWithText("Importe total: 157,50 €").assertExists()
+        }
+
+    @Test
+    fun aDescriptionOfOneHundredTwentyCharactersSavesAndOneMoreIsRefusedWithTheFieldMarked() =
+        runDesktopComposeUiTest(width = 900, height = 1600) {
+            val repository = seededRepository()
+            val controller = controller(repository)
+            controller.open("land-1", "El Llano")
+            setContent(harness(controller))
+
+            onNodeWithText("Añadir un gasto").performClick()
+            fillRecordDateAndCategory()
+            onNodeWithText("Importe (opcional)").performScrollTo().performTextReplacement("10,00")
+            onNodeWithText("Máximo 120 caracteres.").assertExists()
+
+            val tooLong = "a".repeat(MAX_DESCRIPTION_LENGTH + 1)
+            onNodeWithText("Para qué fue (opcional)")
+                .performScrollTo()
+                .performTextReplacement(tooLong)
+            onNodeWithText("Guardar").performScrollTo().performClick()
+
+            onNodeWithText("Revisa los datos marcados.").assertExists()
+            onNodeWithText("La descripción es demasiado larga. El máximo son 120 caracteres.")
+                .assertExists()
+            onNodeWithText("Para qué fue (opcional)")
+                .assert(SemanticsMatcher.keyIsDefined(SemanticsProperties.Error))
+            onNodeWithText(tooLong).assertExists()
+            onNodeWithText("No se ha podido guardar. Inténtalo otra vez.").assertDoesNotExist()
+            assertTrue(repository.snapshot().gastos.isEmpty(), "a refused save writes nothing")
+
+            val atLimit = "a".repeat(MAX_DESCRIPTION_LENGTH)
+            onNodeWithText("Para qué fue (opcional)")
+                .performScrollTo()
+                .performTextReplacement(atLimit)
+            onNodeWithText("Guardar").performScrollTo().performClick()
+
+            onNodeWithText("Gasto guardado.").assertExists()
+            assertEquals(MAX_DESCRIPTION_LENGTH, repository.snapshot().gastos.single().description?.length)
+        }
+
+    @Test
+    fun anOverLongProductNameIsMarkedInsteadOfOnlyTheCaution() =
+        runDesktopComposeUiTest(width = 900, height = 2600) {
+            val repository = seededRepository()
+            val controller = controller(repository)
+            controller.open("land-1", "El Llano")
+            setContent(harness(controller))
+
+            onNodeWithText("Añadir un gasto").performClick()
+            fillRecordDateAndCategory()
+            onNodeWithText("Producto")
+                .performScrollTo()
+                .performTextReplacement("a".repeat(MAX_PRODUCT_NAME_LENGTH + 1))
+            onNodeWithText("Cantidad").performScrollTo().performTextReplacement("2")
+            onNodeWithText("Unidad").performScrollTo().performTextReplacement("l")
+            onNodeWithText("Precio por unidad").performScrollTo().performTextReplacement("8,00")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+
+            onNodeWithText("Revisa los datos marcados.").assertExists()
+            onNodeWithText("El nombre del producto es demasiado largo. El máximo son 60 caracteres.")
+                .assertExists()
+            assertTrue(repository.snapshot().gastos.isEmpty(), "a refused save writes nothing")
+        }
+
+    @Test
+    fun aComponentThatRoundsToNoCentimoNamesItsPriceInsteadOfOnlyTheCaution() =
+        runDesktopComposeUiTest(width = 900, height = 2600) {
+            val repository = seededRepository()
+            val controller = controller(repository)
+            controller.open("land-1", "El Llano")
+            setContent(harness(controller))
+
+            onNodeWithText("Añadir un gasto").performClick()
+            fillRecordDateAndCategory()
+            onNodeWithText("Producto").performScrollTo().performTextReplacement("Aceite")
+            onNodeWithText("Cantidad").performScrollTo().performTextReplacement("0,001")
+            onNodeWithText("Unidad").performScrollTo().performTextReplacement("l")
+            onNodeWithText("Precio por unidad").performScrollTo().performTextReplacement("0,01")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+
+            onNodeWithText("Revisa los datos marcados.").assertExists()
+            onNodeWithText("El producto no llega a un céntimo. Sube la cantidad o el precio.")
+                .assertExists()
+            assertTrue(repository.snapshot().gastos.isEmpty(), "a refused save writes nothing")
+        }
+
+    @Test
+    fun productsAndJornalesShowTheirExactTotalInTheList() =
+        runDesktopComposeUiTest(width = 900, height = 2600) {
+            val repository = seededRepository()
+            val controller = controller(repository)
+            controller.open("land-1", "El Llano")
+            setContent(harness(controller))
+
+            onNodeWithText("Añadir un gasto").performClick()
+            fillRecordDateAndCategory()
+            onNodeWithText("Producto").performScrollTo().performTextReplacement("Aceite")
+            onNodeWithText("Cantidad").performScrollTo().performTextReplacement("2")
+            onNodeWithText("Unidad").performScrollTo().performTextReplacement("l")
+            onNodeWithText("Precio por unidad").performScrollTo().performTextReplacement("8,00")
+
+            onNodeWithText("Añadir producto").performScrollTo().performClick()
+            onAllNodesWithText("Producto")[1].performScrollTo().performTextReplacement("Filtro")
+            onAllNodesWithText("Cantidad")[1].performScrollTo().performTextReplacement("1")
+            onAllNodesWithText("Unidad")[1].performScrollTo().performTextReplacement("ud")
+            onAllNodesWithText("Precio por unidad")[1].performScrollTo().performTextReplacement("12,50")
+
+            onNodeWithText("Jornales").performScrollTo().performClick()
+            onNodeWithText("Jornales (días)").performScrollTo().performTextReplacement("3,5")
+            onNodeWithText("Precio del jornal").performScrollTo().performTextReplacement("45,00")
+
+            onNodeWithText("Importe total: 186,00 €").assertExists()
+            onNodeWithText("Guardar").performScrollTo().performClick()
+
+            onNodeWithText("Total de gastos: 186,00 €").assertExists()
+            onNodeWithText("1 apunte").assertExists()
+            assertEquals(18_600L, controller.listState.totalCents)
+            assertEquals(18_600L, repository.snapshot().gastos.single().totalCents)
+        }
+
+    @Test
+    fun anUnreadableStoreSaysItCannotOpenInsteadOfClaimingThereAreNoCampaigns() =
+        runDesktopComposeUiTest(width = 900, height = 1200) {
+            val storage = MemoryCuadernoStorage()
+            val repository = testCuadernoRepository(storage)
+            repository.createCampaign(marchDraft())
+            storage.refuseMarkerReadAfter = 0
+            val controller = controller(repository)
+            controller.open("land-1", "El Llano")
+            setContent(harness(controller))
+
+            onNodeWithText("No se ha podido abrir el cuaderno. Inténtalo otra vez.").assertExists()
+            onNodeWithText("Reintentar").assertExists()
+            onNodeWithText("Todavía no hay campañas.").assertDoesNotExist()
+            onNodeWithText("Todavía no hay gastos", substring = true).assertDoesNotExist()
+
+            storage.refuseMarkerReadAfter = null
+            onNodeWithText("Reintentar").performClick()
+
+            onNodeWithText("Todavía no hay gastos en la campaña 2026/2027.").assertExists()
+            onNodeWithText("No se ha podido abrir el cuaderno. Inténtalo otra vez.").assertDoesNotExist()
         }
 
     @Test

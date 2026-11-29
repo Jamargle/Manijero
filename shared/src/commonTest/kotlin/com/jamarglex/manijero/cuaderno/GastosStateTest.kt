@@ -201,6 +201,103 @@ class GastosStateTest {
     }
 
     @Test
+    fun aDescriptionAtItsLimitSavesAndOneCharacterMoreIsMarked() {
+        val filled = form().copy(
+            day = "2",
+            month = "4",
+            year = "2026",
+            category = GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
+            amount = "10,00",
+        )
+        val atLimit = filled.copy(description = "a".repeat(MAX_DESCRIPTION_LENGTH))
+
+        assertTrue(atLimit.validation().isValid)
+        assertNull(atLimit.validation().descriptionProblem)
+        assertEquals(MAX_DESCRIPTION_LENGTH, atLimit.toDraft("c-1", "recoleccion").description?.length)
+
+        val tooLong = filled.copy(description = "a".repeat(MAX_DESCRIPTION_LENGTH + 1))
+        val refused = tooLong.validation()
+
+        assertFalse(refused.isValid, "the repository would refuse it, so the form must too")
+        assertEquals(CuadernoFieldProblem.TOO_LONG, refused.descriptionProblem)
+        assertFalse(refused.missingAmount, "the amount is fine; only the description is wrong")
+    }
+
+    @Test
+    fun anOverLongProductNameOrUnitIsMarkedWithItsOwnProblem() {
+        val filled = form().copy(
+            day = "2",
+            month = "4",
+            year = "2026",
+            category = GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
+        )
+        val nameAtLimit = filled.copy(
+            productLines = listOf(
+                ProductLineFormState("a".repeat(MAX_PRODUCT_NAME_LENGTH), "2", "l", "8,00"),
+            ),
+        )
+        assertTrue(nameAtLimit.validation().isValid)
+
+        val longName = filled.copy(
+            productLines = listOf(
+                ProductLineFormState("a".repeat(MAX_PRODUCT_NAME_LENGTH + 1), "2", "l", "8,00"),
+            ),
+        ).validation()
+        assertFalse(longName.isValid)
+        assertEquals(CuadernoFieldProblem.TOO_LONG, longName.products.single().problems.name)
+        assertNull(longName.products.single().line)
+
+        val unitAtLimit = filled.copy(
+            productLines = listOf(
+                ProductLineFormState("Aceite", "2", "a".repeat(MAX_UNIT_LENGTH), "8,00"),
+            ),
+        )
+        assertTrue(unitAtLimit.validation().isValid)
+
+        val longUnit = filled.copy(
+            productLines = listOf(
+                ProductLineFormState("Aceite", "2", "a".repeat(MAX_UNIT_LENGTH + 1), "8,00"),
+            ),
+        ).validation()
+        assertFalse(longUnit.isValid)
+        assertEquals(CuadernoFieldProblem.TOO_LONG, longUnit.products.single().problems.unit)
+        assertNull(longUnit.products.single().line)
+    }
+
+    @Test
+    fun aComponentThatRoundsToNoCentimoIsMarkedOnItsPrice() {
+        val filled = form().copy(
+            day = "2",
+            month = "4",
+            year = "2026",
+            category = GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
+        )
+        val subCentimoProduct = filled.copy(
+            productLines = listOf(ProductLineFormState("Aceite", "0,001", "l", "0,01")),
+        ).validation()
+
+        assertFalse(subCentimoProduct.isValid)
+        assertEquals(
+            CuadernoFieldProblem.NO_AMOUNT,
+            subCentimoProduct.products.single().problems.price,
+        )
+        assertNull(subCentimoProduct.products.single().line)
+
+        val subCentimoJornales = filled.copy(
+            jornalesEnabled = true,
+            jornalesDays = "0,001",
+            jornalesPrice = "0,01",
+        ).validation()
+
+        assertFalse(subCentimoJornales.isValid)
+        assertEquals(
+            CuadernoFieldProblem.NO_AMOUNT,
+            subCentimoJornales.jornalesProblems.price,
+        )
+        assertNull(subCentimoJornales.jornales)
+    }
+
+    @Test
     fun productRowsAreAddedAndRemovedWithoutLosingTheOthers() {
         val withTwo = form()
             .reduce(GastoFormAction.AddProduct)

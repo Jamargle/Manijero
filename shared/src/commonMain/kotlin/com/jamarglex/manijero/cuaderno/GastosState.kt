@@ -54,7 +54,7 @@ internal fun parseRecordDate(day: String, month: String, year: String): ParsedRe
     }
 }
 
-/** Why one typed number cannot be stored, before the repository is called. */
+/** Why one typed field cannot be stored, before the repository is called. */
 internal enum class CuadernoFieldProblem {
     /** A required field is blank. */
     MISSING,
@@ -64,6 +64,15 @@ internal enum class CuadernoFieldProblem {
 
     /** The value is outside the stored range, including zero where the store needs a positive value. */
     TOO_BIG,
+
+    /** A text value is longer than its stored limit. */
+    TOO_LONG,
+
+    /**
+     * A product line or the jornales add up to no whole céntimo, so the store would have nothing to
+     * keep. Neither field alone is wrong, so the refusal is reported on the price field.
+     */
+    NO_AMOUNT,
 }
 
 /** The result of reading one numeric form field. */
@@ -116,6 +125,17 @@ internal enum class GastoCategoryProblem {
     BLANK,
     TAKEN,
     TOO_LONG,
+}
+
+/**
+ * Why the campaña a save would create cannot be created. It mirrors the accepted [CampaignFit]: a
+ * stored campaña already carries the label, or its dates and the new range share a day. Retrying the
+ * same save cannot fix either, so the form names the campaña to choose instead.
+ */
+internal sealed interface GastoCampaignProblem {
+    data object LabelTaken : GastoCampaignProblem
+
+    data class Overlaps(val label: String) : GastoCampaignProblem
 }
 
 /**
@@ -187,6 +207,7 @@ internal data class GastoFormValidation(
     val dateProblem: RecordDateProblem?,
     val categoryMissing: Boolean,
     val categoryProblem: GastoCategoryProblem?,
+    val descriptionProblem: CuadernoFieldProblem?,
     val amountCents: Long?,
     val amountProblem: CuadernoFieldProblem?,
     val products: List<ProductLineValidation>,
@@ -200,6 +221,7 @@ internal data class GastoFormValidation(
         get() = date != null &&
             !categoryMissing &&
             categoryProblem == null &&
+            descriptionProblem == null &&
             amountProblem == null &&
             products.all { it.isBlank || (it.line != null && !it.problems.hasAny) } &&
             (!jornalesRequired || (jornales != null && !jornalesProblems.hasAny)) &&
@@ -242,6 +264,7 @@ internal data class GastoFormState(
     val jornalesPrice: String = "",
     val showProblems: Boolean = false,
     val storageFailed: Boolean = false,
+    val campaignProblem: GastoCampaignProblem? = null,
 ) {
     val isEditing: Boolean get() = editingId != null
 
@@ -272,6 +295,12 @@ internal data class GastoFormState(
             amountProblem == null &&
             !typedProduct &&
             !jornalesEnabled
+        val trimmedDescription = description.trim()
+        val descriptionProblem = if (trimmedDescription.length > MAX_DESCRIPTION_LENGTH) {
+            CuadernoFieldProblem.TOO_LONG
+        } else {
+            null
+        }
         val componentTotals = buildList {
             amountCents?.let(::add)
             products.mapNotNullTo(this) { it.line?.totalCents }
@@ -282,6 +311,7 @@ internal data class GastoFormState(
             dateProblem = (date as? ParsedRecordDate.Invalid)?.problem,
             categoryMissing = category == null,
             categoryProblem = categoryProblem,
+            descriptionProblem = descriptionProblem,
             amountCents = amountCents,
             amountProblem = amountProblem,
             products = products,
@@ -424,6 +454,7 @@ internal fun GastoFormState.reduce(action: GastoFormAction): GastoFormState = wh
         selected = action.choice,
         showProblems = false,
         storageFailed = false,
+        campaignProblem = null,
     )
 
     is GastoFormAction.DayChanged -> copy(
@@ -587,17 +618,28 @@ private fun ProductLineFormState.validation(): ProductLineValidation {
     if (isBlank) {
         return ProductLineValidation(this, isBlank = true, problems = ProductLineProblems(), line = null)
     }
-    val nameProblem = if (name.isBlank()) CuadernoFieldProblem.MISSING else null
+    val nameProblem = when {
+        name.isBlank() -> CuadernoFieldProblem.MISSING
+        name.trim().length > MAX_PRODUCT_NAME_LENGTH -> CuadernoFieldProblem.TOO_LONG
+        else -> null
+    }
     val quantity = parseCuadernoNumber(quantity, scale = 3, maxValue = MAX_THOUSANDTHS)
-    val unitProblem = if (unit.isBlank()) CuadernoFieldProblem.MISSING else null
+    val unitProblem = when {
+        unit.isBlank() -> CuadernoFieldProblem.MISSING
+        unit.trim().length > MAX_UNIT_LENGTH -> CuadernoFieldProblem.TOO_LONG
+        else -> null
+    }
     val price = parseCuadernoNumber(price, scale = 2, maxValue = MAX_UNIT_PRICE_CENTS)
-    val problems = ProductLineProblems(
+    val typed = ProductLineProblems(
         name = nameProblem,
         quantity = quantity.problem(),
         unit = unitProblem,
         price = price.problem(),
     )
-    val line = if (problems.hasAny) {
+    // A line whose values are all in range can still be refused by `ProductLine` itself, because a
+    // quantity and price that multiply below one céntimo leave nothing to store. That refusal is
+    // reported on the price field so the row is never silently incomplete.
+    val line = if (typed.hasAny) {
         null
     } else {
         runCatching {
@@ -608,6 +650,11 @@ private fun ProductLineFormState.validation(): ProductLineValidation {
                 pricePerUnitCents = (price as ParsedCuadernoNumber.Present).value,
             )
         }.getOrNull()
+    }
+    val problems = if (!typed.hasAny && line == null) {
+        typed.copy(price = CuadernoFieldProblem.NO_AMOUNT)
+    } else {
+        typed
     }
     return ProductLineValidation(this, isBlank = false, problems = problems, line = line)
 }
@@ -638,7 +685,14 @@ private fun validateJornales(days: String, price: String): JornalesValidation {
             )
         }.getOrNull()
     }
-    return JornalesValidation(jornales, problems)
+    // Same shape as a product line: days and price in range that multiply below one céntimo are
+    // refused by `Jornales`, and that refusal is named on the price field.
+    val refusedProblems = if (!problems.hasAny && jornales == null) {
+        problems.copy(price = CuadernoFieldProblem.NO_AMOUNT)
+    } else {
+        problems
+    }
+    return JornalesValidation(jornales, refusedProblems)
 }
 
 private fun ParsedCuadernoNumber.problem(): CuadernoFieldProblem? = when (this) {

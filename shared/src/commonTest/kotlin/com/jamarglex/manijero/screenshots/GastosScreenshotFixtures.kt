@@ -15,8 +15,9 @@ import com.jamarglex.manijero.cuaderno.ProductLine
 
 /**
  * Fixed data for the two gasto goldens on both hosts. All of it is code-owned: no store, no clock,
- * no network. The list mixes a direct amount, a product line plus jornales, and a third row so the
- * header count, the total, and both row summaries share one frame.
+ * no network. The list is newest first, the order `GastosController` renders; it mixes a direct
+ * amount, a product line plus jornales, and a third row so the header count, the total, and both row
+ * summaries share one frame.
  */
 internal object GastosScreenshotFixtures {
     private val today = CuadernoDate(2026, 11, 29)
@@ -32,17 +33,17 @@ internal object GastosScreenshotFixtures {
         val rows = listOf(
             GastoRowState(
                 gasto = Gasto(
-                    id = "g-1",
+                    id = "g-3",
                     campaignId = campaign.id,
                     landId = "land-1",
-                    date = CuadernoDate(2026, 4, 2),
-                    categoryId = "recoleccion",
-                    description = "Aceite y filtro",
-                    amountCents = 25_050,
+                    date = CuadernoDate(2027, 2, 3),
+                    categoryId = "poda",
+                    description = "Poda de renovación",
+                    amountCents = 120_000,
                     productLines = emptyList(),
                     jornales = null,
                 ),
-                categoryLabel = "Recolección",
+                categoryLabel = "Poda",
             ),
             GastoRowState(
                 gasto = Gasto(
@@ -60,17 +61,17 @@ internal object GastosScreenshotFixtures {
             ),
             GastoRowState(
                 gasto = Gasto(
-                    id = "g-3",
+                    id = "g-1",
                     campaignId = campaign.id,
                     landId = "land-1",
-                    date = CuadernoDate(2027, 2, 3),
-                    categoryId = "poda",
-                    description = "Poda de renovación",
-                    amountCents = 120_000,
+                    date = CuadernoDate(2026, 4, 2),
+                    categoryId = "recoleccion",
+                    description = "Aceite y filtro",
+                    amountCents = 25_050,
                     productLines = emptyList(),
                     jornales = null,
                 ),
-                categoryLabel = "Poda",
+                categoryLabel = "Recolección",
             ),
         )
         GastosListState(

@@ -39,6 +39,14 @@ Desktop `land_list_light`, `land_list_search_filtered`, `land_list_recovery_ligh
 `Gastos` button; each was opened after recording. The Android `land_list_light` phone frame ends above
 the block, so it did not change. No other golden changed.
 
+The `land_expenses` repair re-recorded four captures, each opened after recording. Desktop and Android
+`gastos_list_light` changed only because the fixture is now newest-first, the order the controller
+renders: the pixel diff touches only the two swapped rows (y 257–602), so the total card above and the
+primary action below are identical. Desktop and Android `gastos_form_large_text` changed because the
+description field now shows its `Máximo 120 caracteres.` hint, which reflows everything below it
+(y ≥ 1078 Desktop, y ≥ 940 Android); nothing above the description field moved. No land, chat, or
+other golden changed.
+
 The app scenes are the same on both platforms and use the shared, code-owned fixtures in
 `shared/src/commonTest/kotlin/com/jamarglex/manijero/screenshots/ScreenshotFixtures.kt`: chat idle
 (light), chat answered with a source card (dark), chat abstention with its state label (dark), chat

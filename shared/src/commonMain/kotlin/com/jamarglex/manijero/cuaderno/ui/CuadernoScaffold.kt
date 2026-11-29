@@ -37,7 +37,8 @@ import org.jetbrains.compose.resources.stringResource
  * The selector only reports [onSelect]; the choice is screen state and is never written here. When
  * [rows] is `null` the caller has no record to show, so [emptyText] is rendered above the primary
  * action and no header is shown: an absent total never becomes `0 €`. An unreadable store shows its
- * retry action instead of rows.
+ * retry action instead of the selector and the rows, because a store that could not be read has no
+ * campaña to offer and no record to show.
  */
 @Composable
 internal fun CuadernoListScaffold(
@@ -57,13 +58,9 @@ internal fun CuadernoListScaffold(
 ) {
     ManijeroScreen(modifier = modifier) {
         notice?.invoke()
-        CampaignSelector(
-            campaigns = campaigns,
-            today = today,
-            selected = selected,
-            onSelect = onSelect,
-        )
         if (unreadable) {
+            // Nothing was read, so the selector has no stored campaña to offer: showing its "no
+            // campaigns yet" line would invent a state and promise a creation this screen refuses.
             ManijeroCallout(
                 text = stringResource(Res.string.campaigns_read_failed),
                 tone = ManijeroCalloutTone.Danger,
@@ -73,13 +70,21 @@ internal fun CuadernoListScaffold(
                     }
                 },
             )
-        } else if (rows == null) {
-            ManijeroCallout(text = emptyText, tone = ManijeroCalloutTone.Info)
-            PrimaryAction(label = primaryLabel, onClick = onPrimary)
         } else {
-            header?.invoke()
-            rows()
-            PrimaryAction(label = primaryLabel, onClick = onPrimary)
+            CampaignSelector(
+                campaigns = campaigns,
+                today = today,
+                selected = selected,
+                onSelect = onSelect,
+            )
+            if (rows == null) {
+                ManijeroCallout(text = emptyText, tone = ManijeroCalloutTone.Info)
+                PrimaryAction(label = primaryLabel, onClick = onPrimary)
+            } else {
+                header?.invoke()
+                rows()
+                PrimaryAction(label = primaryLabel, onClick = onPrimary)
+            }
         }
     }
 }

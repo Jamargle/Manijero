@@ -6,6 +6,7 @@ import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFalse
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -420,6 +421,101 @@ class GastosControllerTest {
     }
 
     @Test
+    fun theListTotalIncludesProductLinesAndJornales() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(campaignDraft("2026/2027"))
+        repository.createGasto(
+            GastoDraft(
+                campaignId = repository.campaignId(),
+                date = CuadernoDate(2026, 4, 2),
+                categoryId = "recoleccion",
+                landId = "land-1",
+                productLines = listOf(
+                    ProductLineDraft("Aceite", "2", "l", "8,00"),
+                    ProductLineDraft("Filtro", "1", "ud", "12,50"),
+                ),
+                jornales = JornalesDraft("3,5", "45,00"),
+            ),
+        )
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+
+        assertEquals(18_600L, controller.listState.totalCents, "16,00 + 12,50 + 157,50")
+    }
+
+    @Test
+    fun aCampaignThatCannotBeCreatedNamesTheCampaignToChooseInsteadOfRetrying() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(
+            CampaignDraft("2025/2026", CuadernoDate(2025, 3, 1), CuadernoDate(2026, 9, 30)),
+        )
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        controller.onAction(GastosAction.StartAdd)
+        controller.onFormAction(
+            GastoFormAction.CampaignSelected(requireNotNull(form(controller).includeNew)),
+        )
+        controller.onFormAction(GastoFormAction.DayChanged("2"))
+        controller.onFormAction(GastoFormAction.MonthChanged("4"))
+        controller.onFormAction(GastoFormAction.YearChanged("2026"))
+        controller.onFormAction(
+            GastoFormAction.CategorySelected(
+                GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
+            ),
+        )
+        controller.onFormAction(GastoFormAction.AmountChanged("10,00"))
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        assertNotNull(controller.formState)
+        assertEquals(
+            GastoCampaignProblem.Overlaps("2025/2026"),
+            form(controller).campaignProblem,
+        )
+        assertFalse(form(controller).storageFailed, "retrying cannot fix a campaña that does not fit")
+        assertTrue(repository.snapshot().gastos.isEmpty())
+        assertEquals(1, repository.snapshot().campaigns.size, "nothing else was created")
+    }
+
+    @Test
+    fun aRetryAfterACreatedCategoryAndAFailedGastoWriteSucceeds() = runTest {
+        val storage = RefusingAfterWrites(allowedWrites = 2)
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(GastosAction.StartAdd)
+        controller.onFormAction(GastoFormAction.DayChanged("2"))
+        controller.onFormAction(GastoFormAction.MonthChanged("4"))
+        controller.onFormAction(GastoFormAction.YearChanged("2026"))
+        controller.onFormAction(GastoFormAction.CategorySelected(GastoCategoryChoice.New))
+        controller.onFormAction(GastoFormAction.NewCategoryNameChanged("Vivero"))
+        controller.onFormAction(GastoFormAction.AmountChanged("10,00"))
+        storage.refuse = true
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        assertNotNull(controller.formState)
+        assertTrue(form(controller).storageFailed)
+        assertTrue(repository.snapshot().gastos.isEmpty())
+        assertEquals(1, repository.snapshot().categories.size, "the category was written")
+        assertEquals(1, repository.snapshot().campaigns.size, "the campaign was written")
+
+        storage.refuse = false
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        assertNull(controller.formState)
+        assertEquals(GastosNotice.SAVED, controller.listState.notice)
+        assertEquals(1, repository.snapshot().gastos.size)
+        assertEquals(1, repository.snapshot().categories.size, "the retry does not create a second")
+    }
+
+    @Test
     fun cancellingAFormKeepsTheListAndWritesNothing() = runTest {
         val storage = MemoryCuadernoStorage()
         val repository = testCuadernoRepository(storage)
@@ -437,4 +533,35 @@ class GastosControllerTest {
         assertEquals(writes, storage.primaryWrites)
         assertEquals(1, controller.listState.rows.size)
     }
+}
+
+/**
+ * A store that lets the first [allowedWrites] primary writes through and then refuses, like a device
+ * failing partway through a save. [refuse] switches the refusal on and off so a test can fail exactly
+ * one write and then retry.
+ */
+private class RefusingAfterWrites(private val allowedWrites: Int) :
+    CuadernoStorage,
+    CuadernoSnapshotStorage {
+    private val inner = MemoryCuadernoStorage()
+    var refuse: Boolean = false
+    private var writes: Int = 0
+
+    override fun read(): String? = inner.read()
+
+    override fun write(value: String) {
+        if (refuse && writes >= allowedWrites) error("The device refused the cuaderno write")
+        writes++
+        inner.write(value)
+    }
+
+    override fun readSnapshots(): List<String> = inner.readSnapshots()
+
+    override fun writeSnapshot(value: String) = inner.writeSnapshot(value)
+
+    override fun replaceSnapshots(values: List<String>) = inner.replaceSnapshots(values)
+
+    override fun readPurgeMarker(): String? = inner.readPurgeMarker()
+
+    override fun writePurgeMarker(value: String?) = inner.writePurgeMarker(value)
 }

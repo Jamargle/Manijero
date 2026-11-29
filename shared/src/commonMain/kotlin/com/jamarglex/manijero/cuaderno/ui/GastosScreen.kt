@@ -31,6 +31,7 @@ import com.jamarglex.manijero.cuaderno.Gasto
 import com.jamarglex.manijero.cuaderno.GastoCategory
 import com.jamarglex.manijero.cuaderno.GastoCategoryChoice
 import com.jamarglex.manijero.cuaderno.GastoCategoryProblem
+import com.jamarglex.manijero.cuaderno.GastoCampaignProblem
 import com.jamarglex.manijero.cuaderno.GastoFormAction
 import com.jamarglex.manijero.cuaderno.GastoFormState
 import com.jamarglex.manijero.cuaderno.GastoFormValidation
@@ -83,11 +84,16 @@ import manijero.shared.generated.resources.gasto_category_rename_save
 import manijero.shared.generated.resources.gasto_category_renamed
 import manijero.shared.generated.resources.gasto_category_taken
 import manijero.shared.generated.resources.gasto_category_too_long
+import manijero.shared.generated.resources.gasto_campaign_overlap
+import manijero.shared.generated.resources.gasto_campaign_taken
+import manijero.shared.generated.resources.gasto_description_too_long
 import manijero.shared.generated.resources.gasto_field_amount
 import manijero.shared.generated.resources.gasto_field_amount_hint
 import manijero.shared.generated.resources.gasto_field_category
 import manijero.shared.generated.resources.gasto_field_description
+import manijero.shared.generated.resources.gasto_field_description_hint
 import manijero.shared.generated.resources.gasto_jornales_days
+import manijero.shared.generated.resources.gasto_jornales_no_amount
 import manijero.shared.generated.resources.gasto_jornales_price
 import manijero.shared.generated.resources.gasto_jornales_title
 import manijero.shared.generated.resources.gasto_jornales_total
@@ -100,12 +106,15 @@ import manijero.shared.generated.resources.gasto_missing_product_name
 import manijero.shared.generated.resources.gasto_missing_quantity
 import manijero.shared.generated.resources.gasto_missing_unit
 import manijero.shared.generated.resources.gasto_product_name
+import manijero.shared.generated.resources.gasto_product_name_too_long
+import manijero.shared.generated.resources.gasto_product_no_amount
 import manijero.shared.generated.resources.gasto_product_price
 import manijero.shared.generated.resources.gasto_product_quantity
 import manijero.shared.generated.resources.gasto_product_remove
 import manijero.shared.generated.resources.gasto_product_remove_description
 import manijero.shared.generated.resources.gasto_product_total
 import manijero.shared.generated.resources.gasto_product_unit
+import manijero.shared.generated.resources.gasto_product_unit_too_long
 import manijero.shared.generated.resources.gasto_total_line
 import manijero.shared.generated.resources.gastos_add_action
 import manijero.shared.generated.resources.gastos_changed
@@ -382,6 +391,7 @@ private fun GastoFormFields(
     validation: GastoFormValidation,
     onAction: (GastoFormAction) -> Unit,
 ) {
+    state.campaignProblem?.let { problem -> GastoCampaignCallout(problem) }
     Text(
         text = stringResource(Res.string.cuaderno_field_date),
         style = MaterialTheme.typography.titleSmall,
@@ -408,6 +418,14 @@ private fun GastoFormFields(
         value = state.description,
         onValueChange = { onAction(GastoFormAction.DescriptionChanged(it)) },
         label = stringResource(Res.string.gasto_field_description),
+        supportingText = stringResource(Res.string.gasto_field_description_hint),
+        errorText = if (state.showProblems) {
+            validation.descriptionProblem?.fieldProblemText(
+                tooLong = Res.string.gasto_description_too_long,
+            )
+        } else {
+            null
+        },
         keyboardType = KeyboardType.Text,
     )
     ManijeroMeasureField(
@@ -427,6 +445,22 @@ private fun GastoFormFields(
     )
     GastoProductFields(state, validation, onAction)
     GastoJornalesFields(state, validation, onAction)
+}
+
+/**
+ * The refusal for a campaña this save would create and cannot: retrying cannot fix it, so the text
+ * names the campaña to choose in the selector above and never says "try again".
+ */
+@Composable
+private fun GastoCampaignCallout(problem: GastoCampaignProblem) {
+    val text = when (problem) {
+        GastoCampaignProblem.LabelTaken -> stringResource(Res.string.gasto_campaign_taken)
+        is GastoCampaignProblem.Overlaps -> stringResource(
+            Res.string.gasto_campaign_overlap,
+            problem.label,
+        )
+    }
+    ManijeroCallout(text = text, tone = ManijeroCalloutTone.Caution)
 }
 
 @Composable
@@ -555,6 +589,7 @@ private fun GastoProductFields(
                 errorText = if (state.showProblems) {
                     lineValidation?.problems?.name?.fieldProblemText(
                         missing = Res.string.gasto_missing_product_name,
+                        tooLong = Res.string.gasto_product_name_too_long,
                     )
                 } else {
                     null
@@ -585,6 +620,7 @@ private fun GastoProductFields(
                 errorText = if (state.showProblems) {
                     lineValidation?.problems?.price?.fieldProblemText(
                         missing = Res.string.gasto_missing_price,
+                        noAmount = Res.string.gasto_product_no_amount,
                     )
                 } else {
                     null
@@ -662,7 +698,10 @@ private fun UnitField(
         label = stringResource(Res.string.gasto_product_unit),
         modifier = modifier,
         errorText = if (state.showProblems) {
-            validation?.problems?.unit?.fieldProblemText(missing = Res.string.gasto_missing_unit)
+            validation?.problems?.unit?.fieldProblemText(
+                missing = Res.string.gasto_missing_unit,
+                tooLong = Res.string.gasto_product_unit_too_long,
+            )
         } else {
             null
         },
@@ -716,6 +755,7 @@ private fun GastoJornalesFields(
         errorText = if (state.showProblems) {
             validation.jornalesProblems.price?.fieldProblemText(
                 missing = Res.string.gasto_missing_jornal_price,
+                noAmount = Res.string.gasto_jornales_no_amount,
             )
         } else {
             null
@@ -732,13 +772,26 @@ private fun GastoJornalesFields(
     )
 }
 
+/**
+ * The plain-Spanish sentence for one field problem. Each caller supplies only the sentences its own
+ * field can produce; the numeric sentence is the fallback for a problem the field cannot have.
+ */
 @Composable
-private fun CuadernoFieldProblem.fieldProblemText(missing: StringResource? = null): String = when (this) {
+private fun CuadernoFieldProblem.fieldProblemText(
+    missing: StringResource? = null,
+    tooLong: StringResource? = null,
+    noAmount: StringResource? = null,
+): String = when (this) {
     CuadernoFieldProblem.MISSING -> missing?.let { stringResource(it) }
         ?: stringResource(Res.string.cuaderno_number_invalid)
 
     CuadernoFieldProblem.INVALID -> stringResource(Res.string.cuaderno_number_invalid)
     CuadernoFieldProblem.TOO_BIG -> stringResource(Res.string.cuaderno_number_too_big)
+    CuadernoFieldProblem.TOO_LONG -> tooLong?.let { stringResource(it) }
+        ?: stringResource(Res.string.gasto_category_too_long)
+
+    CuadernoFieldProblem.NO_AMOUNT -> noAmount?.let { stringResource(it) }
+        ?: stringResource(Res.string.gasto_missing_amount)
 }
 
 @Composable

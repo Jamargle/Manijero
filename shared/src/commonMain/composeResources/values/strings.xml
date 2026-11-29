@@ -229,6 +229,8 @@
     <string name="gastos_row_remove_description">Quitar el gasto del %1$s</string>
     <string name="gasto_field_category">Categoría</string>
     <string name="gasto_field_description">Para qué fue (opcional)</string>
+    <string name="gasto_field_description_hint">Máximo 120 caracteres.</string>
+    <string name="gasto_description_too_long">La descripción es demasiado larga. El máximo son 120 caracteres.</string>
     <string name="cuaderno_field_date">Fecha</string>
     <string name="cuaderno_missing_date">Falta la fecha.</string>
     <string name="gasto_field_amount">Importe (opcional)</string>
@@ -244,6 +246,8 @@
     <string name="gasto_category_taken">Ya tienes una categoría con ese nombre.</string>
     <string name="gasto_category_too_long">El nombre es demasiado largo.</string>
     <string name="gasto_category_failed">No se ha podido guardar la categoría. Inténtalo otra vez.</string>
+    <string name="gasto_campaign_overlap">Las fechas de esa campaña se solapan con la campaña %1$s. Elige otra campaña.</string>
+    <string name="gasto_campaign_taken">Esa campaña ya existe. Elígela arriba, en la lista de campañas.</string>
     <string name="gasto_add_product">Añadir producto</string>
     <string name="gasto_product_name">Producto</string>
     <string name="gasto_product_quantity">Cantidad</string>
@@ -252,10 +256,14 @@
     <string name="gasto_product_total">Total: %1$s</string>
     <string name="gasto_product_remove">Quitar producto</string>
     <string name="gasto_product_remove_description">Quitar el producto %1$s</string>
+    <string name="gasto_product_name_too_long">El nombre del producto es demasiado largo. El máximo son 60 caracteres.</string>
+    <string name="gasto_product_unit_too_long">La unidad es demasiado larga. El máximo son 20 caracteres.</string>
+    <string name="gasto_product_no_amount">El producto no llega a un céntimo. Sube la cantidad o el precio.</string>
     <string name="gasto_jornales_title">Jornales</string>
     <string name="gasto_jornales_days">Jornales (días)</string>
     <string name="gasto_jornales_price">Precio del jornal</string>
     <string name="gasto_jornales_total">Total de jornales: %1$s</string>
+    <string name="gasto_jornales_no_amount">Los jornales no llegan a un céntimo. Sube los días o el precio.</string>
     <string name="gasto_missing_category">Falta la categoría.</string>
     <string name="gasto_missing_amount">Apunta un importe, un producto o los jornales.</string>
     <string name="gasto_missing_product_name">Falta el nombre del producto.</string>

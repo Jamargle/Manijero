@@ -416,7 +416,9 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
   optional `Importe`, repeatable product rows and a `Jornales` checkbox, and its `Importe total`
   line always equals what a save would store. A refusal names each field under one `Revisa los datos
   marcados.` (`Falta la fecha.`, `Escribe solo números, con coma para los decimales.`, `Ese número es
-  demasiado grande.`), the fixed write failures stay separate from field problems, and money reads
+  demasiado grande.`), a field with a length limit shows it before typing (`Máximo 120 caracteres.`)
+  and names the limit when it refuses, a product or jornales total below one céntimo says which
+  number to raise, the fixed write failures stay separate from field problems, and money reads
   `formatCents` style (`1 234,56 €`, plain-space groups, decimal comma, two decimals). See the
   [gastos contract](docs/specs/land_expenses.md).
 - **Chat:** distinguish the person from the assistant and keep sources, scope, uncertainty, and

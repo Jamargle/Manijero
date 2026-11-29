@@ -138,12 +138,14 @@ internal class GastosController(
     /**
      * Validates the typed values, creates a missing campaign and category in that order, and writes
      * exactly one gasto. A refused or thrown write keeps every value and shows the fixed failure.
+     * Anything a save has already created becomes the form's own choice, so a retry continues from
+     * there instead of asking to create it a second time.
      */
     private fun save() {
         val current = formState ?: return
         val snapshot = readSnapshot()
         if (snapshot == null) {
-            formState = current.copy(showProblems = true, storageFailed = true)
+            formState = current.copy(showProblems = true, storageFailed = true, campaignProblem = null)
             return
         }
         val prepared = current.copy(
@@ -156,31 +158,41 @@ internal class GastosController(
                 showProblems = true,
                 storageFailed = false,
                 categoryFailed = false,
+                campaignProblem = null,
             )
             return
         }
         val choice = prepared.selected
             ?: selectorChoice(prepared.campaigns, prepared.today, prepared.includeNew)
         if (choice == null) {
-            formState = prepared.copy(showProblems = true, storageFailed = true)
+            formState = prepared.copy(showProblems = true, storageFailed = true, campaignProblem = null)
             return
         }
         val newCampaign = choice as? CampaignChoice.New
-        if (newCampaign != null &&
-            campaignFit(
+        if (newCampaign != null) {
+            val fit = campaignFit(
                 campaigns = prepared.campaigns,
                 label = newCampaign.label,
                 start = newCampaign.start,
                 end = newCampaign.end,
-            ) != CampaignFit.Fits
-        ) {
-            formState = prepared.copy(showProblems = true, storageFailed = true)
-            return
+            )
+            if (fit != CampaignFit.Fits) {
+                formState = prepared.copy(
+                    showProblems = true,
+                    storageFailed = false,
+                    campaignProblem = when (fit) {
+                        CampaignFit.LabelTaken -> GastoCampaignProblem.LabelTaken
+                        is CampaignFit.Overlaps -> GastoCampaignProblem.Overlaps(fit.label)
+                        CampaignFit.Fits -> null
+                    },
+                )
+                return
+            }
         }
         val category = prepared.category ?: return
         val newCategoryName = prepared.newCategoryName.trim()
         scope.launch {
-            var working = prepared
+            var working = prepared.copy(campaignProblem = null)
             val campaignId = if (newCampaign == null) {
                 (choice as CampaignChoice.Stored).campaign.id
             } else {
@@ -198,11 +210,17 @@ internal class GastosController(
                     formState = working.copy(showProblems = true, storageFailed = true)
                     return@launch
                 }
-                working = working.copy(campaigns = fresh.campaigns, categories = fresh.categories)
-                fresh.campaigns.firstOrNull { it.label == newCampaign.label }?.id ?: run {
+                val storedCampaign = fresh.campaigns.firstOrNull { it.label == newCampaign.label }
+                if (storedCampaign == null) {
                     formState = working.copy(showProblems = true, storageFailed = true)
                     return@launch
                 }
+                working = working.copy(
+                    campaigns = fresh.campaigns,
+                    categories = fresh.categories,
+                    selected = CampaignChoice.Stored(storedCampaign),
+                )
+                storedCampaign.id
             }
             val categoryId = when (category) {
                 is GastoCategoryChoice.BuiltIn -> category.category.id
@@ -218,16 +236,23 @@ internal class GastosController(
                         formState = working.copy(showProblems = true, storageFailed = true)
                         return@launch
                     }
-                    working = working.copy(campaigns = fresh.campaigns, categories = fresh.categories)
-                    fresh.categories.firstOrNull { it.name == newCategoryName }?.id ?: run {
+                    val storedCategory = fresh.categories.firstOrNull { it.name == newCategoryName }
+                    if (storedCategory == null) {
                         formState = working.copy(showProblems = true, storageFailed = true)
                         return@launch
                     }
+                    working = working.copy(
+                        campaigns = fresh.campaigns,
+                        categories = fresh.categories,
+                        category = GastoCategoryChoice.Custom(storedCategory),
+                        newCategoryName = "",
+                    )
+                    storedCategory.id
                 }
             }
             // Built from the validated values only: the resolved campaign and category ids are
             // passed in, so a category just created does not re-judge its own new name as taken.
-            val draft = prepared.toDraft(campaignId, categoryId)
+            val draft = working.toDraft(campaignId, categoryId)
             val result = caught {
                 if (working.editingId != null) {
                     repository.updateGasto(working.editingId, draft)

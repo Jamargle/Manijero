@@ -88,12 +88,30 @@
 - `./scripts/init.sh --verify` — fast tier, quality gate (fixtures MRR 0.8571, reviewed sample 0.8333, abstention 5/5) and full Android/Desktop tier passed.
 - Rendered check: the 2× form golden on both hosts shows every field plus the stacked `Cancelar`/`Guardar`; the list golden shows `Total de gastos: 1 698,00 €` and `3 apuntes` over newest-first rows. The keyboard journey (form fields, category menu, in-row delete confirmation) is covered by the Desktop interaction tests; no real device, screen-reader, or owner review was run here.
 
+### 2026-11-29 — repair after the validator's `revise`
+
+- D1 — `descriptionProblem` (`TOO_LONG` over 120 trimmed characters) refuses before the write and marks the description field with `La descripción es demasiado larga. El máximo son 120 caracteres.`; the field shows `Máximo 120 caracteres.` as its supporting hint. `GastosStateTest` 14 and `GastosScreenInteractionTest` 12 (120 saved with the limit hint asserted, 121 refused with the hint, the caution and the field marked, `No se ha podido guardar.` absent, still zero gastos; then the same form at 120 saves).
+- D2 — `MAX_PRODUCT_NAME_LENGTH`/`MAX_UNIT_LENGTH` become `TOO_LONG` problems with the limit in the sentence, and a product/jornales pair that rounds to no céntimo becomes `NO_AMOUNT` on the price field; `GastosStateTest` pins 60/61 and 20/21 plus both `0,001 × 0,01` cases, and two interaction tests assert the rendered sentence is present while nothing is stored.
+- D3 — `GastosControllerTest.theListTotalIncludesProductLinesAndJornales` (products + jornales seeded, `totalCents == 18 600`) and `GastosScreenInteractionTest.productsAndJornalesShowTheirExactTotalInTheList` (saved through the form, rendered `Total de gastos: 186,00 €` and `1 apunte`, stored total 18 600). The `it.gasto.amountCents ?: 0L` mutation now fails both.
+- D4 — `GastosScreenshotFixtures.list` is newest-first (3/2/2027, 9/11/2026, 2/4/2026); only the two `gastos_list_light` goldens were re-recorded for it, and the pixel diff changes only the row bands at y 257–602 (0.58 % Desktop, 0.52 % Android) — the total card above and the primary action below are byte-identical.
+- D1 golden side effect: the new description hint reflows the `gastos_form_large_text` capture below y 1078 (Desktop) / 940 (Android), which is why that golden was re-recorded on both hosts too; nothing above the description field changed.
+- O1 — an unreadable store renders only the read-failure callout and `Reintentar`; the selector is not mounted, so `Todavía no hay campañas.` can no longer appear. Pinned by `anUnreadableStoreSaysItCannotOpenInsteadOfClaimingThereAreNoCampaigns` (retry then shows the empty-campaña sentence).
+- O2 — a `LabelTaken`/`Overlaps` campaña fit sets `GastoCampaignProblem` and a Caution callout naming the campaña to choose, never `storageFailed`; `aCampaignThatCannotBeCreatedNamesTheCampaignToChooseInsteadOfRetrying`.
+- O3 — a campaña or category a save has already created becomes the form's own selection, so a retry writes only the gasto; `aRetryAfterACreatedCategoryAndAFailedGastoWriteSucceeds` fails the third write and then saves one gasto, leaving one campaign and one category.
+- Docs — `DESIGN.md` "MVP surface intent" now names the two new refusal families (a length limit shown before typing and named when refusing; a product or jornales total below one céntimo saying which number to raise); the spec copy table, `docs/constraints/cuaderno.md` and `docs/screenshot-regression.md` carry the same rules once each.
+- `./scripts/init.sh --feature land_expenses` — passed all four spec command lines; `GastosControllerTest` 18, `GastosStateTest` 14, `GastosScreenInteractionTest` 12.
+- `./gradlew :shared:verifyScreenshots` — passed: every Desktop and Android capture matched; the only goldens that differ from `HEAD` are the four gasto ones above.
+- `./scripts/init.sh --fast` — passed: 10/10 offline checks; shared host tests 746 passed, 0 failed; backend 3526 passed, 137 skipped.
+- `./scripts/init.sh --verify` — passed: fast tier, quality gate (fixtures MRR 0.8571, reviewed sample 0.8333, abstention 5/5) and full Android/Desktop tier.
+
 ### Implementation deltas vs the plan
 
 - `CuadernoFormScaffold` takes `intro: String` already formatted, because `gastos_intro` carries `%1$s`; `CuadernoListScaffold` models empty/absent with nullable `header`/`rows` so no total renders for an empty list.
 - `GastosController.open(landId, landName)` names the land in the intro and in the empty sentence.
 - `Apunta un importe, un producto o los jornales.` is rendered as the `Importe` field's error after a refused save; the plan listed the key but not its placement.
 - `dismissNotice` was not needed: the next list action already clears the one notice.
+- Repair: `CuadernoFieldProblem` gains `TOO_LONG` and `NO_AMOUNT`, and `GastoFormValidation` gains `descriptionProblem`; the campaña refusal lives in `GastoFormState.campaignProblem` and is rendered inside the caller's `fields`, below the selector, so the shared form scaffold keeps the parameter list the sibling spec pins.
+- Repair: `CuadernoListScaffold` renders the selector only when the store was read, so its signature is unchanged while the unreadable state stops inventing `Todavía no hay campañas.`.
 
 ## Validator checklist
 

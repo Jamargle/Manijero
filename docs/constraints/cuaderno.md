@@ -30,6 +30,9 @@ Durable MUST/MUST NOT rules for the local cuaderno aggregate, its stored units a
 - **MUST NOT**: a category MUST NOT be created on opening, reading, or a refused save. It is written only with an otherwise valid record's save, and it is never deleted; a rename keeps every record pointing at its id. Reason: [`land_expenses`](../specs/land_expenses.md).
 - **MUST**: the viewed campaña MUST stay screen state and MUST NOT be written to the store; the selector only reports the choice. Reason: [`cuaderno_campaign`](../specs/cuaderno_campaign.md) and [`land_expenses`](../specs/land_expenses.md).
 - **MUST NOT**: an absent total MUST NOT render as `0` or `0 €`; an empty record list shows its empty sentence and no total card, and a field with no value reads `Sin datos`. Reason: [`land_expenses`](../specs/land_expenses.md).
+- **MUST**: a value the store would refuse MUST be refused before the write, with that field marked and a sentence naming its limit or the change to make; a screen MUST NOT say `Revisa los datos marcados.` when no field is marked. Reason: [`land_expenses`](../specs/land_expenses.md).
+- **MUST**: a campaña or category a save has already created MUST become that screen's own selection, so a retry writes only the record. Reason: [`land_expenses`](../specs/land_expenses.md).
+- **MUST**: a store that could not be read MUST show only the read failure and its retry, never the "nothing yet" copy of a list it did not read. Reason: [`land_expenses`](../specs/land_expenses.md).
 
 ## Cuaderno logging and locality
 
