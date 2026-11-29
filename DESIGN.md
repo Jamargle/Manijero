@@ -404,7 +404,8 @@ the chat welcome card again, and ends with a `Volver` that returns to where it w
   dates are editable and the label is read-only. The shared campaña selector preselects the campaña
   advised for today, lists every stored campaña newest first with the same label, state and date line,
   shows `Se creará al guardar` only where a record can create it, and keeps the choice in screen
-  state, never on the device. See the [campaña contract](docs/specs/cuaderno_campaign.md).
+  state, never on the device. In the date editor the six fields and `Cancelar`/`Guardar` take one
+  full-width row each from 1.5× text, so a four-digit year never clips. See the [campaña contract](docs/specs/cuaderno_campaign.md).
 - **Chat:** distinguish the person from the assistant and keep sources, scope, uncertainty, and
   recovery actions easy to find. The [chat](docs/specs/chat_screen_refresh.md),
   [response-state](docs/specs/response_states.md), and [source-card](docs/specs/answer_source_cards.md)

@@ -32,7 +32,7 @@
 - No clock anywhere in the client; nothing in `commonMain` may read one, and iOS has no host wiring.
 - No date entry, no date picker, no date formatting helper exists in shared code.
 - No campaign selector, no campaign list, no campaign copy in `strings.xml`.
-- The Terrenos summary card and the per-land cuaderno do not exist yet (`all_lands_summary`, `land_profitability`); the selector therefore ships here mounted by the next features, exercised now by its own preview and screenshot captures.
+- The Terrenos summary card and the per-land cuaderno do not exist yet (`all_lands_summary`, `land_profitability`); the selector therefore ships here mounted by the next features, exercised now only by its own previews and the selector-policy unit tests (`CampaignChoicesTest`), not by a screenshot capture: `CampaignsScreen` is the only campaign surface captured.
 
 ## Decisions taken while planning
 
@@ -89,6 +89,7 @@
 - New tests: `CampaignDatesTest`, `CampaignFitTest`, `CampaignChoicesTest`, `CampaignsStateTest` cover parsing, range order, adjacency, excluding self, advice, selector policy, and pure state; `CampaignsControllerTest` covers open/retry with no writes, incomplete/impossible/order/overlap refusals with the store unchanged, a fitting save that keeps every record and counts the one outside, and a refused write; `CampaignsScreenInteractionTest` covers the row's gating, route and back, saved dates plus count, a named overlap with an unchanged store, and unreadable store with retry; `DesktopCuadernoClockTest` and `AndroidCuadernoClockTest` cover the host day and the UTC/local rollover.
 - Goldens: `shared/src/jvmTest/screenshots/campaigns_light.png` and `shared/src/androidHostTest/screenshots/campaigns_light.png`, both 900×1000 dp; each was opened and reviewed for the three states, the adjusted marker, the out-of-range line, and no clipping. No existing golden changed.
 - Manual Desktop: the offscreen Desktop interaction test boots the real `App` against an in-memory store and exercises `Ajustes` → `Campañas`, save, overlap and retry; a live window was not launched in this session.
+- 2× text, 360 dp: the editor state has a `@Preview(widthDp = 360, fontScale = 2f)` and was rendered offscreen at that size (temporary capture, not committed). It first clipped the four-digit `Año` to `202` and broke `Cancelar`/`Guardar` mid-word; fixed by stacking the date fields and the two actions one per row from 1.5× text, while normal text keeps three fields side by side. The live-window manual once-check in the verification plan is still open, and no golden covers the editor or this state.
 - Beyond the contract: `selectorChoice` is the pure default-policy selector (the spec named five functions), `CampaignSelector` is controlled and falls back to it, and `CampaignsControllerTest` is an extra refusal suite. `App` opens the store from a `LaunchedEffect` on route entry.
 - Copy guard: no `garantiz`, `correct`, `vigente` or `cerrada` in the new keys; every new key is referenced from `commonMain`.
 
