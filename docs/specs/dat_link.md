@@ -103,4 +103,4 @@ Goldens this feature owns, to be re-recorded and opened before committing: `entr
 
 ## Appendix
 
-See [`dat_link.appendix.md`](dat_link.appendix.md) for research, the settled copy and placement decisions with their risks, the plan, evidence, and the validator checklist.
+See [`docs/archive/specs/dat_link.appendix.md`](../archive/specs/dat_link.appendix.md) for research, the settled copy and placement decisions with their risks, the plan, evidence, and the validator checklist.
