@@ -1,10 +1,12 @@
 # Validation: `land_expenses`
 
-**Verdict: revise** — 2026-11-29, revalidation of repair `f98cea5` (base `aff806f`), worktree
-`cuaderno-campana`. Every first-pass finding (D1–D4, O1–O3) is closed and every gate passes; one
-durable count the contract requires is still stale (D5). No product code changed; this record is the
-only file written. [Contract](../specs/land_expenses.md) ·
-[appendix](../specs/land_expenses.appendix.md) `Feature evidence`.
+**Verdict: accept** — 2026-11-29. Revalidation of repair `f98cea5` (base `aff806f`) found every
+first-pass finding (D1–D4, O1–O3) closed and every gate passing; D5 was the only item left open and it
+was corrected in `fb8b04e` (both durable counts now read 108 screenshot baselines, 58 Desktop / 50
+Android, where that commit wrote the then-true 96 = 52/44). No product code changed in this pass; this
+record is the only file written. Feature status is `accepted` in `feature_list.json`.
+[Contract](../specs/land_expenses.md) ·
+[appendix](../archive/specs/land_expenses.appendix.md) `Feature evidence`.
 
 ## Closed findings (independently re-checked)
 
@@ -32,6 +34,11 @@ only file written. [Contract](../specs/land_expenses.md) ·
   the campaña with `storageFailed` false; pinned for `Overlaps`. **O3.** A campaña/category a save
   created becomes the form's own selection, so the retry writes one gasto, one campaña, one category
   (`aRetryAfterACreatedCategoryAndAFailedGastoWriteSucceeds`).
+- **D5 (was low).** The durable baseline count is right: `docs/progress/known-limitations.md:39` and
+  the `PROGRESS.md` digest both say `The 108 screenshot baselines (58 Desktop, 50 Android)`, and those
+  totals match the PNGs on disk (58 `shared/src/jvmTest/screenshots`, 50
+  `shared/src/androidHostTest/screenshots`) and both rows of `docs/screenshot-regression.md`. Fixed in
+  `fb8b04e`; the later features that added captures kept the two texts in step.
 
 ## Checks rerun (this session)
 
@@ -39,22 +46,16 @@ only file written. [Contract](../specs/land_expenses.md) ·
   (GastosStateTest 14, GastosControllerTest 18, GastosScreenInteractionTest 12).
 - `./scripts/init.sh --feature land_expenses` — passed.
 - `--rerun-tasks :shared:verifyScreenshots` — 46 tasks executed, all captures matched; 52 Desktop /
-  44 Android PNGs on disk, matching `docs/screenshot-regression.md`.
+  44 Android PNGs on disk (the count at that commit), matching `docs/screenshot-regression.md`.
 - `./scripts/init.sh --fast` — 10/10 offline checks; backend 3526 passed, 137 skipped (no backend change).
 - `./scripts/init.sh --verify` — fast tier, quality gate (MRR 0.8571; reviewed sample 0.8333;
   abstention 5/5) and the full Android/Desktop tier passed.
 - No store, model, format, codec, selector copy, Gradle, backend or contract file changed;
   `PROGRESS.md`, `docs/progress/` and `feature_list.json` untouched.
-
-## D5 — low: the durable baseline count still says 92 (50 Desktop, 42 Android)
-
-`docs/progress/known-limitations.md:39` and the `PROGRESS.md:133` digest say 92 (50/42), while the
-disk and `docs/screenshot-regression.md` say 52 Desktop + 44 Android. The contract's Durable
-Documentation Impact required this count to gain the four new captures, and `known-limitations.md`
-asks for the item and its digest to be updated when a limit changes; the owner is told to trust this
-text before any evidence claim. **Required change:** `known-limitations.md:39` →
-`The 96 screenshot baselines (52 Desktop, 44 Android)`; `PROGRESS.md:133` → `The 96 screenshot
-baselines`; nothing else. **Verification:** those two greps; no rebuild.
+- Docs-only recheck: `--rerun-tasks :shared:verifyDesktopScreenshots --tests GastosScreenshotsTest`
+  and `:shared:verifyAndroidScreenshots --tests GastosAndroidScreenshotsTest` — all four
+  `land_expenses` goldens PASSED on both hosts (no full `verifyScreenshots` run: no UI, layout or
+  test input changed in this pass).
 
 ## Honest limits
 
