@@ -141,4 +141,4 @@ UI involved: yes. `Gastos` list and `Añadir/Cambiar el gasto` form, plus the cu
 
 ## Appendix
 
-See [`land_expenses.appendix.md`](land_expenses.appendix.md) for research, plan, evidence, and the validator checklist.
+See [`docs/archive/specs/land_expenses.appendix.md`](../archive/specs/land_expenses.appendix.md) on 2026-11-29 to keep this contract short.
