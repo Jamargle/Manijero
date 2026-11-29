@@ -423,9 +423,12 @@ is not a coverage section and adds no destination. See the [DAT contract](docs/s
   `Todavía no ha empezado`, the `Del 1/3/2026 al 28/2/2027` line, `Fechas cambiadas` when its dates
   differ from the March default, and a counted line for its records dated outside the range; only the
   dates are editable and the label is read-only. The shared campaña selector preselects the campaña
-  advised for today, lists every stored campaña newest first with the same label, state and date line,
+  advised for today (the one containing today, else the newest stored by label, else today's March
+  draft), lists every stored campaña newest first with the same label, state and date line,
   shows `Se creará al guardar` only where a record can create it, and keeps the choice in screen
-  state, never on the device. In the date editor the six fields and `Cancelar`/`Guardar` take one
+  state, never on the device. A new `Aceituna entregada` form opens on today's date and `Vuelo`, and
+  a new `Gastos` or `Dinero recibido` form opens on today's date; an edit shows only stored values.
+  In the date editor the six fields and `Cancelar`/`Guardar` take one
   full-width row each from 1.5× text, so a four-digit year never clips. See the [campaña contract](docs/specs/cuaderno_campaign.md).
   Each Cuaderno card ends with `Cuaderno de este terreno` and its plain entry buttons in a
   `FlowRow` — `Resumen` first, then `Aceituna entregada`, `Dinero recibido`, `Gastos`, each named

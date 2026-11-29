@@ -34,6 +34,13 @@
 
 ## Feature evidence
 
+- `./scripts/init.sh --feature cuaderno_form_defaults`: focused jvmTest block and `:shared:verifyScreenshots` passed.
+- `./scripts/init.sh --fast`: all 10 checks passed.
+- Label pairs: newest-wins `2025/2026` + `2027/2028` (none contains 29/11/2026, either insertion order); containing-wins `2026/2027` (contains today) + `2027/2028`.
+- Goldens: no re-record needed; `verifyScreenshots` stays green, so no frame moved (screenshot tests fill their own values).
+- Tests moved: `SameLabel` cases replaced by `Newest`; date-missing assertions now clear the prefilled date; the missing-origin interaction test now asserts `Vuelo` stays selected; new interaction test `aNewDeliveryOpensOnTodayAndVueloSoOnlyTheKilosAreTyped`.
+- Not run: `--verify` (no Android/Desktop surface or packaging change beyond commonMain state defaults).
+
 ## Validator checklist
 
 - [ ] No `SameLabel` branch survives in code, doc comment, or test.

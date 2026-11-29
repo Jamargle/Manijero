@@ -41,10 +41,11 @@ class EntregasStateTest {
     )
 
     @Test
-    fun aNewFormAssumesNoOriginAndNoCampaignIsCreated() {
+    fun aNewFormOpensOnTodayAndVueloAndNoCampaignIsCreated() {
         val form = form()
 
-        assertNull(form.origin, "an origin is never assumed")
+        assertEquals(EntregaOrigin.VUELO, form.origin)
+        assertEquals(Triple("29", "11", "2026"), Triple(form.day, form.month, form.year))
         assertNull(form.editingId)
         assertEquals(CampaignChoice.Stored(campaign()), form.selected)
         assertEquals(campaignCreationChoice(today), form.includeNew)
@@ -92,10 +93,13 @@ class EntregasStateTest {
 
     @Test
     fun everyDateProblemIsNamedWithoutLosingTheValues() {
-        assertEquals(RecordDateProblem.MISSING, form().validation().dateProblem)
+        assertEquals(
+            RecordDateProblem.MISSING,
+            form().copy(day = "", month = "", year = "").validation().dateProblem,
+        )
         assertEquals(
             RecordDateProblem.INCOMPLETE,
-            form().copy(day = "3").validation().dateProblem,
+            form().copy(day = "3", month = "", year = "").validation().dateProblem,
         )
         assertEquals(
             RecordDateProblem.IMPOSSIBLE,

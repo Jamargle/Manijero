@@ -100,6 +100,9 @@ internal data class IngresoFormState(
             campaigns = campaigns,
             selected = selected,
             includeNew = campaignCreationChoice(today),
+            day = today.day.toString(),
+            month = today.month.toString(),
+            year = today.year.toString(),
         )
 
         /** Every stored value prefilled exactly, so an edit changes only what the person changes. */

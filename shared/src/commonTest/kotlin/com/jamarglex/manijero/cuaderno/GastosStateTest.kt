@@ -346,14 +346,14 @@ class GastosStateTest {
     }
 
     @Test
-    fun aNewFormOffersTheMarchCampaignAndStartsBlank() {
+    fun aNewFormOffersTheMarchCampaignAndStartsOnToday() {
         val new = form(selected = null)
 
         assertNotNull(new.includeNew)
         assertEquals("2026/2027", new.includeNew?.label)
-        assertEquals("", new.day)
-        assertEquals("", new.month)
-        assertEquals("", new.year)
+        assertEquals("29", new.day)
+        assertEquals("11", new.month)
+        assertEquals("2026", new.year)
         assertNull(new.category)
         assertEquals("", new.amount)
         assertEquals(1, new.productLines.size)

@@ -217,21 +217,21 @@ sealed interface CampaignAdvice {
     /** A stored campaña whose adjusted dates contain today. */
     data class Containing(val campaign: Campaña) : CampaignAdvice
 
-    /** A stored campaña labelled like the March campaña today belongs to. */
-    data class SameLabel(val campaign: Campaña) : CampaignAdvice
+    /** No stored campaña contains today; this is the stored one with the greatest label. */
+    data class Newest(val campaign: Campaña) : CampaignAdvice
 
-    /** No stored campaña matches; these are the March defaults for today. Nothing is created. */
+    /** Nothing is stored; these are the March defaults for today. Nothing is created. */
     data class Suggested(val label: String, val start: CuadernoDate, val end: CuadernoDate) : CampaignAdvice
 }
 
 /**
  * The campaña to suggest for [today], pure over [campaigns]: a stored campaña that contains today,
- * else a stored one with today's March label, else the March draft. It never creates a campaña and
- * never moves a record.
+ * else the stored one with the greatest label (compared as text, never by dates or insertion
+ * order), else today's March draft. It never creates a campaña and never moves a record.
  */
 fun adviseCampaign(campaigns: List<Campaña>, today: CuadernoDate): CampaignAdvice {
     campaigns.firstOrNull { today in it.start..it.end }?.let { return CampaignAdvice.Containing(it) }
+    campaigns.maxByOrNull { it.label }?.let { return CampaignAdvice.Newest(it) }
     val label = CampaignLabel.forDate(today)
-    campaigns.firstOrNull { it.label == label.text }?.let { return CampaignAdvice.SameLabel(it) }
     return CampaignAdvice.Suggested(label.text, label.defaultStart, label.defaultEnd)
 }

@@ -34,14 +34,14 @@ class IngresosStateTest {
     )
 
     @Test
-    fun aNewFormStartsWithTheViewedCampaignAndNoValues() {
+    fun aNewFormStartsWithTheViewedCampaignAndTodayAndNoAmount() {
         val form = form()
 
         assertEquals(CampaignChoice.Stored(campaign()), form.selected)
         assertEquals(campaignCreationChoice(today), form.includeNew)
         assertNull(form.editingId)
         assertEquals("", form.amount)
-        assertEquals("", form.day)
+        assertEquals(Triple("29", "11", "2026"), Triple(form.day, form.month, form.year))
     }
 
     @Test
@@ -83,7 +83,7 @@ class IngresosStateTest {
 
     @Test
     fun everyDateProblemIsNamedAndTheTypedAmountStays() {
-        val missing = form().copy(amount = "500").validation()
+        val missing = form().copy(amount = "500", day = "", month = "", year = "").validation()
         assertEquals(RecordDateProblem.MISSING, missing.dateProblem)
         assertFalse(missing.isValid)
 

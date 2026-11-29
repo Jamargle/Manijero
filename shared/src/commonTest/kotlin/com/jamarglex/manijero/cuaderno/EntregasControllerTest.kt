@@ -232,6 +232,7 @@ class EntregasControllerTest {
         controller.open("land-1", "El Llano")
         controller.onAction(EntregasAction.StartAdd)
         controller.onFormAction(EntregaFormAction.DayChanged("3"))
+        controller.onFormAction(EntregaFormAction.MonthChanged(""))
         controller.onFormAction(EntregaFormAction.WeightChanged("1234,5"))
         controller.onFormAction(EntregaFormAction.Save)
         advanceUntilIdle()

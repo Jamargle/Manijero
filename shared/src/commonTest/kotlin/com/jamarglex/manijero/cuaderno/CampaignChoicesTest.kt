@@ -47,9 +47,26 @@ class CampaignChoicesTest {
     }
 
     @Test
-    fun a_campaign_with_todays_march_label_wins_over_a_new_one() {
+    fun a_stored_campaign_wins_over_a_new_one() {
         val stored = campaign("a", "2026/2027")
         assertEquals(CampaignChoice.Stored(stored), advisedChoice(listOf(stored), today))
+    }
+
+    @Test
+    fun the_newest_label_wins_when_none_contains_today_whatever_the_insertion_order() {
+        val older = campaign("a", "2025/2026")
+        val newer = campaign("b", "2027/2028")
+        assertEquals(CampaignChoice.Stored(newer), advisedChoice(listOf(older, newer), today))
+        assertEquals(CampaignChoice.Stored(newer), advisedChoice(listOf(newer, older), today))
+        assertEquals(CampaignChoice.Stored(newer), selectorChoice(listOf(newer, older), today))
+    }
+
+    @Test
+    fun a_campaign_containing_today_wins_over_a_newer_label() {
+        val running = campaign("a", "2026/2027")
+        val next = campaign("b", "2027/2028")
+        assertEquals(CampaignChoice.Stored(running), advisedChoice(listOf(next, running), today))
+        assertEquals(CampaignChoice.Stored(running), selectorChoice(listOf(next, running), today))
     }
 
     @Test
