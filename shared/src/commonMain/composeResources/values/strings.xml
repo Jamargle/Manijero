@@ -123,9 +123,9 @@
     <string name="land_list_remove_description">Quitar el terreno «%1$s»</string>
     <string name="land_list_removed_link">Terrenos eliminados</string>
     <string name="land_backup_title">Copia en un archivo</string>
-    <string name="land_backup_description">Guarda todos tus terrenos, también los eliminados, en un archivo. Con ese archivo puedes recuperarlos en otro móvil o en un ordenador Mac, sin cuenta y sin internet.</string>
+    <string name="land_backup_description">Guarda todos tus terrenos, también los eliminados, y todo tu cuaderno (campañas, gastos, aceituna entregada y dinero recibido) en un archivo. Con ese archivo puedes recuperarlo todo en otro móvil o en un ordenador Mac, sin cuenta y sin internet.</string>
     <string name="land_backup_warning_title">El archivo no está protegido</string>
-    <string name="land_backup_warning_body">El archivo no tiene contraseña ni cifrado. Quien lo abra puede leer los nombres, las zonas, las notas y los demás datos de tus terrenos. Guárdalo en un sitio de confianza. Tú decides dónde está y cuántas copias haces: la app no puede borrar los archivos que guardes fuera de ella.</string>
+    <string name="land_backup_warning_body">El archivo no tiene contraseña ni cifrado. Quien lo abra puede leer los nombres, las zonas y las notas de tus terrenos, y también los importes de dinero y los kilos de aceituna de tu cuaderno. Guárdalo en un sitio de confianza. Tú decides dónde está y cuántas copias haces: la app no puede borrar los archivos que guardes fuera de ella.</string>
     <string name="land_backup_export_title">Guardar una copia</string>
     <string name="land_backup_export_action">Guardar copia en un archivo</string>
     <string name="land_backup_import_title">Recuperar desde un archivo</string>
@@ -136,10 +136,17 @@
     <string name="land_backup_preview_active">Terrenos: %1$d</string>
     <string name="land_backup_preview_removed">Terrenos eliminados: %1$d</string>
     <string name="land_backup_preview_none">Ninguno.</string>
+    <string name="land_backup_preview_campaigns">Campañas: %1$d</string>
+    <string name="land_backup_preview_gastos">Gastos: %1$d</string>
+    <string name="land_backup_preview_entregas">Aceituna entregada: %1$d</string>
+    <string name="land_backup_preview_ingresos">Dinero recibido: %1$d</string>
+    <string name="land_backup_preview_no_cuaderno">Este archivo no trae el cuaderno: solo tiene terrenos. Los apuntes de este dispositivo no se tocan.</string>
     <string name="land_backup_preview_replace_title">Se sustituirá todo lo que tienes ahora</string>
-    <string name="land_backup_preview_replace_body">Ahora en este dispositivo hay %1$d en Mis terrenos y %2$d en Terrenos eliminados. Si sigues, todos se sustituirán por los del archivo; no se mezclan. Antes guardo una copia automática de lo que tienes ahora en este dispositivo.</string>
-    <string name="land_backup_preview_old_copy">El archivo puede devolver terrenos que borraste para siempre después de guardarlo, porque tiene lo que había en ese momento.</string>
+    <string name="land_backup_preview_replace_body">Ahora en este dispositivo hay %1$d en Mis terrenos, %2$d en Terrenos eliminados, %3$d campañas y %4$d apuntes. Si sigues, todo se sustituirá por lo del archivo; no se mezcla. Antes guardo una copia automática de lo que tienes ahora en este dispositivo.</string>
+    <string name="land_backup_preview_replace_body_lands_only">Ahora en este dispositivo hay %1$d en Mis terrenos y %2$d en Terrenos eliminados. Si sigues, todos se sustituirán por los del archivo; no se mezclan. El cuaderno de este dispositivo no se toca. Antes guardo una copia automática de lo que tienes ahora en este dispositivo.</string>
+    <string name="land_backup_preview_old_copy">El archivo puede devolver terrenos y apuntes que borraste para siempre después de guardarlo, porque tiene lo que había en ese momento.</string>
     <string name="land_backup_replace_action">Sustituir todos mis terrenos</string>
+    <string name="land_backup_replace_action_cuaderno">Sustituir mis terrenos y mi cuaderno</string>
     <string name="land_backup_cancel">Cancelar</string>
     <string name="land_backup_back">Volver</string>
     <string name="land_backup_exported">Copia guardada. Recuerda que el archivo no está protegido: guárdalo en un sitio de confianza.</string>
@@ -151,7 +158,10 @@
     <string name="land_backup_unsupported_version">Esta copia es de otra versión de Manijero que esta app no sabe leer. Actualiza la app e inténtalo otra vez. No se ha cambiado nada.</string>
     <string name="land_backup_damaged">El archivo está incompleto, dañado o modificado. No se ha cambiado nada.</string>
     <string name="land_backup_invalid_content">El archivo tiene datos que no cuadran, por ejemplo un terreno repetido o sin zona. No se ha cambiado nada.</string>
-    <string name="land_backup_restored">Tus terrenos se han recuperado desde el archivo.</string>
+    <string name="land_backup_restored">Tus terrenos y tu cuaderno se han recuperado desde el archivo.</string>
+    <string name="land_backup_restored_lands_only">Tus terrenos se han recuperado desde el archivo. El cuaderno de este dispositivo no se ha tocado.</string>
+    <string name="land_backup_cuaderno_restore_failed">Tus terrenos son los del archivo, pero el cuaderno no se ha podido sustituir: sigue el que tenías en este dispositivo. Si eliges el mismo archivo otra vez, se termina la recuperación.</string>
+    <string name="land_backup_cuaderno_unreadable">No se ha podido leer el cuaderno de este dispositivo, así que no se ha cambiado nada: ni el cuaderno ni los terrenos.</string>
     <string name="land_backup_restore_failed">No se han podido sustituir los terrenos. Siguen los que tenías. Puedes intentarlo otra vez.</string>
 
     <string name="campaigns_intro">Cada campaña va de marzo a febrero. Puedes cambiar sus fechas cuando quieras.</string>

@@ -1,5 +1,8 @@
 package com.jamarglex.manijero.lands
 
+import com.jamarglex.manijero.cuaderno.CuadernoBackup
+import com.jamarglex.manijero.cuaderno.CuadernoBackupCounts
+
 /** The one message the backup screen shows after an action, so copy and tests can tell them apart. */
 enum class LandBackupNotice {
     EXPORTED,
@@ -12,18 +15,29 @@ enum class LandBackupNotice {
     DAMAGED,
     INVALID_CONTENT,
     RESTORED,
+    RESTORED_LANDS_ONLY,
+    CUADERNO_RESTORE_FAILED,
+    CUADERNO_UNREADABLE,
     RESTORE_FAILED,
 }
 
 /**
  * A fully validated backup waiting for the person's replace-all decision, with the counts it would
  * replace. Nothing has been written while a preview is on screen.
+ *
+ * [cuaderno] is what the file carries, or `null` for a `version: 1` file that has only lands;
+ * [currentCuaderno] is what this device holds now, `null` when the file does not replace it.
  */
 data class LandBackupPreview(
     val backup: LandSnapshot,
     val currentActiveCount: Int,
     val currentRemovedCount: Int,
-)
+    val cuaderno: CuadernoBackup? = null,
+    val currentCuaderno: CuadernoBackupCounts? = null,
+) {
+    /** `true` when confirming replaces the cuaderno as well as both land lists. */
+    val replacesCuaderno: Boolean get() = cuaderno != null
+}
 
 /**
  * Pure state for the `Copia en un archivo` screen. [working] is true while a picker or a write is in
@@ -49,8 +63,11 @@ sealed interface LandBackupAction {
     /** A valid file was read and is waiting for confirmation. */
     data class PreviewReady(val preview: LandBackupPreview) : LandBackupAction
 
-    /** The backup replaced both lists: the preview closes and the success is confirmed. */
+    /** Both stores hold the file now: the preview closes and the success is confirmed. */
     data object Restored : LandBackupAction
+
+    /** The file had no cuaderno, so only both land lists were replaced. */
+    data object RestoredLandsOnly : LandBackupAction
 
     /** The person declined the replacement; nothing was written. */
     data object PreviewDismissed : LandBackupAction
@@ -64,6 +81,7 @@ fun LandBackupState.reduce(action: LandBackupAction): LandBackupState = when (ac
     is LandBackupAction.Finished -> copy(working = false, notice = action.notice)
     is LandBackupAction.PreviewReady -> LandBackupState(preview = action.preview)
     LandBackupAction.Restored -> LandBackupState(notice = LandBackupNotice.RESTORED)
+    LandBackupAction.RestoredLandsOnly -> LandBackupState(notice = LandBackupNotice.RESTORED_LANDS_ONLY)
     LandBackupAction.PreviewDismissed -> LandBackupState()
     LandBackupAction.Reset -> LandBackupState()
 }

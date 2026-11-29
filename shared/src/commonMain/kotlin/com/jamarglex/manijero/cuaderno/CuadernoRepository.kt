@@ -29,6 +29,18 @@ enum class CuadernoPurgeResult {
     StorageFailed,
 }
 
+/** What [CuadernoRepository.replaceAll] did. Only [Replaced] means the store now holds the file. */
+enum class CuadernoReplaceResult {
+    /** A pre-restore copy was kept and the primary now holds exactly the file's records. */
+    Replaced,
+
+    /** The current store could not be read, so it was not overwritten. */
+    CurrentUnreadable,
+
+    /** The device refused a write; the primary aggregate still holds the previous cuaderno. */
+    StorageFailed,
+}
+
 /**
  * The local cuaderno store: one aggregate of campañas, custom categories, gastos, entregas, and
  * ingresos, grouped by campaña.
@@ -241,6 +253,78 @@ class CuadernoRepository(
             CuadernoPurgeResult.Done
         } else {
             CuadernoPurgeResult.Pending
+        }
+    }
+
+    /**
+     * Replaces the whole cuaderno with a validated portable file: the cuaderno half of a confirmed
+     * restore. Nothing is merged; every current record is replaced, in the file's order.
+     *
+     * [fileLandIds] is every land id the file names (its land lists and its cuaderno records). The
+     * durable purge marker is narrowed to the ids it holds that the file mentions nowhere, so a
+     * restored record is never hidden while an id the file does not mention stays purged.
+     *
+     * The order is: read the current aggregate ([CurrentUnreadable] when it cannot be read), read the
+     * marker ([StorageFailed] when it cannot be read), keep one same-device pre-restore copy, write
+     * the narrowed marker, write the primary, then rewrite the retained copies and clear the marker
+     * only when they are clean. A refused write after the marker was written restores that marker
+     * best-effort and reports [StorageFailed]; the primary then still holds the previous cuaderno.
+     */
+    fun replaceAll(replacement: CuadernoSnapshot, fileLandIds: Set<String>): CuadernoReplaceResult {
+        val current = try {
+            readSnapshot()
+        } catch (_: Exception) {
+            // The read may have failed on the aggregate or on the marker it filters by; a marker we
+            // cannot read is a storage failure, anything else is an aggregate we must not overwrite.
+            return if (runCatching { purgedIds() }.isFailure) {
+                CuadernoReplaceResult.StorageFailed
+            } else {
+                CuadernoReplaceResult.CurrentUnreadable
+            }
+        }
+        val marked = try {
+            purgedIds()
+        } catch (_: Exception) {
+            return CuadernoReplaceResult.StorageFailed
+        }
+        val copies = automaticSnapshots
+        try {
+            copies?.writeSnapshot(CuadernoSnapshotFormat.wrap(CuadernoStoreFormat.encode(current)))
+        } catch (_: Exception) {
+            return CuadernoReplaceResult.StorageFailed
+        }
+        val nextMarker = marked - fileLandIds
+        try {
+            // Written even when empty: clearing before the copies are rewritten would claim a
+            // cleanliness they do not have yet.
+            copies?.writePurgeMarker(CuadernoPurgeMarkerFormat.encode(nextMarker))
+        } catch (_: Exception) {
+            restoreMarker(marked)
+            return CuadernoReplaceResult.StorageFailed
+        }
+        val restored = replacement.withoutLands(nextMarker)
+        try {
+            storage.write(CuadernoStoreFormat.encode(restored))
+        } catch (_: Exception) {
+            restoreMarker(marked)
+            return CuadernoReplaceResult.StorageFailed
+        }
+        val clean = runCatching {
+            if (copies == null) return@runCatching true
+            // The restored state becomes the newest copy, so a later recovery never opens the
+            // pre-restore cuaderno by surprise, and every retained copy is rewritten without the
+            // land ids the marker still holds.
+            copies.writeSnapshot(CuadernoSnapshotFormat.wrap(CuadernoStoreFormat.encode(restored)))
+            sanitizeSnapshots(nextMarker)
+        }.getOrDefault(false)
+        if (clean) runCatching { copies?.writePurgeMarker(null) }
+        return CuadernoReplaceResult.Replaced
+    }
+
+    /** Best-effort return of the marker to what it held before a refused restore wrote anything. */
+    private fun restoreMarker(ids: Set<String>) {
+        runCatching {
+            automaticSnapshots?.writePurgeMarker(CuadernoPurgeMarkerFormat.encode(ids).ifEmpty { null })
         }
     }
 

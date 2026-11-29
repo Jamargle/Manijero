@@ -77,7 +77,7 @@ class DesktopLandBackupFilesTest {
             LandBackupOpenResult.Failed,
             DesktopLandBackupFiles(ScriptedChooser(openSource = binary), Dispatchers.Unconfined).open(),
         )
-        val huge = directory.resolve("grande.json").also { it.writeBytes(ByteArray(MAX_LAND_BACKUP_BYTES + 10) { 32 }) }
+        val huge = directory.resolve("grande.json").also { it.writeBytes(ByteArray(MAX_BACKUP_BYTES + 10) { 32 }) }
         assertEquals(
             LandBackupOpenResult.TooLarge,
             DesktopLandBackupFiles(ScriptedChooser(openSource = huge), Dispatchers.Unconfined).open(),

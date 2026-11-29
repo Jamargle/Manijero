@@ -77,7 +77,7 @@ class AndroidLandBackupFilesTest {
     fun open_maps_oversized_unreadable_and_non_text_documents() = runTest {
         assertEquals(
             LandBackupOpenResult.TooLarge,
-            openingFiles(MemoryDocuments(input = ByteArray(MAX_LAND_BACKUP_BYTES + 10) { 32 })).open(),
+            openingFiles(MemoryDocuments(input = ByteArray(MAX_BACKUP_BYTES + 10) { 32 })).open(),
         )
         assertEquals(LandBackupOpenResult.Failed, openingFiles(MemoryDocuments(input = null)).open())
         assertEquals(LandBackupOpenResult.Failed, openingFiles(MemoryDocuments(failReads = true)).open())

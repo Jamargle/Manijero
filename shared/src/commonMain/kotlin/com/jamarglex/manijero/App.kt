@@ -307,9 +307,10 @@ fun App(
         }
     }
 
-    // The portable backup flow. After a confirmed restore both lists are re-read, so `Mis terrenos`
-    // and `Terrenos eliminados` show the restored data on `Volver`.
-    val landBackup = remember(landRepository, landBackupFiles, scope) {
+    // The portable backup flow: the lands and, when the host has a cuaderno store, the whole cuaderno.
+    // After a confirmed restore both land lists are re-read, so `Mis terrenos` and `Terrenos eliminados`
+    // show the restored data on `Volver`; the cuaderno screens read their store when opened.
+    val landBackup = remember(landRepository, landBackupFiles, cuadernoRepository, scope) {
         val repository = landRepository
         val files = landBackupFiles
         if (repository != null && files != null) {
@@ -317,6 +318,7 @@ fun App(
                 repository = repository,
                 files = files,
                 scope = scope,
+                cuadernoRepository = cuadernoRepository,
                 onRestored = {
                     readLands()
                     readRemovedLands()

@@ -99,9 +99,9 @@ class AndroidLandBackupFiles(
     }
 }
 
-/** Reads at most [MAX_LAND_BACKUP_BYTES] + 1 bytes (minSdk 29 has no `readNBytes`). */
+/** Reads at most [MAX_BACKUP_BYTES] + 1 bytes (minSdk 29 has no `readNBytes`). */
 private fun InputStream.readBoundedBackup(): ByteArray {
-    val limit = MAX_LAND_BACKUP_BYTES + 1
+    val limit = MAX_BACKUP_BYTES + 1
     val output = java.io.ByteArrayOutputStream()
     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
     while (output.size() < limit) {

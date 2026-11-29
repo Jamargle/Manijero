@@ -13,6 +13,9 @@ internal class MemoryCuadernoStorage : CuadernoStorage, CuadernoSnapshotStorage 
     var copyWrites: Int = 0
     var refusePrimaryWrite: Boolean = false
     var refuseCopyWrite: Boolean = false
+
+    /** Refuses only [replaceSnapshots], so a restore can add a copy and still fail to sanitize. */
+    var refuseCopyRewrite: Boolean = false
     var refuseMarkerWrite: Boolean = false
 
     /**
@@ -45,7 +48,7 @@ internal class MemoryCuadernoStorage : CuadernoStorage, CuadernoSnapshotStorage 
     }
 
     override fun replaceSnapshots(values: List<String>) {
-        if (refuseCopyWrite) error("The device refused the cuaderno copies")
+        if (refuseCopyWrite || refuseCopyRewrite) error("The device refused the cuaderno copies")
         copies.clear()
         copies += values.take(MAX_AUTOMATIC_CUADERNO_SNAPSHOTS)
         copyWrites++

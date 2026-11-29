@@ -12,7 +12,7 @@ interface LandBackupFiles {
     /** Asks the person where to save [contents] (suggesting [suggestedFileName]) and writes it there. */
     suspend fun save(suggestedFileName: String, contents: String): LandBackupSaveResult
 
-    /** Asks the person for a file and reads it, bounded by [MAX_LAND_BACKUP_BYTES]. */
+    /** Asks the person for a file and reads it, bounded by [MAX_BACKUP_BYTES]. */
     suspend fun open(): LandBackupOpenResult
 }
 
@@ -34,7 +34,7 @@ sealed interface LandBackupOpenResult {
     /** The person closed the picker without choosing a file. */
     data object Cancelled : LandBackupOpenResult
 
-    /** The chosen file is larger than [MAX_LAND_BACKUP_BYTES]; it was not read into memory. */
+    /** The chosen file is larger than [MAX_BACKUP_BYTES]; it was not read into memory. */
     data object TooLarge : LandBackupOpenResult
 
     /** The chosen file could not be read, or it is not UTF-8 text. */
@@ -43,11 +43,11 @@ sealed interface LandBackupOpenResult {
 
 /**
  * Maps the bytes a picker adapter read to an open result. [bytes] holds at most
- * [MAX_LAND_BACKUP_BYTES] + 1 bytes, so an adapter can stop reading as soon as the limit is passed.
+ * [MAX_BACKUP_BYTES] + 1 bytes, so an adapter can stop reading as soon as the limit is passed.
  * Invalid UTF-8 is refused instead of being silently replaced.
  */
 fun landBackupOpenResultFromBytes(bytes: ByteArray): LandBackupOpenResult {
-    if (bytes.size > MAX_LAND_BACKUP_BYTES) return LandBackupOpenResult.TooLarge
+    if (bytes.size > MAX_BACKUP_BYTES) return LandBackupOpenResult.TooLarge
     return runCatching { bytes.decodeToString(throwOnInvalidSequence = true) }
         .fold(
             onSuccess = { LandBackupOpenResult.Opened(it) },
