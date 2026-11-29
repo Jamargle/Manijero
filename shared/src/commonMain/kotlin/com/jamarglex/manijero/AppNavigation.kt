@@ -2,15 +2,29 @@ package com.jamarglex.manijero
 
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.add_land_title
+import manijero.shared.generated.resources.all_lands_title
 import manijero.shared.generated.resources.connection_title
 import manijero.shared.generated.resources.coverage_title
 import manijero.shared.generated.resources.edit_land_title
+import manijero.shared.generated.resources.entregas_add_title
+import manijero.shared.generated.resources.entregas_edit_title
+import manijero.shared.generated.resources.entregas_title
+import manijero.shared.generated.resources.gastos_add_title
+import manijero.shared.generated.resources.gastos_edit_title
+import manijero.shared.generated.resources.gastos_title
+import manijero.shared.generated.resources.general_gastos_add_title
+import manijero.shared.generated.resources.general_gastos_edit_title
+import manijero.shared.generated.resources.ingresos_add_title
+import manijero.shared.generated.resources.ingresos_edit_title
+import manijero.shared.generated.resources.ingresos_title
 import manijero.shared.generated.resources.inspector_title
 import manijero.shared.generated.resources.land_backup_title
 import manijero.shared.generated.resources.permanently_delete_land_title
 import manijero.shared.generated.resources.privacy_title
 import manijero.shared.generated.resources.remove_land_title
 import manijero.shared.generated.resources.removed_lands_title
+import manijero.shared.generated.resources.resumen_title
+import manijero.shared.generated.resources.settings_campaigns_title
 import org.jetbrains.compose.resources.StringResource
 
 /**
@@ -36,6 +50,48 @@ internal enum class AppDestination {
     PermanentlyDeleteLand,
     LandBackup,
     Privacy,
+
+    /** The `Campañas` detail route under `Ajustes`: the cuaderno's campañas and their dates. */
+    Campaigns,
+
+    /** One land's `Resumen`, opened first from the cuaderno block on its card: a read-only total. */
+    Resumen,
+
+    /** One land's `Aceituna entregada` list, opened from the cuaderno block on its card. */
+    Entregas,
+
+    /** The `Apuntar una entrega` form under that land's list. */
+    AddEntrega,
+
+    /** The `Cambiar la entrega` form under that land's list. */
+    EditEntrega,
+
+    /** One land's `Dinero recibido` list, opened from the cuaderno block on its card. */
+    Ingresos,
+
+    /** The `Apuntar dinero recibido` form under that land's list. */
+    AddIngreso,
+
+    /** The `Cambiar el dinero recibido` form under that land's list. */
+    EditIngreso,
+
+    /** One land's `Gastos` list, opened from the cuaderno block on its card. */
+    Gastos,
+
+    /** The `Añadir un gasto` form under that land's list. */
+    AddGasto,
+
+    /** The `Cambiar el gasto` form under that land's list. */
+    EditGasto,
+
+    /** The all-lands `Cuaderno` detail, opened from the card at the top of `Mis terrenos`. */
+    AllLandsDetail,
+
+    /** The `Añadir un gasto general` form under the all-lands detail: a gasto with no land. */
+    AddGeneralGasto,
+
+    /** The `Cambiar el gasto general` form under the all-lands detail. */
+    EditGeneralGasto,
 
     /** The `Ajustes` tab: links to `Ayuda` and to `Copia en un archivo`. */
     Settings,
@@ -92,10 +148,24 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
         AppDestination.RemoveLand,
         AppDestination.RemovedLands,
         AppDestination.PermanentlyDeleteLand,
+        AppDestination.Resumen,
+        AppDestination.Entregas,
+        AppDestination.AddEntrega,
+        AppDestination.EditEntrega,
+        AppDestination.Ingresos,
+        AppDestination.AddIngreso,
+        AppDestination.EditIngreso,
+        AppDestination.Gastos,
+        AppDestination.AddGasto,
+        AppDestination.EditGasto,
+        AppDestination.AllLandsDetail,
+        AppDestination.AddGeneralGasto,
+        AppDestination.EditGeneralGasto,
         -> AppSection.Lands
 
         AppDestination.Settings,
         AppDestination.LandBackup,
+        AppDestination.Campaigns,
         AppDestination.Coverage,
         AppDestination.Connection,
         -> AppSection.Settings
@@ -139,6 +209,20 @@ internal fun screenTitleResource(destination: AppDestination): StringResource? =
     AppDestination.RemovedLands -> Res.string.removed_lands_title
     AppDestination.PermanentlyDeleteLand -> Res.string.permanently_delete_land_title
     AppDestination.LandBackup -> Res.string.land_backup_title
+    AppDestination.Campaigns -> Res.string.settings_campaigns_title
+    AppDestination.Resumen -> Res.string.resumen_title
+    AppDestination.Entregas -> Res.string.entregas_title
+    AppDestination.AddEntrega -> Res.string.entregas_add_title
+    AppDestination.EditEntrega -> Res.string.entregas_edit_title
+    AppDestination.Ingresos -> Res.string.ingresos_title
+    AppDestination.AddIngreso -> Res.string.ingresos_add_title
+    AppDestination.EditIngreso -> Res.string.ingresos_edit_title
+    AppDestination.Gastos -> Res.string.gastos_title
+    AppDestination.AddGasto -> Res.string.gastos_add_title
+    AppDestination.EditGasto -> Res.string.gastos_edit_title
+    AppDestination.AllLandsDetail -> Res.string.all_lands_title
+    AppDestination.AddGeneralGasto -> Res.string.general_gastos_add_title
+    AppDestination.EditGeneralGasto -> Res.string.general_gastos_edit_title
     AppDestination.Privacy -> Res.string.privacy_title
     AppDestination.Coverage -> Res.string.coverage_title
     AppDestination.Connection -> Res.string.connection_title
@@ -179,7 +263,28 @@ internal fun backTarget(
     -> AppDestination.LandList
 
     AppDestination.RemovedLands -> AppDestination.LandList
+    AppDestination.Resumen,
+    AppDestination.Entregas,
+    AppDestination.Ingresos,
+    AppDestination.Gastos,
+    AppDestination.AllLandsDetail,
+    -> AppDestination.LandList
+
+    AppDestination.AddEntrega,
+    AppDestination.EditEntrega,
+    -> AppDestination.Entregas
+
+    AppDestination.AddIngreso,
+    AppDestination.EditIngreso,
+    -> AppDestination.Ingresos
+    AppDestination.AddGasto,
+    AppDestination.EditGasto,
+    -> AppDestination.Gastos
+    AppDestination.AddGeneralGasto,
+    AppDestination.EditGeneralGasto,
+    -> AppDestination.AllLandsDetail
     AppDestination.LandBackup -> AppDestination.Settings
+    AppDestination.Campaigns -> AppDestination.Settings
     AppDestination.PermanentlyDeleteLand -> AppDestination.RemovedLands
 
     AppDestination.Settings -> {

@@ -16,6 +16,17 @@ Use these terms consistently across product and engineering documents. This is a
 | Land search | Text-only local filter of the saved lands over name, zone, municipality, variety (or custom `Otra` text), water regime and production method; never measures, ids, notes or timestamps, and it neither ranks nor reorders |
 | Water regime | Whether a land is dryland, irrigated, mixed, or not yet known |
 | Production method | Whether production is conventional, organic, mixed, or not yet known |
+| Campaña | The agricultural year the cuaderno groups records by; by default March to March, with its dates adjustable per campaña |
+| Cuaderno | The per-land record of expenses, olive deliveries, and money received, with its campaña totals |
+| Gasto | One dated expense under one category, on the whole operation (general) or with its land, optionally carrying a direct amount, product lines, and jornales; at least one of those must exist |
+| Gasto general | An expense that belongs to no single land, such as shared machinery, tracks, or repairs; it counts only in the all-lands totals |
+| Jornal | One person-day of work; its cost is the number of jornales times the price of one jornal |
+| Entrega | One delivery of olives recorded with its weight in kg and its vuelo or suelo origin |
+| Vuelo / Suelo | Olives picked from the tree (vuelo) versus collected from the ground (suelo) |
+| Prueba (rendimiento) | The oil yield the cooperative reports as a percentage of oil per kg of olives; unknown until it arrives and never estimated by the app |
+| Litros de aceite | The oil equivalent of an entrega: weight times rendimiento; absent while the prueba is pending |
+| Ingreso | One amount of money received for a land's olives in a campaña; recorded separately from entregas, and several are allowed |
+| Rentabilidad | An estimate only: total income minus total expenses in euros, always shown beside both totals |
 | PAC | Common Agricultural Policy of the European Union |
 | PEPAC | Spain's Strategic Plan for the PAC |
 | Solicitud única | Annual application that combines direct aid and other PAC aid |
@@ -55,7 +66,7 @@ Use these terms consistently across product and engineering documents. This is a
 
 ## Scope markers
 
-- **In MVP:** grounded AI chat, source display, abstention, basic multiple-land create/read/update/delete, land-aware clarification, Android and Desktop, local land storage, usability validation.
-- **Out of MVP:** iOS release, account/cloud sync, shared ownership, precise parcel mapping, full farm/business management, document/photo upload, aid calculations, voice input, and unreviewed autonomous content ingestion.
+- **In MVP:** grounded AI chat, source display, abstention, basic multiple-land create/read/update/delete, land-aware clarification, Android and Desktop, local land storage, the per-land cuaderno (expenses, olive deliveries with la prueba, money received, and estimated profitability per campaña, plus all-lands totals and general expenses), usability validation.
+- **Out of MVP:** iOS release, account/cloud sync, shared ownership, precise parcel mapping, invoicing, VAT, payroll, and bank integration beyond the cuaderno, the assistant answering from cuaderno figures, issuing a DAT, document/photo upload, PAC aid calculations, voice input, and unreviewed autonomous content ingestion. The app may only *open* the official DAT tool; it never creates, signs, or validates a DAT.
 
-Last reviewed: 2026-10-25
+Last reviewed: 2026-11-28

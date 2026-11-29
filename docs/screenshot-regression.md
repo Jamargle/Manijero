@@ -4,8 +4,8 @@ Two screenshot suites cover the shared Compose UI in `shared/src/commonMain`:
 
 | Platform | Renderer | Goldens | Captures |
 |---|---|---|---|
-| Desktop | Compose Desktop on the JVM target | `shared/src/jvmTest/screenshots/` | 11 chat captures (idle light and at 360×800, answered dark and at 360×800, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light and at 360×800 with 2× text) + 2 inspector captures + 10 lands states (list light and empty dark, each at 900×1200 and 360×800, plus search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and 360×800) + board in 2 appearances + component gallery in 4 configurations + app shell in 4 configurations + dedicated coverage/privacy screens in 2 appearances each at 900 dp and 4 configurations each at 360×800 (1× and 2× text) = 46 |
-| Android | Compose UI rendered by Robolectric on the JVM (no emulator/device) | `shared/src/androidHostTest/screenshots/` | 8 chat captures at 360×800 dp (idle light, answered dark, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light) + 1 inspector capture + 8 lands states (list light and empty dark at 360×800, search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and at 360×800) + board at 900×1200 dp in 2 appearances + component gallery in 4 configurations + app shell in 4 configurations + dedicated coverage/privacy screens in 2 appearances each at 900 dp and 4 configurations each at 360×800 (1× and 2× text) = 39 |
+| Desktop | Compose Desktop on the JVM target | `shared/src/jvmTest/screenshots/` | 12 chat captures (idle light and at 360×800, saving-on at 360×800, answered dark and at 360×800, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light and at 360×800 with 2× text) + 2 inspector captures + 10 lands states (list light and empty dark, each at 900×1200 and 360×800, plus search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and 360×800) + 1 campañas list capture at 900×1000 + 2 gastos captures (list at 900×1000 dp; form at 360 dp with 2× text and a tall viewport) + 2 entregas captures (list with one pending prueba at 900×1000 dp; form at 360 dp with 2× text and a tall viewport) + 2 resumen captures (populated at 900×1000 dp; 360 dp with 2× text) + 2 board appearances + 4 gallery configurations + 6 app-shell configurations + 7 coverage frames (including the welcome link) + 6 privacy frames + 2 all-lands detail captures (at 900×1000 dp; 360 dp with 2× text) = 58 |
+| Android | Compose UI rendered by Robolectric on the JVM (no emulator/device) | `shared/src/androidHostTest/screenshots/` | 8 chat captures at 360×800 dp (idle light, answered dark, abstention dark, feedback sent dark, answered and abstention inspect links, clarification light, welcome light) + 1 inspector capture + 8 lands states (list light and empty dark at 360×800, search no results and one match at 900×1000, plus the recovered-store callout light and dark at 900×1200 and at 360×800) + 1 campañas list capture at 900×1000 + 2 gastos captures (list at 900×1000 dp; form at 360 dp with 2× text and a tall viewport) + 2 entregas captures (list with one pending prueba at 900×1000 dp; form at 360 dp with 2× text and a tall viewport) + 2 resumen captures (populated at 900×1000 dp; 360 dp with 2× text) + board at 900×1200 dp in 2 appearances + 4 gallery configurations + 6 app-shell configurations + 6 coverage frames + 6 privacy frames + 2 all-lands detail captures (at 900×1000 dp; 360 dp with 2× text) = 50 |
 
 The land-screen refresh changes the populated-list row treatment; if its list or filtered-list
 captures differ, only those land captures may be recorded after visual inspection. Shell and chat
@@ -24,6 +24,71 @@ shows the new row in its accepted place. The phone-width answered frames (Deskto
 above the row, and the Android `chat_feedback_sent_dark` frame ends above the confirmation line, so
 those captures stay as they were; the Desktop sent capture shows the confirmation. No other golden
 changed.
+
+`cuaderno_campaign` adds one `campaigns_light` capture per host at 900×1000 dp: the three plain states
+(`En curso`, `Terminada`, `Todavía no ha empezado`), the `Fechas cambiadas` marker and the counted
+out-of-range line in one frame. The selector and the screen's empty, unreadable, editor, refused-range
+and saved states stay preview-covered. No existing golden changed.
+
+`land_expenses` adds `gastos_list_light` at 900×1000 dp and `gastos_form_large_text` at 360 dp with 2×
+text on both hosts; the form viewport is taller than a phone on purpose so every field and the stacked
+`Cancelar`/`Guardar` pair fit in one frame. The populated land-list captures changed by intent —
+Desktop `land_list_light`, `land_list_search_filtered`, `land_list_recovery_light` and
+`land_list_recovery_dark`, Android `land_list_search_filtered`, `land_list_recovery_light` and
+`land_list_recovery_dark` — because each saved card gained `Cuaderno de este terreno` and its
+`Gastos` button; each was opened after recording. The Android `land_list_light` phone frame ends above
+the block, so it did not change. No other golden changed.
+
+The `land_expenses` repair re-recorded four captures, each opened after recording. Desktop and Android
+`gastos_list_light` changed only because the fixture is now newest-first, the order the controller
+renders: the pixel diff touches only the two swapped rows (y 257–602), so the total card above and the
+primary action below are identical. Desktop and Android `gastos_form_large_text` changed because the
+description field now shows its `Máximo 120 caracteres.` hint, which reflows everything below it
+(y ≥ 1078 Desktop, y ≥ 940 Android); nothing above the description field moved. No land, chat, or
+other golden changed.
+
+`land_entregas_income` adds `entregas_list_light` at 900×1000 dp — kilos, the partial litres clause
+and the one-tap `Completar la prueba` with a known-prueba and a pending row — and
+`entregas_form_large_text` at 360 dp with 2× text on both hosts; the form viewport is taller than a
+phone so the stacked origin cards and the `Cancelar`/`Guardar` pair fit in one frame. The populated
+land-list captures changed by intent — Desktop `land_list_light`, `land_list_search_filtered`,
+`land_list_recovery_light` and `land_list_recovery_dark`, Android `land_list_search_filtered`,
+`land_list_recovery_light` and `land_list_recovery_dark` — because each saved card's cuaderno block
+now also offers `Aceituna entregada` and `Dinero recibido`; each was opened after recording, and the
+phone-width frames still end above the block. The money screen and the empty, dark and refused states
+stay preview-covered. No other golden changed.
+
+`land_profitability` adds `resumen_light` at 900×1000 dp and `resumen_large_text` at 360 dp with 2×
+text on both hosts: one card with `Gastos` → `Ingresos` → `Rentabilidad estimada`, the estimate
+sentence and the standing general-gastos line, at the wide and at the reflowing frame. The populated
+land-list captures changed by intent — Desktop `land_list_light`, `land_list_search_filtered`,
+`land_list_recovery_light` and `land_list_recovery_dark`, Android `land_list_search_filtered`,
+`land_list_recovery_light` and `land_list_recovery_dark` — because each saved card's cuaderno block
+now also offers `Resumen` first; each was opened after recording, and the only changed pixels on each
+are that one 48 dp button row (Desktop y 644/632/832–879 depending on the capture, Android y
+632/832–879), so nothing above or below it moved. The phone-width frames still end above the block,
+and the empty, negative, only-one-side and unreadable states stay preview-covered. No other golden
+changed.
+
+Repair 2026-11-29: the two resumen captures on each host were re-recorded alone because the screen's
+first line now names its land (`Aquí ves lo que has gastado y lo que has ingresado en El Llano.`).
+At 900×1000 dp the selector and card are identical and only move down 40 px; at 360 dp with 2× text
+the intro takes four lines on Desktop and three on Android, and the card's own wrapping is unchanged
+(`Ingresos: 1` / `450,00 €` on Desktop, the orphaned `€` after `550,00` on Android), with the shorter
+visible part ending inside the card or the general-gastos line because the screen scrolls. No
+land-list capture moved and the totals stay 56 Desktop / 48 Android.
+
+`all_lands_summary` adds `all_lands_detail_light` at 900×1000 dp and `all_lands_detail_large_text` at 360×800 dp with 2× text on both hosts, and both show the shared selector, the three all-lands figures and the estimate sentence. The 900×1000 pair also carries `Por terreno` with its note and the breakdown rows (a saved land, a second saved land, a `Terreno quitado` land and `Otros terrenos`). In the 360×800 2× pair the rows stay below the fold on both hosts, and only the Android frame reaches the `Por terreno` heading and the first lines of its note at the bottom edge. The general section is below the fold of both frames. The empty, general-only and unreadable states stay preview-covered, and the general section is covered by the interaction tests. The land-list captures changed by intent — Desktop `land_list_light`, `land_list_empty_dark`, `land_list_light_phone`, `land_list_empty_dark_phone`, `land_list_recovery_light`, `land_list_recovery_dark`, `land_list_recovery_light_phone`, `land_list_recovery_dark_phone`, `land_list_search_filtered`, `land_list_search_no_results`; Android `land_list_light`, `land_list_empty_dark`, `land_list_recovery_light`, `land_list_recovery_dark`, `land_list_recovery_light_phone`, `land_list_recovery_dark_phone`, `land_list_search_filtered`, `land_list_search_no_results` — because the `Cuaderno de todos tus terrenos` card (heading, selector, three figures, estimate sentence and its own 48 dp `Ver el desglose por terreno` button) is now inserted between the description and the rest of the screen. Each was opened after recording: the card and its button row are the only new content, and every element below it renders exactly as before, only shifted down by the card's height. The `app_shell_*` captures did not change. Totals are now 58 Desktop / 50 Android.
+
+`dat_link` adds the `El DAT de la aceituna` card to `Aceituna entregada` and `Ayuda`, so seven
+goldens changed by intent: Desktop `entregas_list_light`, `coverage_light`, `coverage_dark` and
+`coverage_welcome_link_light`, and Android `entregas_list_light`, `coverage_light` and
+`coverage_dark`. Each was opened after recording, and the changed pixels stay inside the card's band
+— Desktop entregas y 684–907, Desktop coverage y 932–1155 (`coverage_welcome_link_light` reaches
+y 1202 because its `Ver bienvenida` link moves down with the card), Android entregas y 684–907,
+Android coverage y 908–1131 — so nothing above the card changed. The 360×800 coverage frames and
+`app_shell_help_compact_up_light` on both hosts end above the card and did not change. Totals stay 58
+Desktop / 50 Android.
 
 The app scenes are the same on both platforms and use the shared, code-owned fixtures in
 `shared/src/commonTest/kotlin/com/jamarglex/manijero/screenshots/ScreenshotFixtures.kt`: chat idle

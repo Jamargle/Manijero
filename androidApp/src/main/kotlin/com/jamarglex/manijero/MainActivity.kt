@@ -16,6 +16,9 @@ import com.jamarglex.manijero.platform.androidAskBaseUrl
 import com.jamarglex.manijero.chat.KtorAnswerService
 import com.jamarglex.manijero.chat.PilotToken
 import com.jamarglex.manijero.connection.ConnectionTools
+import com.jamarglex.manijero.cuaderno.AndroidCuadernoClock
+import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.SharedPreferencesCuadernoStorage
 import com.jamarglex.manijero.lands.AndroidLandBackupFiles
 import com.jamarglex.manijero.lands.ContentResolverBackupDocuments
 import com.jamarglex.manijero.lands.LandRepository
@@ -53,6 +56,13 @@ class MainActivity : ComponentActivity() {
     private val landRepository by lazy {
         LandRepository(SharedPreferencesLandStorage(applicationContext))
     }
+    // The cuaderno has its own private preferences file, so the land store and its migration or
+    // backup can never touch it.
+    private val cuadernoRepository by lazy {
+        CuadernoRepository(SharedPreferencesCuadernoStorage(applicationContext))
+    }
+    // The device's local day, used only by the `Campañas` dates; shared code never reads a clock.
+    private val cuadernoClock by lazy { AndroidCuadernoClock() }
 
     // The portable land backup goes through the system document picker: the person chooses where
     // the file lives, and no storage permission is requested. Any file type can be picked because a
@@ -84,7 +94,16 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            App(landRepository, answerService, landBackupFiles, connectionTools, welcomeNotice, improvementConsent)
+            App(
+                landRepository,
+                answerService,
+                landBackupFiles,
+                connectionTools,
+                welcomeNotice,
+                improvementConsent,
+                cuadernoRepository,
+                cuadernoClock,
+            )
         }
     }
 

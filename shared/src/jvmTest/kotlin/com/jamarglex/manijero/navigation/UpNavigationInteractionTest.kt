@@ -33,7 +33,8 @@ class UpNavigationInteractionTest {
             // in the content), and the tab bar is gone.
             onNodeWithText("Qué puedes preguntar").assertExists()
             onAllNodesWithText("Qué puedes preguntar").assertCountEquals(1)
-            onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(3)
+            // The top-bar title plus the topics, help and DAT section headings.
+            onAllNodes(SemanticsMatcher.keyIsDefined(SemanticsProperties.Heading)).assertCountEquals(4)
             onNodeWithText("Asistente").assertDoesNotExist()
             onNodeWithText("Ajustes").assertDoesNotExist()
             onNodeWithContentDescription("Volver").assertHeightIsAtLeast(48.dp).performClick()

@@ -1,7 +1,10 @@
 package com.jamarglex.manijero.lands
 
+import com.jamarglex.manijero.cuaderno.CuadernoBackup
+import com.jamarglex.manijero.cuaderno.CuadernoBackupFormat
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.intOrNull
@@ -9,71 +12,90 @@ import kotlinx.serialization.json.intOrNull
 /**
  * The largest portable backup file the app reads or writes, in UTF-8 bytes.
  *
- * A complete land record is well under a kilobyte, so this leaves room for tens of thousands of
- * lands while refusing to load an unrelated large file (a photo, a video) into memory. The exporter
- * refuses to write a file above this size, so the app never produces a file it would then reject.
+ * A complete record — a land or an apunte — is well under a kilobyte, so this leaves room for tens of
+ * thousands of records while refusing to load an unrelated large file (a photo, a video) into memory.
+ * The exporter refuses to write a file above this size, so the app never produces a file it would
+ * then reject.
  */
-const val MAX_LAND_BACKUP_BYTES: Int = 4 * 1024 * 1024
+const val MAX_BACKUP_BYTES: Int = 8 * 1024 * 1024
 
 /** The file name the save dialog suggests. The person can change it and its location. */
-const val LAND_BACKUP_SUGGESTED_FILE_NAME: String = "manijero-terrenos.json"
+const val LAND_BACKUP_SUGGESTED_FILE_NAME: String = "manijero-copia.json"
 
 /** Why a file was not accepted as a backup. Every case leaves the store and its copies untouched. */
 enum class LandBackupProblem {
-    /** The file is larger than [MAX_LAND_BACKUP_BYTES]. */
+    /** The file is larger than [MAX_BACKUP_BYTES]. */
     TOO_LARGE,
 
-    /** The file is not a Manijero land backup at all (another document, a photo, random text). */
+    /** The file is not a Manijero backup at all (another document, a photo, random text). */
     NOT_A_BACKUP,
 
     /** The file is a Manijero backup of a format version this app does not read. */
     UNSUPPORTED_VERSION,
 
-    /** The file claims to be a backup but is truncated, malformed, or fails its integrity check. */
+    /** The file claims to be a backup but is truncated, malformed, or fails an integrity check. */
     DAMAGED,
 
-    /** The file is well formed but its records break a land rule (a repeated id, a blank zone…). */
+    /** The file is well formed but a record breaks a stored rule (a repeated id, a blank zone…). */
     INVALID_CONTENT,
 }
 
-/** The outcome of reading one candidate backup file: the complete aggregate, or why it was refused. */
+/**
+ * The outcome of reading one candidate backup file: the complete aggregates, or why it was refused.
+ *
+ * [Valid.cuaderno] is `null` for a `version: 1` file, which carries lands only; the preview says so
+ * and a restore of it never touches the cuaderno.
+ */
 sealed interface LandBackupDecodeResult {
-    data class Valid(val snapshot: LandSnapshot) : LandBackupDecodeResult
+    data class Valid(
+        val snapshot: LandSnapshot,
+        val cuaderno: CuadernoBackup? = null,
+    ) : LandBackupDecodeResult
 
     data class Invalid(val problem: LandBackupProblem) : LandBackupDecodeResult
 }
 
 /**
- * The portable land backup: one plaintext JSON file that Android and Desktop both write and read.
+ * The portable backup: one plaintext JSON file that Android and Desktop both write and read, holding
+ * the lands **and** the whole cuaderno.
  *
- * This is the **external** contract, deliberately separate from the private `land-store-v2` codec
- * ([LandStoreFormat]): the private store may change shape without breaking files people already keep.
+ * This is the **external** contract, deliberately separate from the private `land-store-v2` and
+ * `cuaderno-store-v1` codecs: the private stores may change shape without breaking files people keep.
  *
  * ```json
  * {
  *   "format": "manijero-land-backup",
- *   "version": 1,
- *   "checksum": "fnv1a64:<hex>",
- *   "lands": {
- *     "active":  [ { "id": "…", "name": "…", "zone": "…", "waterRegime": "DRYLAND", … } ],
- *     "removed": [ { "land": { … }, "removedAtEpochMillis": 0 } ]
- *   }
+ *   "version": 2,
+ *   "checksum": "fnv1a64:<hex over lands>",
+ *   "lands": { "active": [ … ], "removed": [ … ] },
+ *   "cuaderno": { "campaigns": [ … ], "categories": [ … ], "gastos": [ … ], … },
+ *   "cuadernoChecksum": "fnv1a64:<hex over cuaderno>"
  * }
  * ```
  *
- * - Only land data is written: no chat history, request log, device identifier, account, or service
- *   data. An absent optional value is omitted, never written as zero or as an empty string.
- * - `checksum` is FNV-1a 64 over the compact canonical JSON of `lands`, so it ignores whitespace and
- *   escaping differences but catches a truncated or altered record list.
+ * - Only land and cuaderno data is written: no chat history, request log, device identifier, account,
+ *   or service data. An absent optional value is omitted, never written as zero or as an empty string.
+ * - `checksum` is FNV-1a 64 over the compact canonical JSON of `lands`, byte-for-byte the `version: 1`
+ *   definition, so a file without a cuaderno is exactly what the earlier exporter wrote.
+ *   `cuadernoChecksum` is the same over the compact canonical JSON of `cuaderno`, so damage in either
+ *   section is reported on its own and a file is never half-imported.
  * - [decode] validates the **whole** file before anything else may look at it: size, format marker,
- *   version, strict shape (unknown or missing keys are refused), checksum, every record value, and
- *   ids unique across both lists. It returns the aggregate only when every record is valid.
- * - Record values follow the rules every stored land already satisfies, so any file this exporter
- *   wrote from a readable store is accepted back unchanged.
+ *   version, strict shape (unknown or missing keys are refused), both checksums, every record value,
+ *   and ids unique across all five cuaderno lists. It returns the aggregates only when every record
+ *   is valid.
+ * - The cuaderno section stays opaque here: it is validated by
+ *   [com.jamarglex.manijero.cuaderno.CuadernoBackup], so this file never reads a gasto, entrega,
+ *   campaña, or category field.
  */
 object LandBackupFormat {
     const val FORMAT: String = "manijero-land-backup"
-    const val VERSION: Int = 1
+
+    /** The version this app writes, holding both the lands and the cuaderno. */
+    const val VERSION: Int = 2
+
+    /** The earlier version, which holds lands only and keeps restoring exactly as before. */
+    const val LANDS_ONLY_VERSION: Int = 1
+
     private const val CHECKSUM_PREFIX = "fnv1a64:"
     private const val BYTE_ORDER_MARK = '﻿'
 
@@ -96,25 +118,46 @@ object LandBackupFormat {
         allowSpecialFloatingPointValues = false
     }
 
-    /** The complete backup file for [snapshot], active and removed lands in their stored order. */
-    fun encode(snapshot: LandSnapshot): String = encodeFile(snapshot.toPortable())
+    /**
+     * A file that carries lands only (`version: 1`), which is what a host with no cuaderno store
+     * exports and what every earlier export already is.
+     */
+    fun encode(snapshot: LandSnapshot): String =
+        encodeFile(snapshot.toPortable(), version = LANDS_ONLY_VERSION)
 
-    /** Writes [lands] as a file with a correct checksum; tests use it to build well-formed edge cases. */
-    internal fun encodeFile(lands: PortableLands, version: Int = VERSION): String {
+    /** The complete backup file for both stores, active and removed lands in their stored order. */
+    fun encode(snapshot: LandSnapshot, cuaderno: CuadernoBackup): String =
+        encodeFile(snapshot.toPortable(), cuaderno, version = VERSION)
+
+    /**
+     * Writes [lands] (and [cuaderno] when given) as a file with correct checksums; tests use it to
+     * build well-formed edge cases.
+     */
+    internal fun encodeFile(
+        lands: PortableLands,
+        cuaderno: CuadernoBackup? = null,
+        version: Int = LANDS_ONLY_VERSION,
+    ): String {
         val file = PortableLandBackupFile(
             format = FORMAT,
             version = version,
             checksum = checksumOf(lands),
             lands = lands,
+            cuaderno = cuaderno?.let { canonicalJson.encodeToJsonElement(CuadernoBackup.serializer(), it) },
+            cuadernoChecksum = cuaderno?.let { checksumOfCuaderno(canonicalCuaderno(it)) },
         )
         return fileJson.encodeToString(PortableLandBackupFile.serializer(), file) + "\n"
     }
 
     internal fun portable(snapshot: LandSnapshot): PortableLands = snapshot.toPortable()
 
+    /** The checksum a file must carry for the cuaderno [element] it holds; tests build edge cases. */
+    internal fun cuadernoChecksumOf(element: JsonElement): String =
+        checksumOfCuaderno(canonicalJson.encodeToString(JsonElement.serializer(), element))
+
     /** Reads one candidate file completely; nothing is returned unless the whole file is valid. */
     fun decode(text: String): LandBackupDecodeResult {
-        if (text.length > MAX_LAND_BACKUP_BYTES) return invalid(LandBackupProblem.TOO_LARGE)
+        if (text.length > MAX_BACKUP_BYTES) return invalid(LandBackupProblem.TOO_LARGE)
         val content = text.removePrefix(BYTE_ORDER_MARK.toString())
         val element = runCatching { strictJson.parseToJsonElement(content) }.getOrNull()
             ?: return invalid(
@@ -127,24 +170,67 @@ object LandBackupFormat {
         }
         val version = (header["version"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
             ?: return invalid(LandBackupProblem.DAMAGED)
-        if (version != VERSION) return invalid(LandBackupProblem.UNSUPPORTED_VERSION)
+        if (version != VERSION && version != LANDS_ONLY_VERSION) {
+            return invalid(LandBackupProblem.UNSUPPORTED_VERSION)
+        }
+        return if (version == LANDS_ONLY_VERSION) decodeLandsOnly(element) else decodeBoth(element)
+    }
 
+    private fun decodeLandsOnly(element: JsonElement): LandBackupDecodeResult {
+        // Unknown keys are refused, so a `version: 1` file that also carries a cuaderno is damaged.
+        val file = runCatching {
+            strictJson.decodeFromJsonElement(PortableLandsOnlyBackupFile.serializer(), element)
+        }.getOrNull() ?: return invalid(LandBackupProblem.DAMAGED)
+        if (file.checksum != checksumOf(file.lands)) return invalid(LandBackupProblem.DAMAGED)
+        val snapshot = file.lands.toSnapshotOrNull() ?: return invalid(LandBackupProblem.INVALID_CONTENT)
+        if (!hasUniqueIds(snapshot)) return invalid(LandBackupProblem.INVALID_CONTENT)
+        return LandBackupDecodeResult.Valid(snapshot, cuaderno = null)
+    }
+
+    private fun decodeBoth(element: JsonElement): LandBackupDecodeResult {
         val file = runCatching {
             strictJson.decodeFromJsonElement(PortableLandBackupFile.serializer(), element)
         }.getOrNull() ?: return invalid(LandBackupProblem.DAMAGED)
         if (file.checksum != checksumOf(file.lands)) return invalid(LandBackupProblem.DAMAGED)
-
+        // Both keys are written by this app and their absence half-imports a file, so either one
+        // missing is damage rather than an older shape.
+        val cuadernoElement = file.cuaderno ?: return invalid(LandBackupProblem.DAMAGED)
+        val cuadernoChecksum = file.cuadernoChecksum ?: return invalid(LandBackupProblem.DAMAGED)
+        if (cuadernoChecksum != cuadernoChecksumOf(cuadernoElement)) {
+            return invalid(LandBackupProblem.DAMAGED)
+        }
+        val cuaderno = CuadernoBackupFormat.fromJson(cuadernoElement)
+            ?: return invalid(LandBackupProblem.INVALID_CONTENT)
+        if (cuaderno.toSnapshotOrNull() == null) return invalid(LandBackupProblem.INVALID_CONTENT)
         val snapshot = file.lands.toSnapshotOrNull() ?: return invalid(LandBackupProblem.INVALID_CONTENT)
-        val ids = snapshot.active.map { it.id } + snapshot.removed.map { it.land.id }
-        if (ids.size != ids.toSet().size) return invalid(LandBackupProblem.INVALID_CONTENT)
-        return LandBackupDecodeResult.Valid(snapshot)
+        if (!hasUniqueIds(snapshot)) return invalid(LandBackupProblem.INVALID_CONTENT)
+        return LandBackupDecodeResult.Valid(snapshot, cuaderno)
     }
 
     private fun checksumOf(lands: PortableLands): String =
         CHECKSUM_PREFIX + fnv1a64Hex(canonicalJson.encodeToString(PortableLands.serializer(), lands))
 
+    private fun canonicalCuaderno(cuaderno: CuadernoBackup): String =
+        canonicalJson.encodeToString(CuadernoBackup.serializer(), cuaderno)
+
+    private fun checksumOfCuaderno(canonicalCuaderno: String): String =
+        CHECKSUM_PREFIX + fnv1a64Hex(canonicalCuaderno)
+
+    private fun hasUniqueIds(snapshot: LandSnapshot): Boolean {
+        val ids = snapshot.active.map { it.id } + snapshot.removed.map { it.land.id }
+        return ids.size == ids.toSet().size
+    }
+
     private fun invalid(problem: LandBackupProblem) = LandBackupDecodeResult.Invalid(problem)
 }
+
+@Serializable
+internal data class PortableLandsOnlyBackupFile(
+    val format: String,
+    val version: Int,
+    val checksum: String,
+    val lands: PortableLands,
+)
 
 @Serializable
 internal data class PortableLandBackupFile(
@@ -152,6 +238,8 @@ internal data class PortableLandBackupFile(
     val version: Int,
     val checksum: String,
     val lands: PortableLands,
+    val cuaderno: JsonElement? = null,
+    val cuadernoChecksum: String? = null,
 )
 
 @Serializable

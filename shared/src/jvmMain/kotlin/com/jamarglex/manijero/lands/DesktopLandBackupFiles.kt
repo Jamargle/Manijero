@@ -42,7 +42,7 @@ class AwtBackupFileChooser(private val owner: Frame? = null) : DesktopBackupFile
 /**
  * Desktop [LandBackupFiles]: the person picks the location with [chooser]; the file is written whole
  * to a temporary sibling and moved into place, so a failed write never leaves half a backup. Reading
- * stops after [MAX_LAND_BACKUP_BYTES] + 1 bytes. File work runs on [ioDispatcher]; nothing else is
+ * stops after [MAX_BACKUP_BYTES] + 1 bytes. File work runs on [ioDispatcher]; nothing else is
  * kept, copied, or sent anywhere.
  */
 class DesktopLandBackupFiles(
@@ -97,5 +97,5 @@ class DesktopLandBackupFiles(
     }
 }
 
-/** Reads at most [MAX_LAND_BACKUP_BYTES] + 1 bytes, enough to tell an oversized file apart. */
-internal fun readBounded(input: InputStream): ByteArray = input.readNBytes(MAX_LAND_BACKUP_BYTES + 1)
+/** Reads at most [MAX_BACKUP_BYTES] + 1 bytes, enough to tell an oversized file apart. */
+internal fun readBounded(input: InputStream): ByteArray = input.readNBytes(MAX_BACKUP_BYTES + 1)

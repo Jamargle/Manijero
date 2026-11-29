@@ -1,8 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
   Android 12+ data extraction rules: neither cloud backup nor device-to-device transfer may carry
-  the land aggregate or its automatic copies. The app's privacy notice promises no copy on the
-  internet or on another device. `manijero_lands.xml` holds the lands.
+  the land or cuaderno aggregates or their automatic copies. The app's privacy notice promises no
+  copy on the internet or on another device. `manijero_lands.xml` holds the lands and
+  `manijero_cuaderno.xml` holds the cuaderno (campañas, gastos, entregas, ingresos).
   `manijero_improvement_consent.xml` (the `Ayúdanos a mejorar` choice) is excluded too, so a
   restored or transferred device never starts with retention on without the person choosing it. Guarded by AndroidBackupExclusionGuardTest.
 -->
@@ -13,12 +14,18 @@
             path="manijero_lands.xml" />
         <exclude
             domain="sharedpref"
+            path="manijero_cuaderno.xml" />
+        <exclude
+            domain="sharedpref"
             path="manijero_improvement_consent.xml" />
     </cloud-backup>
     <device-transfer>
         <exclude
             domain="sharedpref"
             path="manijero_lands.xml" />
+        <exclude
+            domain="sharedpref"
+            path="manijero_cuaderno.xml" />
         <exclude
             domain="sharedpref"
             path="manijero_improvement_consent.xml" />

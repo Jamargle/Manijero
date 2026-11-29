@@ -1,0 +1,44 @@
+package com.jamarglex.manijero.screenshots
+
+import com.jamarglex.manijero.cuaderno.ui.AllLandsDetailScreen
+import com.jamarglex.manijero.theme.ManijeroTheme
+import kotlin.test.Test
+
+/**
+ * Pixel regression captures for the read-only all-lands detail: the populated breakdown with a
+ * removed land, an orphan id and the general section at the wide viewport, and the same screen at
+ * a phone width with 2× text.
+ */
+class AllLandsScreenshotsTest : ScreenshotTestSupport() {
+
+    @Test
+    fun allLandsDetailLight() =
+        capture(name = "all_lands_detail_light", width = LAND_WIDTH, height = LAND_HEIGHT) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.detail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
+
+    @Test
+    fun allLandsDetailLargeText() =
+        capture(
+            name = "all_lands_detail_large_text",
+            width = PHONE_WIDTH,
+            height = PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.detail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
+}

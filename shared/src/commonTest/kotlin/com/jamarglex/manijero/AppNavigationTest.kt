@@ -1,6 +1,11 @@
 package com.jamarglex.manijero
 
 import com.jamarglex.manijero.design.selectedDestinationIndex
+import manijero.shared.generated.resources.Res
+import manijero.shared.generated.resources.all_lands_title
+import manijero.shared.generated.resources.general_gastos_add_title
+import manijero.shared.generated.resources.general_gastos_edit_title
+import manijero.shared.generated.resources.resumen_title
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
@@ -206,6 +211,145 @@ class AppNavigationTest {
         assertEquals(
             AppDestination.RemovedLands,
             backTarget(AppDestination.PermanentlyDeleteLand, AppSection.Lands, AppDestination.Chat),
+        )
+    }
+
+    @Test
+    fun `the gastos routes sit under lands and return to their own parent`() {
+        listOf(
+            AppDestination.Gastos,
+            AppDestination.AddGasto,
+            AppDestination.EditGasto,
+        ).forEach { destination ->
+            assertEquals(
+                AppSection.Lands,
+                tabForDestination(destination, AppSection.Assistant),
+                destination.name,
+            )
+            assertFalse(navigationVisible(destination), destination.name)
+            assertEquals(
+                AppSection.Lands,
+                rememberedSectionAfterBack(destination, AppSection.Lands),
+            )
+        }
+
+        assertEquals(
+            AppDestination.LandList,
+            backTarget(AppDestination.Gastos, AppSection.Lands, AppDestination.Chat),
+        )
+        listOf(AppDestination.AddGasto, AppDestination.EditGasto).forEach { form ->
+            assertEquals(
+                AppDestination.Gastos,
+                backTarget(form, AppSection.Lands, AppDestination.Chat),
+                form.name,
+            )
+        }
+    }
+
+    @Test
+    fun `the entregas and ingresos routes sit under lands and return to their own parent`() {
+        listOf(
+            AppDestination.Entregas,
+            AppDestination.AddEntrega,
+            AppDestination.EditEntrega,
+            AppDestination.Ingresos,
+            AppDestination.AddIngreso,
+            AppDestination.EditIngreso,
+        ).forEach { destination ->
+            assertEquals(
+                AppSection.Lands,
+                tabForDestination(destination, AppSection.Assistant),
+                destination.name,
+            )
+            assertFalse(navigationVisible(destination), destination.name)
+            assertEquals(
+                AppSection.Lands,
+                rememberedSectionAfterBack(destination, AppSection.Lands),
+            )
+        }
+
+        listOf(AppDestination.Entregas, AppDestination.Ingresos).forEach { list ->
+            assertEquals(
+                AppDestination.LandList,
+                backTarget(list, AppSection.Lands, AppDestination.Chat),
+                list.name,
+            )
+        }
+        listOf(AppDestination.AddEntrega, AppDestination.EditEntrega).forEach { form ->
+            assertEquals(
+                AppDestination.Entregas,
+                backTarget(form, AppSection.Lands, AppDestination.Chat),
+                form.name,
+            )
+        }
+        listOf(AppDestination.AddIngreso, AppDestination.EditIngreso).forEach { form ->
+            assertEquals(
+                AppDestination.Ingresos,
+                backTarget(form, AppSection.Lands, AppDestination.Chat),
+                form.name,
+            )
+        }
+    }
+
+    @Test
+    fun `the resumen route sits under lands and returns to the lands list`() {
+        assertEquals(
+            AppSection.Lands,
+            tabForDestination(AppDestination.Resumen, AppSection.Assistant),
+        )
+        assertFalse(navigationVisible(AppDestination.Resumen))
+        assertEquals(
+            AppDestination.LandList,
+            backTarget(AppDestination.Resumen, AppSection.Lands, AppDestination.Chat),
+        )
+        assertEquals(
+            AppSection.Lands,
+            rememberedSectionAfterBack(AppDestination.Resumen, AppSection.Lands),
+        )
+        assertTrue(showsUpNavigation(AppDestination.Resumen))
+        assertEquals(Res.string.resumen_title, screenTitleResource(AppDestination.Resumen))
+    }
+
+    @Test
+    fun `the all lands routes sit under lands and return to their own parent`() {
+        listOf(
+            AppDestination.AllLandsDetail,
+            AppDestination.AddGeneralGasto,
+            AppDestination.EditGeneralGasto,
+        ).forEach { destination ->
+            assertEquals(
+                AppSection.Lands,
+                tabForDestination(destination, AppSection.Assistant),
+                destination.name,
+            )
+            assertFalse(navigationVisible(destination), destination.name)
+            assertEquals(
+                AppSection.Lands,
+                rememberedSectionAfterBack(destination, AppSection.Lands),
+            )
+            assertTrue(showsUpNavigation(destination), destination.name)
+        }
+
+        assertEquals(
+            AppDestination.LandList,
+            backTarget(AppDestination.AllLandsDetail, AppSection.Lands, AppDestination.Chat),
+        )
+        listOf(AppDestination.AddGeneralGasto, AppDestination.EditGeneralGasto).forEach { form ->
+            assertEquals(
+                AppDestination.AllLandsDetail,
+                backTarget(form, AppSection.Lands, AppDestination.Chat),
+                form.name,
+            )
+        }
+
+        assertEquals(Res.string.all_lands_title, screenTitleResource(AppDestination.AllLandsDetail))
+        assertEquals(
+            Res.string.general_gastos_add_title,
+            screenTitleResource(AppDestination.AddGeneralGasto),
+        )
+        assertEquals(
+            Res.string.general_gastos_edit_title,
+            screenTitleResource(AppDestination.EditGeneralGasto),
         )
     }
 

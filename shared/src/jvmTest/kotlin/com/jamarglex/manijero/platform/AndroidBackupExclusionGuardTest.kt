@@ -10,26 +10,35 @@ import org.w3c.dom.Document
 import org.w3c.dom.Element
 
 /**
- * Repo-level guard for the shipped promise that land data has no operating-system backup
- * destination.
+ * Repo-level guard for the shipped promise that land and cuaderno data have no operating-system
+ * backup destination.
  *
- * The Android app declares `android:allowBackup="true"` (other non-land app data may still be backed
- * up), so the exclusion has to live in the two platform rule files. This test fails if the manifest
- * stops pointing at them, if either rule file stops excluding the private preferences file that holds
- * the land aggregate and its automatic copies, or if a rule file starts including it again. It reads
- * the checked-in Android sources, so it is cheap and runs in the ordinary `:shared:jvmTest` fast
- * tier; it does not need an Android SDK, emulator, or device.
+ * The Android app declares `android:allowBackup="true"` (other non-personal app data may still be
+ * backed up), so the exclusion has to live in the two platform rule files. This test fails if the
+ * manifest stops pointing at them, if either rule file stops excluding the private preferences files
+ * that hold the land aggregate and the cuaderno aggregate with their automatic copies, or if a rule
+ * file starts including one again. It reads the checked-in Android sources, so it is cheap and runs
+ * in the ordinary `:shared:jvmTest` fast tier; it does not need an Android SDK, emulator, or device.
  */
 class AndroidBackupExclusionGuardTest {
 
     @Test
-    fun the_android_manifest_keeps_land_preferences_out_of_os_backup() {
+    fun the_android_manifest_keeps_land_and_cuaderno_preferences_out_of_os_backup() {
         val repoRoot = repositoryRoot()
         val manifest = repoRoot.resolve("androidApp/src/main/AndroidManifest.xml")
         assertTrue(manifest.isFile, "missing Android manifest at $manifest")
         val application = applicationElement(parse(manifest), manifest)
 
-        val landPreferences = landPreferencesFileName(repoRoot)
+        val privatePreferences = listOf(
+            preferencesFileName(
+                repoRoot,
+                "shared/src/androidMain/kotlin/com/jamarglex/manijero/lands/AndroidLandStorage.kt",
+            ),
+            preferencesFileName(
+                repoRoot,
+                "shared/src/androidMain/kotlin/com/jamarglex/manijero/cuaderno/AndroidCuadernoStorage.kt",
+            ),
+        )
 
         // `android:allowBackup="false"` would exclude every app data domain outright, which also
         // satisfies the promise; with the default (true) the rule files below must do the work.
@@ -59,7 +68,9 @@ class AndroidBackupExclusionGuardTest {
             backupRules.documentElement.tagName,
             "${backupRulesAttribute} is not a full-backup-content document",
         )
-        assertExcluded(backupRules.documentElement, landPreferences, backupRulesAttribute)
+        privatePreferences.forEach { name ->
+            assertExcluded(backupRules.documentElement, name, backupRulesAttribute)
+        }
 
         val extractionRules = rulesDocument(repoRoot, extractionRulesAttribute)
         assertEquals(
@@ -74,41 +85,45 @@ class AndroidBackupExclusionGuardTest {
                 nodes.length,
                 "$extractionRulesAttribute must declare exactly one <$section> section",
             )
-            assertExcluded(nodes.item(0) as Element, landPreferences, extractionRulesAttribute)
+            privatePreferences.forEach { name ->
+                assertExcluded(nodes.item(0) as Element, name, extractionRulesAttribute)
+            }
         }
     }
 
-    /** Asserts [parent] excludes, and never includes, the land preferences file. */
-    private fun assertExcluded(parent: Element, landPreferences: String, label: String) {
+    /** Asserts [parent] excludes, and never includes, the preferences file [name]. */
+    private fun assertExcluded(parent: Element, name: String, label: String) {
         val rules = parent.getElementsByTagName("*")
         val matching = (0 until rules.length)
             .map { rules.item(it) as Element }
-            .filter { it.getAttribute("path") == landPreferences }
+            .filter { it.getAttribute("path") == name }
         assertTrue(
             matching.any { it.tagName == "exclude" && it.getAttribute("domain") == "sharedpref" },
-            "$label must exclude domain=\"sharedpref\" path=\"$landPreferences\"",
+            "$label must exclude domain=\"sharedpref\" path=\"$name\"",
         )
         assertTrue(
             matching.none { it.tagName == "include" },
-            "$label must not include path=\"$landPreferences\"",
+            "$label must not include path=\"$name\"",
         )
     }
 
     /**
-     * The private preferences file the Android land store actually writes, derived from the adapter
-     * instead of a second copy of the literal, so renaming the store cannot silently outrun the
+     * The private preferences file one Android store adapter actually writes, derived from the
+     * adapter instead of a second copy of the literal, so renaming a store cannot silently outrun the
      * exclusion rules.
      */
-    private fun landPreferencesFileName(repoRoot: File): String {
-        val adapter = repoRoot.resolve(
-            "shared/src/androidMain/kotlin/com/jamarglex/manijero/lands/AndroidLandStorage.kt",
-        )
-        assertTrue(adapter.isFile, "missing Android land store adapter at $adapter")
+    private fun preferencesFileName(repoRoot: File, adapterPath: String): String {
+        val adapter = repoRoot.resolve(adapterPath)
+        assertTrue(adapter.isFile, "missing Android store adapter at $adapter")
         val name = Regex("getSharedPreferences\\(\\s*\"([^\"]+)\"")
             .find(adapter.readText())
             ?.groupValues
             ?.get(1)
-            ?: fail("could not read the land preferences file name from $adapter")
+            ?: Regex("const val PREFERENCES_FILE = \"([^\"]+)\"")
+                .find(adapter.readText())
+                ?.groupValues
+                ?.get(1)
+            ?: fail("could not read the preferences file name from $adapter")
         return "$name.xml"
     }
 

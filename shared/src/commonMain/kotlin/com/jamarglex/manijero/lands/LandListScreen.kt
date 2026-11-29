@@ -27,6 +27,11 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.design.ManijeroCard
 import com.jamarglex.manijero.design.ManijeroCardTone
+import com.jamarglex.manijero.cuaderno.CampaignChoice
+import com.jamarglex.manijero.cuaderno.AllLandsCardState
+import com.jamarglex.manijero.cuaderno.ui.AllLandsCard
+import com.jamarglex.manijero.cuaderno.ui.CuadernoEntry
+import com.jamarglex.manijero.cuaderno.ui.LandCuadernoButtons
 import com.jamarglex.manijero.design.ManijeroCallout
 import com.jamarglex.manijero.design.ManijeroCalloutTone
 import com.jamarglex.manijero.design.ManijeroChipTone
@@ -119,6 +124,12 @@ enum class LandListConfirmation { ADDED, UPDATED, REMOVED }
  * after the active list became empty. `Copia en un archivo` lives in `Ajustes`, reachable in every
  * state, so a person with an empty list can still restore a file.
  *
+ * When any of [onOpenResumen], [onOpenEntregas], [onOpenIngresos] or [onOpenGastos] is wired, every
+ * saved row also shows `Cuaderno de este terreno` and the matching entry buttons after `Quitar`;
+ * `Resumen` is offered first when it is wired, then the three record entries. Each button opens that
+ * one land's records and never a hub or a tab. Without a callback its entry is absent instead of
+ * dead, and with none wired the whole block is absent.
+ *
  * When [recovery] is not null the primary store could not be read and the newest same-device
  * automatic copy was restored. That is a recovered state, not a failure: it keeps its own neutral
  * callout and a named `Entendido` action, stays read once by a polite live region, and is dismissed
@@ -137,6 +148,17 @@ fun LandListScreen(
     onOpenRemovedLands: (() -> Unit)? = null,
     recovery: LandStoreRecovery? = null,
     onDismissRecovery: () -> Unit = {},
+    // The cuaderno block appears only when the app can open a land's records; previews and a host
+    // without a cuaderno store leave it absent rather than showing a dead button.
+    onOpenResumen: ((Land) -> Unit)? = null,
+    onOpenEntregas: ((Land) -> Unit)? = null,
+    onOpenIngresos: ((Land) -> Unit)? = null,
+    onOpenGastos: ((Land) -> Unit)? = null,
+    // The read-only all-lands cuaderno card, above the removed-lands link and the summary and outside
+    // the land search. A host without a cuaderno store passes `null` and the whole block is absent.
+    allLands: AllLandsCardState? = null,
+    onOpenAllLands: (() -> Unit)? = null,
+    onSelectAllLandsCampaign: ((CampaignChoice) -> Unit)? = null,
 ) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
             val wideWindow = maxWidth >= WideWindowBreakpoint
@@ -165,6 +187,17 @@ fun LandListScreen(
                                     Text(stringResource(Res.string.land_list_recovery_dismiss))
                                 }
                             },
+                        )
+                    }
+
+                    // The card sits above the removed-lands link and above the summary, and is not
+                    // filtered by the land search. A failed read and a host without a cuaderno pass
+                    // `null`, so neither the card nor its heading nor its selector is invented.
+                    if (allLands != null && onOpenAllLands != null && !state.loadFailed) {
+                        AllLandsCard(
+                            state = allLands,
+                            onOpen = onOpenAllLands,
+                            onSelectCampaign = onSelectAllLandsCampaign ?: {},
                         )
                     }
 
@@ -223,6 +256,10 @@ fun LandListScreen(
                             onEditLand = onEditLand,
                             onRemoveLand = onRemoveLand,
                             onQueryChange = onQueryChange,
+                            onOpenResumen = onOpenResumen,
+                            onOpenEntregas = onOpenEntregas,
+                            onOpenIngresos = onOpenIngresos,
+                            onOpenGastos = onOpenGastos,
                         )
                     }
 
@@ -273,6 +310,10 @@ private fun LandListContent(
     onEditLand: (Land) -> Unit,
     onRemoveLand: (Land) -> Unit,
     onQueryChange: (String) -> Unit,
+    onOpenResumen: ((Land) -> Unit)?,
+    onOpenEntregas: ((Land) -> Unit)?,
+    onOpenIngresos: ((Land) -> Unit)?,
+    onOpenGastos: ((Land) -> Unit)?,
 ) {
     // The Spanish labels live in strings.xml, so the screen resolves them once per composition and
     // hands them to the pure filter; a non-composable function may not read Res.string.
@@ -299,6 +340,10 @@ private fun LandListContent(
                 land = land,
                 onEdit = { onEditLand(land) },
                 onRemove = { onRemoveLand(land) },
+                onOpenResumen = onOpenResumen?.let { open -> { open(land) } },
+                onOpenEntregas = onOpenEntregas?.let { open -> { open(land) } },
+                onOpenIngresos = onOpenIngresos?.let { open -> { open(land) } },
+                onOpenGastos = onOpenGastos?.let { open -> { open(land) } },
             )
         }
     }
@@ -475,8 +520,9 @@ private fun landSearchLabels(): LandSearchLabels = LandSearchLabels(
 /**
  * One saved land. The name and its details are merged into a single node so assistive technology
  * reads them together, while the `Editar` and `Quitar` controls are their own labelled buttons
- * whose accessible description names the exact saved land. The row card itself is not clickable:
- * reading a row never navigates, and neither control writes anything by itself.
+ * whose accessible description names the exact saved land. When a cuaderno callback is given, the
+ * block follows them with that entry's own button, named for the exact land. The row card itself is
+ * not clickable: reading a row never navigates, and none of the controls writes anything by itself.
  */
 @Composable
 private fun LandRow(
@@ -484,6 +530,10 @@ private fun LandRow(
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
+    onOpenResumen: (() -> Unit)? = null,
+    onOpenEntregas: (() -> Unit)? = null,
+    onOpenIngresos: (() -> Unit)? = null,
+    onOpenGastos: (() -> Unit)? = null,
 ) {
     ManijeroCard(modifier = modifier, tone = ManijeroCardTone.Outlined) {
         Column(
@@ -531,6 +581,26 @@ private fun LandRow(
                     .semantics { contentDescription = removeDescription },
             ) {
                 Text(stringResource(Res.string.land_list_remove))
+            }
+            val entries = buildList {
+                if (onOpenResumen != null) add(CuadernoEntry.RESUMEN)
+                if (onOpenEntregas != null) add(CuadernoEntry.ENTREGAS)
+                if (onOpenIngresos != null) add(CuadernoEntry.INGRESOS)
+                if (onOpenGastos != null) add(CuadernoEntry.GASTOS)
+            }
+            if (entries.isNotEmpty()) {
+                LandCuadernoButtons(
+                    landName = land.name,
+                    entries = entries,
+                    onOpen = { entry ->
+                        when (entry) {
+                            CuadernoEntry.RESUMEN -> onOpenResumen?.invoke()
+                            CuadernoEntry.ENTREGAS -> onOpenEntregas?.invoke()
+                            CuadernoEntry.INGRESOS -> onOpenIngresos?.invoke()
+                            CuadernoEntry.GASTOS -> onOpenGastos?.invoke()
+                        }
+                    },
+                )
             }
         }
     }
@@ -690,6 +760,37 @@ private fun LandListTwoLandsPreview() {
             onRemoveLand = {},
             onRetry = {},
             onQueryChange = {},
+        )
+    }
+}
+
+@Preview(name = "Land list — cuaderno block")
+@Composable
+private fun LandListCuadernoBlockPreview() {
+    ManijeroTheme {
+        LandListScreen(
+            state = LandListState(
+                lands = listOf(
+                    previewLand(
+                        "land-1",
+                        "Los Olivos",
+                        municipality = "Martos",
+                        areaHectares = 1.5,
+                        treeCount = 85,
+                        waterRegime = WaterRegime.DRYLAND,
+                        productionMethod = ProductionMethod.ORGANIC,
+                    ),
+                ),
+            ),
+            onAddLand = {},
+            onEditLand = {},
+            onRemoveLand = {},
+            onRetry = {},
+            onQueryChange = {},
+            onOpenResumen = {},
+            onOpenEntregas = {},
+            onOpenIngresos = {},
+            onOpenGastos = {},
         )
     }
 }

@@ -102,13 +102,15 @@ Durable MUST/MUST NOT rules for land editing, fields, storage, automatic copies,
   restore, and permanent deletion have distinct consequences.
 
 - **MUST**: automatic land snapshots MUST remain on the same device and be bounded. Portable backup
-  files MUST use one versioned cross-platform schema, remain plaintext, contain only land data, and
-  be clearly described as private files. Import MUST preview then replace all current active and
+  files MUST use one versioned cross-platform schema, remain plaintext, contain only land and
+  cuaderno data, never chat history, request logs, device identifiers, or service data, and be
+  clearly described as private files. Import MUST preview then replace all current active and
   removed lands only after confirmation; invalid input MUST not change the store. Reason: the owner
   selected same-device automatic copies plus a user-controlled Android/macOS file, with replace-all
-  restore and no cloud or encryption feature.
+  restore and no cloud or encryption feature; the cuaderno joined the same file in
+  [`cuaderno_backup`](../specs/cuaderno_backup.md).
 
-- **MUST**: the portable land backup MUST stay one plaintext JSON schema (`manijero-land-backup`, `version` integer) separate from the private store codec; a schema change MUST bump `version` and keep reading every earlier version or refuse it as unsupported, never misread it. Import MUST validate the whole file before any preview or repository call, and an invalid file MUST NOT call the repository at all. Restore MUST replace both lists (no merge) only through `LandRepository.replaceAll`, which MUST keep a same-device automatic copy of the current aggregate before rewriting it and MUST NOT overwrite a store it cannot read. The exporter MUST NOT produce a file the importer would refuse (same value rules, same size limit), and the file MUST contain only land data. Copy MUST say the file is unencrypted and that the app cannot delete exported copies. Reason: `portable_land_backup`; a file the person keeps outside the app must stay readable on both platforms and a bad file must never cost them their current lands.
+- **MUST**: the portable land backup MUST stay one plaintext JSON schema (`manijero-land-backup`, `version` integer) separate from the private store codec; a schema change MUST bump `version` and keep reading every earlier version or refuse it as unsupported, never misread it. Import MUST validate the whole file before any preview or repository call, and an invalid file MUST NOT call the repository at all. Restore MUST replace both lists (no merge) only through `LandRepository.replaceAll`, which MUST keep a same-device automatic copy of the current aggregate before rewriting it and MUST NOT overwrite a store it cannot read. The exporter MUST NOT produce a file the importer would refuse (same value rules, same size limit), and the file MUST contain only land and cuaderno data, never chat history, request logs, device identifiers, or service data. Copy MUST say the file is unencrypted and that the app cannot delete exported copies. A `version: 1` file restores lands only and MUST NOT touch the cuaderno, as [`cuaderno.md`](cuaderno.md) fixes. Reason: `portable_land_backup`; a file the person keeps outside the app must stay readable on both platforms and a bad file must never cost them their current lands.
 
 - **MUST**: product-improvement question/answer retention MUST be default-off and need the person's
   explicit opt-in through the standing `Ayúdanos a mejorar` choice (owner decision 2026-11-08,

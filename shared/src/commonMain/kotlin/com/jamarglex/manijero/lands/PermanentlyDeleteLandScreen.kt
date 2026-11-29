@@ -20,15 +20,23 @@ import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.design.ManijeroCard
 import com.jamarglex.manijero.design.ManijeroCardTone
 import com.jamarglex.manijero.design.ManijeroScreen
+import com.jamarglex.manijero.cuaderno.LandRecordCounts
 import com.jamarglex.manijero.theme.ManijeroTheme
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.add_land_cancel
 import manijero.shared.generated.resources.permanently_delete_land_action
 import manijero.shared.generated.resources.permanently_delete_land_action_description
 import manijero.shared.generated.resources.permanently_delete_land_confirm
+import manijero.shared.generated.resources.permanently_delete_land_counts_failed
+import manijero.shared.generated.resources.permanently_delete_land_entregas
 import manijero.shared.generated.resources.permanently_delete_land_failed
+import manijero.shared.generated.resources.permanently_delete_land_gastos
+import manijero.shared.generated.resources.permanently_delete_land_ingresos
 import manijero.shared.generated.resources.permanently_delete_land_missing
+import manijero.shared.generated.resources.permanently_delete_land_no_records
+import manijero.shared.generated.resources.permanently_delete_land_records
 import manijero.shared.generated.resources.permanently_delete_land_title
+import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -54,6 +62,67 @@ fun PermanentlyDeleteLandScreen(
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+
+        // What leaves the device with the land, named before the destructive action. Counts were
+        // read once when the confirmation opened; `null` means the cuaderno could not be read, so
+        // the screen claims nothing rather than a zero it did not read.
+        val counts = state.counts
+        when {
+            counts == null -> Text(
+                text = stringResource(Res.string.permanently_delete_land_counts_failed),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            counts.isEmpty -> Text(
+                text = stringResource(Res.string.permanently_delete_land_no_records),
+                style = MaterialTheme.typography.bodyLarge,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.fillMaxWidth(),
+            )
+
+            else -> {
+                val gastos = if (counts.gastos == 1) {
+                    pluralStringResource(Res.plurals.permanently_delete_land_gastos, quantity = 1)
+                } else {
+                    pluralStringResource(
+                        Res.plurals.permanently_delete_land_gastos,
+                        quantity = counts.gastos,
+                        counts.gastos,
+                    )
+                }
+                val entregas = if (counts.entregas == 1) {
+                    pluralStringResource(Res.plurals.permanently_delete_land_entregas, quantity = 1)
+                } else {
+                    pluralStringResource(
+                        Res.plurals.permanently_delete_land_entregas,
+                        quantity = counts.entregas,
+                        counts.entregas,
+                    )
+                }
+                val ingresos = if (counts.ingresos == 1) {
+                    pluralStringResource(Res.plurals.permanently_delete_land_ingresos, quantity = 1)
+                } else {
+                    pluralStringResource(
+                        Res.plurals.permanently_delete_land_ingresos,
+                        quantity = counts.ingresos,
+                        counts.ingresos,
+                    )
+                }
+                Text(
+                    text = stringResource(
+                        Res.string.permanently_delete_land_records,
+                        gastos,
+                        entregas,
+                        ingresos,
+                    ),
+                    style = MaterialTheme.typography.bodyLarge,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
 
         // The known details are the same lines the row shows, merged into one node so the deletion
         // target reads as a single item. The name appears once, in the sentence above.
@@ -137,6 +206,7 @@ private fun previewPermanentlyDeleteLandState(
     waterRegime: WaterRegime = WaterRegime.UNKNOWN,
     productionMethod: ProductionMethod = ProductionMethod.UNKNOWN,
     failure: PermanentlyDeleteFailure? = null,
+    counts: LandRecordCounts? = null,
 ) = PermanentlyDeleteLandState(
     landId = "land-1",
     name = name,
@@ -149,6 +219,7 @@ private fun previewPermanentlyDeleteLandState(
     areaHectares = areaHectares,
     treeCount = treeCount,
     failure = failure,
+    counts = counts,
 )
 
 @Preview(name = "Permanently delete land — name only")
@@ -242,6 +313,52 @@ private fun PermanentlyDeleteLandLargeFontPreview() {
                 treeCount = 1250,
                 waterRegime = WaterRegime.IRRIGATED,
                 productionMethod = ProductionMethod.ORGANIC,
+            ),
+            onDelete = {},
+            onCancel = {},
+        )
+    }
+}
+
+@Preview(name = "Permanently delete land — records leave with the land")
+@Composable
+private fun PermanentlyDeleteLandRecordsPreview() {
+    ManijeroTheme {
+        PermanentlyDeleteLandScreen(
+            state = previewPermanentlyDeleteLandState(
+                name = "La Loma",
+                municipality = "Martos",
+                counts = LandRecordCounts(gastos = 3, entregas = 12, ingresos = 2),
+            ),
+            onDelete = {},
+            onCancel = {},
+        )
+    }
+}
+
+@Preview(name = "Permanently delete land — no records")
+@Composable
+private fun PermanentlyDeleteLandNoRecordsPreview() {
+    ManijeroTheme {
+        PermanentlyDeleteLandScreen(
+            state = previewPermanentlyDeleteLandState(
+                name = "La Loma",
+                counts = LandRecordCounts(),
+            ),
+            onDelete = {},
+            onCancel = {},
+        )
+    }
+}
+
+@Preview(name = "Permanently delete land — counts unavailable")
+@Composable
+private fun PermanentlyDeleteLandCountsFailedPreview() {
+    ManijeroTheme {
+        PermanentlyDeleteLandScreen(
+            state = previewPermanentlyDeleteLandState(
+                name = "La Loma",
+                counts = null,
             ),
             onDelete = {},
             onCancel = {},

@@ -32,6 +32,8 @@ import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.nav_help
 import manijero.shared.generated.resources.settings_backup_description
 import manijero.shared.generated.resources.settings_backup_title
+import manijero.shared.generated.resources.settings_campaigns_description
+import manijero.shared.generated.resources.settings_campaigns_title
 import manijero.shared.generated.resources.settings_help_description
 import manijero.shared.generated.resources.settings_improvement_detail_1
 import manijero.shared.generated.resources.settings_improvement_detail_2
@@ -43,9 +45,10 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * The `Ajustes` tab: no large title of its own (the selected tab says where the person is), then in order the `Ayúdanos a mejorar`
- * section, `Copia en un archivo` and `Ayuda`, each place it leads to as one tappable row.
- * `Ayuda` is always offered; `Copia en un archivo` only when the host wires [onOpenBackup] (a local
- * land store and a platform file picker exist). The screen owns no state and no copy beyond its rows.
+ * section, `Copia en un archivo`, `Campañas` and `Ayuda`, each place it leads to as one tappable row.
+ * `Ayuda` is always offered; `Campañas` only when the host injects both a cuaderno store and a clock,
+ * and `Copia en un archivo` only when it wires [onOpenBackup] (a local land store and a platform file
+ * picker exist). The screen owns no state and no copy beyond its rows.
  */
 @Composable
 internal fun SettingsScreen(
@@ -54,6 +57,7 @@ internal fun SettingsScreen(
     onImprovementChange: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
     onOpenBackup: (() -> Unit)? = null,
+    onOpenCampaigns: (() -> Unit)? = null,
 ) {
     ManijeroScreen(modifier = modifier) {
         ImprovementSection(enabled = improvementEnabled, onChange = onImprovementChange)
@@ -62,6 +66,13 @@ internal fun SettingsScreen(
                 title = stringResource(Res.string.settings_backup_title),
                 description = stringResource(Res.string.settings_backup_description),
                 onClick = onOpenBackup,
+            )
+        }
+        if (onOpenCampaigns != null) {
+            SettingsRow(
+                title = stringResource(Res.string.settings_campaigns_title),
+                description = stringResource(Res.string.settings_campaigns_description),
+                onClick = onOpenCampaigns,
             )
         }
         SettingsRow(

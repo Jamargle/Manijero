@@ -1,11 +1,33 @@
 package com.jamarglex.manijero.lands
 
+import com.jamarglex.manijero.cuaderno.CategoryDraft
+import com.jamarglex.manijero.cuaderno.CuadernoBackup
+import com.jamarglex.manijero.cuaderno.CuadernoBackupCounts
+import com.jamarglex.manijero.cuaderno.CuadernoPurgeMarkerFormat
+import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.CuadernoStoreFormat
+import com.jamarglex.manijero.cuaderno.PortableCampaign
+import com.jamarglex.manijero.cuaderno.PortableCategory
+import com.jamarglex.manijero.cuaderno.PortableGasto
+import com.jamarglex.manijero.cuaderno.PortableIngreso
+import com.jamarglex.manijero.cuaderno.campaignId
+import com.jamarglex.manijero.cuaderno.entregaDraft
+import com.jamarglex.manijero.cuaderno.gastoDraft
+import com.jamarglex.manijero.cuaderno.ingresoDraft
+import com.jamarglex.manijero.cuaderno.marchDraft
+import com.jamarglex.manijero.cuaderno.testCuadernoRepository
+import com.jamarglex.manijero.cuaderno.MemoryCuadernoStorage
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.int
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
@@ -61,6 +83,288 @@ class LandBackupRestoreTest {
     }
 
     @Test
+    fun `an export with a cuaderno writes version 2 with both stores`() = runTest {
+        val repository = LandRepository(RecordingStore(), idGenerator = ids())
+        repository.create(LandDraft("Los Olivos", "El Llano"), 1)
+        val cuadernoStorage = MemoryCuadernoStorage()
+        val cuaderno = seededCuaderno(cuadernoStorage)
+        val files = FakeFiles()
+        val controller = LandBackupController(
+            repository,
+            files,
+            this,
+            cuadernoRepository = cuaderno,
+        )
+
+        controller.export()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.EXPORTED, controller.state.notice)
+        assertEquals("manijero-copia.json", files.savedName)
+        val text = assertNotNull(files.saved)
+        assertEquals(2, Json.parseToJsonElement(text).jsonObject.getValue("version").jsonPrimitive.int)
+        val valid = assertIs<LandBackupDecodeResult.Valid>(LandBackupFormat.decode(text))
+        assertEquals(repository.snapshot(), valid.snapshot)
+        assertEquals(CuadernoBackup.of(cuaderno.snapshot()), valid.cuaderno)
+    }
+
+    @Test
+    fun `an unreadable cuaderno refuses the export instead of writing an empty section`() = runTest {
+        val repository = LandRepository(RecordingStore(), idGenerator = ids())
+        repository.create(LandDraft("Los Olivos", "El Llano"), 1)
+        val cuadernoStorage = MemoryCuadernoStorage()
+        val cuaderno = seededCuaderno(cuadernoStorage)
+        cuadernoStorage.primary = "esto no es un cuaderno"
+        cuadernoStorage.copies.clear()
+        val files = FakeFiles()
+        val controller = LandBackupController(repository, files, this, cuadernoRepository = cuaderno)
+
+        controller.export()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.CUADERNO_UNREADABLE, controller.state.notice)
+        assertEquals(0, files.saveCalls)
+        assertNull(files.saved)
+    }
+
+    @Test
+    fun `a readable store the reader would refuse is not exported as a copy`() = runTest {
+        val repository = LandRepository(RecordingStore(), idGenerator = ids())
+        repository.create(LandDraft("Los Olivos", "El Llano"), 1)
+        val cuadernoStorage = MemoryCuadernoStorage()
+        val seeded = seededCuaderno(cuadernoStorage)
+        // A hand-damaged primary can hold a gasto and an ingreso sharing one id: the store still
+        // reads, but the portable reader refuses the whole cuaderno. Saving it would tell the person
+        // the copy is safe when restore would reject it.
+        cuadernoStorage.primary = CuadernoStoreFormat.encode(
+            seeded.snapshot().let { snapshot ->
+                snapshot.copy(ingresos = snapshot.ingresos.map { it.copy(id = snapshot.gastos.first().id) })
+            },
+        )
+        val cuaderno = testCuadernoRepository(cuadernoStorage)
+        assertEquals(1, cuaderno.snapshot().ingresos.size, "the device store is still readable")
+        val files = FakeFiles()
+        val controller = LandBackupController(repository, files, this, cuadernoRepository = cuaderno)
+
+        controller.export()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.EXPORT_FAILED, controller.state.notice)
+        assertEquals(0, files.saveCalls)
+        assertNull(files.saved)
+    }
+
+    @Test
+    fun `a version 2 file previews both counts and replaces both stores when confirmed`() = runTest {
+        val lands = LandRepository(RecordingStore(), idGenerator = ids())
+        lands.create(LandDraft("Actual", "El Llano"), 1)
+        val cuadernoStorage = MemoryCuadernoStorage()
+        val cuaderno = seededCuaderno(cuadernoStorage)
+        val deviceCuaderno = cuaderno.snapshot()
+        val deviceBytes = cuadernoStorage.primary
+        val file = fileCuaderno()
+        val files = FakeFiles(
+            openResult = LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot(), file)),
+        )
+        var restored = 0
+        val controller = LandBackupController(
+            lands,
+            files,
+            this,
+            cuadernoRepository = cuaderno,
+            onRestored = { restored++ },
+        )
+
+        controller.chooseFile()
+        advanceUntilIdle()
+
+        val preview = assertNotNull(controller.state.preview)
+        assertEquals(backupSnapshot(), preview.backup)
+        assertEquals(file, preview.cuaderno)
+        assertEquals(CuadernoBackupCounts.of(deviceCuaderno), preview.currentCuaderno)
+        assertTrue(preview.replacesCuaderno)
+        assertEquals(deviceBytes, cuadernoStorage.primary, "a preview writes nothing")
+
+        controller.confirmRestore()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.RESTORED, controller.state.notice)
+        assertNull(controller.state.preview)
+        assertEquals(1, restored)
+        assertEquals(backupSnapshot(), lands.snapshot())
+        assertEquals(file.toSnapshotOrNull(), cuaderno.snapshot())
+    }
+
+    @Test
+    fun `a version 1 file restores lands only and leaves the cuaderno and its marker untouched`() = runTest {
+        val lands = LandRepository(RecordingStore(), idGenerator = ids())
+        val current = lands.create(LandDraft("Actual", "El Llano"), 1)
+        val cuadernoStorage = MemoryCuadernoStorage()
+        val cuaderno = seededCuaderno(cuadernoStorage)
+        cuadernoStorage.purgeMarker = CuadernoPurgeMarkerFormat.encode(setOf("land-1"))
+        val primary = cuadernoStorage.primary
+        val copies = cuadernoStorage.copies.toList()
+        val marker = cuadernoStorage.purgeMarker
+        val files = FakeFiles(
+            openResult = LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot())),
+        )
+        val controller = LandBackupController(lands, files, this, cuadernoRepository = cuaderno)
+
+        controller.chooseFile()
+        advanceUntilIdle()
+
+        val preview = assertNotNull(controller.state.preview)
+        assertNull(preview.cuaderno)
+        assertNull(preview.currentCuaderno)
+        assertFalse(preview.replacesCuaderno)
+        assertNotNull(current)
+
+        controller.confirmRestore()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.RESTORED_LANDS_ONLY, controller.state.notice)
+        assertEquals(backupSnapshot(), lands.snapshot())
+        assertEquals(primary, cuadernoStorage.primary, "the cuaderno's bytes are untouched")
+        assertEquals(copies, cuadernoStorage.copies)
+        assertEquals(marker, cuadernoStorage.purgeMarker, "its purge marker is untouched too")
+    }
+
+    @Test
+    fun `a version 2 file without a cuaderno repository is refused instead of keeping the device store`() = runTest {
+        val lands = LandRepository(RecordingStore(), idGenerator = ids())
+        val current = lands.create(LandDraft("Actual", "El Llano"), 1)
+        val files = FakeFiles(
+            openResult = LandBackupOpenResult.Opened(
+                LandBackupFormat.encode(backupSnapshot(), fileCuaderno()),
+            ),
+        )
+        val controller = LandBackupController(lands, files, this)
+
+        controller.chooseFile()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.CUADERNO_UNREADABLE, controller.state.notice)
+        assertNull(controller.state.preview)
+        assertEquals(listOf(current), lands.list())
+    }
+
+    @Test
+    fun `an unreadable device cuaderno refuses a version 2 file on choose and on confirm`() = runTest {
+        val chooseLands = LandRepository(RecordingStore(), idGenerator = ids())
+        chooseLands.create(LandDraft("Actual", "El Llano"), 1)
+        val chooseStorage = MemoryCuadernoStorage()
+        val chooseCuaderno = seededCuaderno(chooseStorage)
+        chooseStorage.primary = "esto no es un cuaderno"
+        chooseStorage.copies.clear()
+        val chooseController = LandBackupController(
+            chooseLands,
+            FakeFiles(openResult = LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot(), fileCuaderno()))),
+            this,
+            cuadernoRepository = chooseCuaderno,
+        )
+
+        chooseController.chooseFile()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.CUADERNO_UNREADABLE, chooseController.state.notice)
+        assertNull(chooseController.state.preview)
+
+        val confirmStorage = RecordingStore()
+        val confirmLands = LandRepository(confirmStorage, idGenerator = ids())
+        confirmLands.create(LandDraft("Actual", "El Llano"), 1)
+        val confirmCuadernoStorage = MemoryCuadernoStorage()
+        val confirmCuaderno = seededCuaderno(confirmCuadernoStorage)
+        val confirmController = LandBackupController(
+            confirmLands,
+            FakeFiles(openResult = LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot(), fileCuaderno()))),
+            this,
+            cuadernoRepository = confirmCuaderno,
+        )
+        confirmController.chooseFile()
+        advanceUntilIdle()
+        assertNotNull(confirmController.state.preview)
+        confirmCuadernoStorage.primary = "esto no es un cuaderno"
+        confirmCuadernoStorage.copies.clear()
+        val writes = confirmStorage.writes.toList()
+
+        confirmController.confirmRestore()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.CUADERNO_UNREADABLE, confirmController.state.notice)
+        assertNotNull(confirmController.state.preview, "the preview stays so the same file can be retried")
+        assertEquals(writes, confirmStorage.writes, "not even the lands are written")
+    }
+
+    @Test
+    fun `a refused cuaderno write names the real state and a second confirm completes the restore`() = runTest {
+        val lands = LandRepository(RecordingStore(), idGenerator = ids())
+        lands.create(LandDraft("Actual", "El Llano"), 1)
+        val cuadernoStorage = MemoryCuadernoStorage()
+        val cuaderno = seededCuaderno(cuadernoStorage)
+        val previous = cuaderno.snapshot()
+        val file = fileCuaderno()
+        val controller = LandBackupController(
+            lands,
+            FakeFiles(openResult = LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot(), file))),
+            this,
+            cuadernoRepository = cuaderno,
+        )
+        controller.chooseFile()
+        advanceUntilIdle()
+        cuadernoStorage.refusePrimaryWrite = true
+
+        controller.confirmRestore()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.CUADERNO_RESTORE_FAILED, controller.state.notice)
+        assertNotNull(controller.state.preview)
+        assertEquals(backupSnapshot(), lands.snapshot(), "the lands are the file's")
+        assertEquals(previous, cuaderno.snapshot(), "the cuaderno is still the device's previous one")
+
+        cuadernoStorage.refusePrimaryWrite = false
+        controller.confirmRestore()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.RESTORED, controller.state.notice)
+        assertNull(controller.state.preview)
+        assertEquals(backupSnapshot(), lands.snapshot())
+        assertEquals(file.toSnapshotOrNull(), cuaderno.snapshot())
+    }
+
+    @Test
+    fun `a cuaderno that mentions a permanently deleted land brings its record back as Otros terrenos`() = runTest {
+        val landStorage = RecordingStore()
+        val lands = LandRepository(landStorage, idGenerator = ids())
+        val deleted = lands.create(LandDraft("Vieja", "El Llano"), 1)
+        lands.moveToRemoved(deleted.id, now = 2)
+        landStorage.refuseSnapshotRewrites = true
+        lands.permanentlyDelete(deleted.id)
+        assertNotNull(landStorage.purgeMarker, "the land copies could not be sanitized, so the marker is pending")
+        landStorage.refuseSnapshotRewrites = false
+
+        val cuadernoStorage = MemoryCuadernoStorage()
+        val cuaderno = testCuadernoRepository(cuadernoStorage)
+        cuadernoStorage.purgeMarker = CuadernoPurgeMarkerFormat.encode(setOf(deleted.id))
+        val file = fileCuaderno(landId = deleted.id)
+        val controller = LandBackupController(
+            lands,
+            FakeFiles(openResult = LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot(), file))),
+            this,
+            cuadernoRepository = cuaderno,
+        )
+
+        controller.chooseFile()
+        advanceUntilIdle()
+        controller.confirmRestore()
+        advanceUntilIdle()
+
+        assertEquals(LandBackupNotice.RESTORED, controller.state.notice)
+        assertTrue(cuaderno.snapshot().ingresos.any { it.landId == deleted.id }, "the file's record is visible")
+        assertTrue(lands.list().none { it.id == deleted.id }, "the land itself stays purged in the land store")
+        assertNull(cuadernoStorage.purgeMarker, "the restored id is no longer hidden")
+    }
+
+    @Test
     fun `a valid file is previewed and nothing is written until the person confirms`() = runTest {
         val storage = RecordingStore()
         val repository = LandRepository(storage, idGenerator = ids())
@@ -78,13 +382,16 @@ class LandBackupRestoreTest {
         assertEquals(backup, preview.backup)
         assertEquals(1, preview.currentActiveCount)
         assertEquals(0, preview.currentRemovedCount)
+        assertNull(preview.cuaderno, "a version 1 file carries no cuaderno")
+        assertNull(preview.currentCuaderno)
+        assertFalse(preview.replacesCuaderno)
         assertEquals(writesBefore, storage.writes, "a preview writes nothing")
         assertEquals(listOf(current), repository.list())
 
         controller.confirmRestore()
         advanceUntilIdle()
 
-        assertEquals(LandBackupNotice.RESTORED, controller.state.notice)
+        assertEquals(LandBackupNotice.RESTORED_LANDS_ONLY, controller.state.notice)
         assertNull(controller.state.preview)
         assertEquals(1, restoredCallbacks)
         assertEquals(backup, repository.snapshot(), "both lists are replaced exactly, nothing merged")
@@ -119,6 +426,10 @@ class LandBackupRestoreTest {
             LandBackupOpenResult.Opened(
                 LandBackupFormat.encodeFile(LandBackupFormat.portable(backupSnapshot()), version = 9),
             ) to LandBackupNotice.UNSUPPORTED_VERSION,
+            LandBackupOpenResult.Opened(
+                LandBackupFormat.encode(backupSnapshot(), fileCuaderno())
+                    .replace("\"cuadernoChecksum\": \"fnv1a64:", "\"cuadernoChecksum\": \"fnv1a64:0"),
+            ) to LandBackupNotice.DAMAGED,
             LandBackupOpenResult.Opened(
                 LandBackupFormat.encodeFile(
                     LandBackupFormat.portable(
@@ -244,6 +555,33 @@ class LandBackupRestoreTest {
         return { "local-${next++}" }
     }
 }
+
+private fun seededCuaderno(storage: MemoryCuadernoStorage): CuadernoRepository {
+    val repository = testCuadernoRepository(storage)
+    repository.createCampaign(marchDraft())
+    val campaignId = repository.campaignId()
+    repository.createCategory(CategoryDraft("Vivero"))
+    repository.createGasto(gastoDraft(campaignId, landId = "land-1", amount = "10,00"))
+    repository.createEntrega(entregaDraft(campaignId, landId = "land-1"))
+    repository.createIngreso(ingresoDraft(campaignId, landId = "land-1"))
+    return repository
+}
+
+private fun fileCuaderno(landId: String = "b-1") = CuadernoBackup(
+    campaigns = listOf(PortableCampaign("campaign-file", "2025/2026", "2025-03-01", "2026-02-28")),
+    categories = listOf(PortableCategory("cat-file", "Riego")),
+    gastos = listOf(
+        PortableGasto(
+            id = "gasto-file",
+            campaignId = "campaign-file",
+            landId = landId,
+            date = "2025-04-02",
+            categoryId = "cat-file",
+            amountCents = 12_000,
+        ),
+    ),
+    ingresos = listOf(PortableIngreso("ingreso-file", "campaign-file", landId, "2026-01-20", 50_000)),
+)
 
 private fun backupLand(id: String, name: String) = Land(
     id = id,

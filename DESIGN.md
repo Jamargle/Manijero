@@ -271,7 +271,7 @@ them; feature specs own screen-specific behavior.
   `Manijero`, the tab bar (or rail) stays, and the screen adds no large title of its own where the
   selected tab already says where the person is (`Ajustes` has none). On every detail route (the
   land forms, `Quitar terreno`, `Borrar para siempre`, `Terrenos eliminados`, `Copia en un archivo`,
-  privacy, `Ayuda`, `Conexión` and the inspector) the tab bar and rail are hidden, the top bar shows
+  `Campañas`, privacy, `Ayuda`, `Conexión` and the inspector) the tab bar and rail are hidden, the top bar shows
   an up arrow (`ic_back`, named `Volver`, 48 dp; it goes exactly where system back goes) and the
   screen's title as its one heading in place of the brand mark, and the screen does not repeat the
   title as a large heading in its content. The forms keep their own `Cancelar`, and the info screens
@@ -280,11 +280,13 @@ them; feature specs own screen-specific behavior.
   outlined card with a real heading, one labelled switch row announced as a switch, and four plain
   lines: starts off, what is and is never kept, stays on until turned off, 30-day deletion), followed
   by whole-card buttons: `Copia en un archivo` (only with a local store and a file picker; it is no longer offered on
-  `Mis terrenos`), then `Ayuda` (always). `Ayuda` and `Copia en un archivo` sit under the `Ajustes` tab; `Ayuda` can also be
+  `Mis terrenos`), `Campañas` (only with a local cuaderno store and a host clock), then `Ayuda`
+  (always). `Ayuda`, `Copia en un archivo` and `Campañas` sit under the `Ajustes` tab; `Ayuda` can also be
   opened from the chat footer and the privacy notice. `Conexión` is a test-build-only detail route
   from `Ayuda`, has its own `Volver`, and back returns to `Ayuda`.
   Android system back returns lands → assistant, a form → lands, `Terrenos eliminados` → lands,
-  `Copia en un archivo` → `Ajustes`, the `Borrar para siempre` confirmation → `Terrenos eliminados`,
+  `Copia en un archivo` → `Ajustes`, `Campañas` → `Ajustes`, a gasto form → `Gastos`, `Gastos` → lands,
+  the `Borrar para siempre` confirmation → `Terrenos eliminados`,
   `Ajustes` → the tab it was opened from, `Ayuda` → where it was opened from (`Ajustes`, the chat or
   privacy), and privacy → the section it was opened from; it is not installed on the assistant tab, so the
   platform default applies. The shell is the **single** owner of the status bar, navigation bar,
@@ -395,8 +397,70 @@ that may accompany a question. See [the feature contract](docs/specs/help_privac
 `Ayuda` also offers one full-width `TextButton` `Ver bienvenida` after the help card, which shows
 the chat welcome card again, and ends with a `Volver` that returns to where it was opened from.
 
+`Ayuda` closes its card stack with the `El DAT de la aceituna` card — outlined, one heading, two
+short sentences in one paragraph, and one full-width 48 dp `Abrir la herramienta de la Junta` button —
+between `Dónde pedir ayuda` and `Ver bienvenida`. It says what the DAT is and states that Manijero
+does not fill it, sign it, or send it; the button only opens the Junta de Andalucía's official tool in
+the browser, and a browser that cannot open shows one `Caution` line with the manual way in. The card
+is not a coverage section and adds no destination. See the [DAT contract](docs/specs/dat_link.md).
+
 ## MVP surface intent
 
+- **Cuaderno:** `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
+  `Todavía no ha empezado`, the `Del 1/3/2026 al 28/2/2027` line, `Fechas cambiadas` when its dates
+  differ from the March default, and a counted line for its records dated outside the range; only the
+  dates are editable and the label is read-only. The shared campaña selector preselects the campaña
+  advised for today, lists every stored campaña newest first with the same label, state and date line,
+  shows `Se creará al guardar` only where a record can create it, and keeps the choice in screen
+  state, never on the device. In the date editor the six fields and `Cancelar`/`Guardar` take one
+  full-width row each from 1.5× text, so a four-digit year never clips. See the [campaña contract](docs/specs/cuaderno_campaign.md).
+  Each saved land's card ends with `Cuaderno de este terreno` and its plain entry buttons in a
+  `FlowRow` — `Resumen` first, then `Aceituna entregada`, `Dinero recibido`, `Gastos`, each named
+  after its land (`Resumen de El Llano`) — never tabs or a hub. `Resumen` is read-only: one sentence
+  naming its land (`Aquí ves lo que has gastado y lo que has ingresado en El Llano.`), the same
+  selector, then one card whose three lines read `Gastos` → `Ingresos` → `Rentabilidad estimada` as
+  one sentence, the quiet line `Es una estimación: el dinero que has ingresado menos el que has
+  gastado.`, and the standing line that general gastos count only in the all-lands summary. An
+  absent side or figure reads `Sin datos`, never `0 €`, one `Info` callout names the missing side,
+  and no kilos or litres figure appears. See the [resumen contract](docs/specs/land_profitability.md).
+  Under the `Mis terrenos` description (after the recovery callout when one is shown) a
+  `Cuaderno de todos tus terrenos` card carries the same shared selector and the three all-lands
+  figures — `Gastos` → `Ingresos` → `Rentabilidad estimada` — with the estimate sentence and its own
+  48 dp `Ver el desglose por terreno` `TextButton`; the card is never clickable, is not filtered by
+  the land search, and is absent when the land store failed or no cuaderno exists. The detail opens
+  with the same selector and figures, then `Por terreno` and the note that general gastos count only
+  in the total of all: one row per active land in list order (or `Sin apuntes en esta campaña.`),
+  removed lands with records marked `Terreno quitado`, any unknown land id as `Otros terrenos`, and a
+  last `Gastos generales (sin terreno)` row; the rows plus that row always equal the all-lands
+  figures. Then `Gastos generales` lists its records and offers `Añadir un gasto general`, the same
+  gasto form with no land named, and an absent side reads `Sin datos`, never `0 €`. The
+  permanent-deletion confirmation states how many gastos, entregas and ingresos go with the land
+  across every campaña, and ordinary removal says the records stay. See the
+  [all-lands contract](docs/specs/all_lands_summary.md).
+  `Gastos` reads list first: the shared campaña selector, then `Total de gastos` with its
+  `N apuntes`, then one outlined card per record newest first (date and category, the description, `N productos · M
+  jornales`, the amount, and `Cambiar`/`Quitar`), then the one `Añadir un gasto` action; an empty
+  campaña shows its empty sentence and no total. The form reads date, category, `Para qué fue`,
+  optional `Importe`, repeatable product rows and a `Jornales` checkbox, and its `Importe total`
+  line always equals what a save would store. A refusal names each field under one `Revisa los datos
+  marcados.` (`Falta la fecha.`, `Escribe solo números, con coma para los decimales.`, `Ese número es
+  demasiado grande.`), a field with a length limit shows it before typing (`Máximo 120 caracteres.`)
+  and names the limit when it refuses, a product or jornales total below one céntimo says which
+  number to raise, the fixed write failures stay separate from field problems, and money reads
+  `formatCents` style (`1 234,56 €`, plain-space groups, decimal comma, two decimals). See the
+  [gastos contract](docs/specs/land_expenses.md). `Aceituna entregada` reads kilos first: the same
+  selector, `Has entregado 1 240 kg.` with `N entregas`, then `De aceite: 260,0 l.` or its partial
+  wording naming how many pruebas are missing, then one card per entrega newest first (date and
+  `Vuelo`/`Suelo`, kilos, litres or `Prueba pendiente` with `Sin datos`, a 0–100 prueba, and
+  `Cambiar`/`Quitar`, plus `Poner la prueba` / `Completar la prueba` when it is missing), then
+  `Apuntar una entrega`; a missing prueba never reads `0` and the total never shows a partial figure
+  without that sentence. The screen ends with the `El DAT de la aceituna` card below `Apuntar una
+  entrega` and every figure above it, so it carries no number of its own; it only opens the Junta's
+  official tool. See the [DAT contract](docs/specs/dat_link.md).
+  `Dinero recibido` enters each amount on its own and states on screen that it is not calculated
+  from the entregas, with the same selector, money format, delete confirmation and refusal rules.
+  Both keep the viewed campaña in screen state. See the
+  [entregas and ingresos contract](docs/specs/land_entregas_income.md).
 - **Chat:** distinguish the person from the assistant and keep sources, scope, uncertainty, and
   recovery actions easy to find. The [chat](docs/specs/chat_screen_refresh.md),
   [response-state](docs/specs/response_states.md), and [source-card](docs/specs/answer_source_cards.md)

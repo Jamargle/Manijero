@@ -27,6 +27,7 @@ import manijero.shared.generated.resources.add_land_cancel
 import manijero.shared.generated.resources.remove_land_confirm
 import manijero.shared.generated.resources.remove_land_failed
 import manijero.shared.generated.resources.remove_land_missing
+import manijero.shared.generated.resources.remove_land_records_hint
 import manijero.shared.generated.resources.remove_land_remove
 import manijero.shared.generated.resources.remove_land_title
 import org.jetbrains.compose.resources.stringResource
@@ -51,6 +52,15 @@ fun RemoveLandScreen(
             text = stringResource(Res.string.remove_land_confirm, state.name),
             style = MaterialTheme.typography.bodyLarge,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+
+        // Moving a land is recoverable, so the confirmation says plainly that its cuaderno records
+        // are kept: restoring the land brings them back unchanged.
+        Text(
+            text = stringResource(Res.string.remove_land_records_hint),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.fillMaxWidth(),
         )
 
         // The known details are the same lines the row shows, merged into one node so the

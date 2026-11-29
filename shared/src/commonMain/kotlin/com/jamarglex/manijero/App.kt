@@ -29,6 +29,34 @@ import com.jamarglex.manijero.connection.ConnectionController
 import com.jamarglex.manijero.connection.ConnectionScreen
 import com.jamarglex.manijero.connection.ConnectionTools
 import com.jamarglex.manijero.coverage.CoverageScreen
+import com.jamarglex.manijero.cuaderno.CampaignsController
+import com.jamarglex.manijero.cuaderno.CampaignChoice
+import com.jamarglex.manijero.cuaderno.AllLandsAction
+import com.jamarglex.manijero.cuaderno.AllLandsController
+import com.jamarglex.manijero.cuaderno.CuadernoClock
+import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.EntregaFormAction
+import com.jamarglex.manijero.cuaderno.EntregasAction
+import com.jamarglex.manijero.cuaderno.EntregasController
+import com.jamarglex.manijero.cuaderno.GastoFormAction
+import com.jamarglex.manijero.cuaderno.GastosAction
+import com.jamarglex.manijero.cuaderno.GastosController
+import com.jamarglex.manijero.cuaderno.IngresoFormAction
+import com.jamarglex.manijero.cuaderno.IngresosAction
+import com.jamarglex.manijero.cuaderno.IngresosController
+import com.jamarglex.manijero.cuaderno.LandRecordCounts
+import com.jamarglex.manijero.cuaderno.PermanentLandDeletion
+import com.jamarglex.manijero.cuaderno.ProfitabilityController
+import com.jamarglex.manijero.cuaderno.landRecordCounts
+import com.jamarglex.manijero.cuaderno.ui.AllLandsDetailScreen
+import com.jamarglex.manijero.cuaderno.ui.CampaignsScreen
+import com.jamarglex.manijero.cuaderno.ui.EntregaFormScreen
+import com.jamarglex.manijero.cuaderno.ui.EntregasListScreen
+import com.jamarglex.manijero.cuaderno.ui.GastoFormScreen
+import com.jamarglex.manijero.cuaderno.ui.GastosListScreen
+import com.jamarglex.manijero.cuaderno.ui.IngresoFormScreen
+import com.jamarglex.manijero.cuaderno.ui.IngresosListScreen
+import com.jamarglex.manijero.cuaderno.ui.ResumenScreen
 import com.jamarglex.manijero.inspector.AnswerInspectorScreen
 import com.jamarglex.manijero.welcome.WelcomeNotice
 import com.jamarglex.manijero.welcome.WelcomeNoticeStore
@@ -99,6 +127,15 @@ internal fun initialLandListState(repository: LandRepository?): LandListState =
  * Desktop development `run` task inject it; when it is `null` the `Ayuda` test-tools card and the
  * `Conexión` route do not exist.
  *
+ * [cuadernoRepository] is the local cuaderno store (campañas, gastos, entregas, ingresos). It makes a
+ * permanent land deletion remove that land's records first, through [PermanentLandDeletion], and it
+ * offers `Ajustes` → `Campañas` only together with [cuadernoClock]. When it is `null` a permanent
+ * deletion only touches the land store, as before.
+ *
+ * [cuadernoClock] is the host's local day. `Campañas` exists only when both it and
+ * [cuadernoRepository] are injected, the `onOpenBackup` pattern, so shared code never reads a clock
+ * and a host that cannot supply one never offers a screen that would need it.
+ *
  * Every destination renders inside the one [AppShell]; the route table itself is pure and lives in
  * `AppNavigation.kt`.
  */
@@ -112,6 +149,8 @@ fun App(
     connectionTools: ConnectionTools? = null,
     welcomeNotice: WelcomeNoticeStore? = null,
     improvementConsent: ImprovementConsentStore? = null,
+    cuadernoRepository: CuadernoRepository? = null,
+    cuadernoClock: CuadernoClock? = null,
 ) {
     val scope = rememberCoroutineScope()
     // The first-use card exists only when a host injects its dismissed-flag store.
@@ -153,6 +192,12 @@ fun App(
     var coverageReturn by remember { mutableStateOf(AppDestination.Settings) }
     // The transcript entry whose `Inspeccionar` link was tapped. In memory only; never persisted.
     var inspected by remember { mutableStateOf<ChatMessage?>(null) }
+    // The one campaña the cuaderno is reading, shared by every surface of this session: the Resumen
+    // opens with it and reports a new choice back. In memory only, never `rememberSaveable`, never
+    // stored, so a restart starts again from the campaña advised for today.
+    var viewedCampaign by remember { mutableStateOf<CampaignChoice?>(null) }
+    // The land the `Resumen` route was opened for. The route reads the store once for exactly it.
+    var resumenLand by remember { mutableStateOf<Land?>(null) }
     var addLandState by remember { mutableStateOf(AddLandState()) }
     // Hydrate the launch list once in memory so the default `Mis terrenos` frame never flashes the
     // empty state before a post-composition read can answer. The fold is the same guarded one used
@@ -184,6 +229,45 @@ fun App(
         } else {
             null
         }
+    }
+
+    // The read-only all-lands picture. It exists with the same two dependencies as every cuaderno
+    // surface, reads the store once per entry and writes nothing; the card and the detail mount it,
+    // and its breakdown is derived so it cannot disagree with the per-land summaries.
+    val allLands = remember(cuadernoRepository, cuadernoClock) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            AllLandsController(
+                repository = repository,
+                clock = clock,
+                onCampaignChosen = { choice -> viewedCampaign = choice },
+            )
+        } else {
+            null
+        }
+    }
+
+    // The one guarded read of the whole picture: the active list the lands screen is showing, the
+    // removed lands read fresh, and the shared campaña. A failed removed read adds no row instead of
+    // an invented one; the lands screen hides the card entirely when its own read failed.
+    val readAllLands: () -> Unit = {
+        allLands?.let { controller ->
+            val removed = runCatching { landRepository?.listRemoved().orEmpty() }
+                .getOrElse { emptyList() }
+                .map { it.land }
+            controller.open(
+                activeLands = landListState.lands,
+                removedLands = removed,
+                selected = viewedCampaign,
+            )
+        }
+    }
+
+    // Entering `Mis terrenos` re-reads the overview once, so a campaña chosen in the detail and a
+    // land added, edited, removed or restored are reflected on return without anything being stored.
+    LaunchedEffect(destination) {
+        if (destination == AppDestination.LandList) readAllLands()
     }
 
     // The one repeatable read of local lands: on entering the list, on retry, and after a save or
@@ -223,9 +307,10 @@ fun App(
         }
     }
 
-    // The portable backup flow. After a confirmed restore both lists are re-read, so `Mis terrenos`
-    // and `Terrenos eliminados` show the restored data on `Volver`.
-    val landBackup = remember(landRepository, landBackupFiles, scope) {
+    // The portable backup flow: the lands and, when the host has a cuaderno store, the whole cuaderno.
+    // After a confirmed restore both land lists are re-read, so `Mis terrenos` and `Terrenos eliminados`
+    // show the restored data on `Volver`; the cuaderno screens read their store when opened.
+    val landBackup = remember(landRepository, landBackupFiles, cuadernoRepository, scope) {
         val repository = landRepository
         val files = landBackupFiles
         if (repository != null && files != null) {
@@ -233,6 +318,7 @@ fun App(
                 repository = repository,
                 files = files,
                 scope = scope,
+                cuadernoRepository = cuadernoRepository,
                 onRestored = {
                     readLands()
                     readRemovedLands()
@@ -246,6 +332,104 @@ fun App(
     // The test-build connection check. It exists only when a host injects the tools.
     val connection = remember(connectionTools, scope) {
         connectionTools?.let { tools -> ConnectionController(tools.address, tools.checker, scope) }
+    }
+
+    // The `Campañas` screen under `Ajustes`. It exists only when both the cuaderno store and the host
+    // clock are injected; it persists nothing but the dates the person explicitly saves.
+    val campaigns = remember(cuadernoRepository, cuadernoClock, scope) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            CampaignsController(repository = repository, clock = clock, scope = scope)
+        } else {
+            null
+        }
+    }
+
+    // One permanent land deletion spans both local stores: the cuaderno records go first, then the
+    // land, through the one orchestrator that owns that order. Without a land store there is nothing
+    // to delete, and without a cuaderno the deletion stays land-only, exactly as before.
+    val permanentDeletion = remember(landRepository, cuadernoRepository) {
+        landRepository?.let { lands -> PermanentLandDeletion(lands, cuadernoRepository) }
+    }
+
+    // One land's `Gastos`. It exists only when both the cuaderno store and the host clock are
+    // injected, reads the store once per entry, and writes only on an explicit save or delete. A
+    // confirmed save returns to the list route itself, so the save and the navigation cannot race.
+    val gastos = remember(cuadernoRepository, cuadernoClock, scope) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            GastosController(
+                repository = repository,
+                clock = clock,
+                scope = scope,
+                // A general gasto returns to the all-lands detail it was entered from; a land's own
+                // gasto returns to that land's list.
+                onSaved = {
+                    destination = when (destination) {
+                        AppDestination.AddGeneralGasto,
+                        AppDestination.EditGeneralGasto,
+                        -> AppDestination.AllLandsDetail
+
+                        else -> AppDestination.Gastos
+                    }
+                },
+                // Every confirmed write re-reads the all-lands overview, so a general gasto counts
+                // there the moment it is saved or removed.
+                onChanged = { allLands?.refresh() },
+            )
+        } else {
+            null
+        }
+    }
+
+    // One land's `Aceituna entregada` and `Dinero recibido`, on the same terms as `Gastos`: they
+    // exist only with both the store and the host clock, and a confirmed save returns to the list.
+    val entregas = remember(cuadernoRepository, cuadernoClock, scope) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            EntregasController(
+                repository = repository,
+                clock = clock,
+                scope = scope,
+                onSaved = { destination = AppDestination.Entregas },
+            )
+        } else {
+            null
+        }
+    }
+    val ingresos = remember(cuadernoRepository, cuadernoClock, scope) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            IngresosController(
+                repository = repository,
+                clock = clock,
+                scope = scope,
+                onSaved = { destination = AppDestination.Ingresos },
+            )
+        } else {
+            null
+        }
+    }
+
+    // One land's `Resumen`. It reads the store once per entry and writes nothing at all; the one
+    // campaña choice it resolves is reported back into `viewedCampaign`, so a later entry of this or
+    // any other cuaderno surface starts from the same campaña without anything being stored.
+    val profitability = remember(cuadernoRepository, cuadernoClock) {
+        val repository = cuadernoRepository
+        val clock = cuadernoClock
+        if (repository != null && clock != null) {
+            ProfitabilityController(
+                repository = repository,
+                clock = clock,
+                onCampaignChosen = { choice -> viewedCampaign = choice },
+            )
+        } else {
+            null
+        }
     }
 
     // Which tab reads as selected. Privacy keeps the section it was opened from (its own `Volver`
@@ -289,6 +473,18 @@ fun App(
         }
         if (target == AppDestination.RemovedLands) {
             permanentlyDeleteLandState = null
+        }
+        if (target == AppDestination.Entregas) {
+            entregas?.cancelForm()
+        }
+        if (target == AppDestination.Ingresos) {
+            ingresos?.cancelForm()
+        }
+        if (target == AppDestination.Gastos) {
+            gastos?.cancelForm()
+        }
+        if (target == AppDestination.AllLandsDetail) {
+            gastos?.cancelForm()
         }
         destination = target
         // Back to a top-level tab also makes it the remembered section, so a later `Ajustes`
@@ -414,6 +610,11 @@ fun App(
                             destination = AppDestination.LandBackup
                         }
                     },
+                    onOpenCampaigns = if (campaigns != null) {
+                        { destination = AppDestination.Campaigns }
+                    } else {
+                        null
+                    },
                 )
                 AppDestination.Coverage -> CoverageScreen(
                     onBack = { destination = coverageReturn },
@@ -478,6 +679,46 @@ fun App(
                         readRemovedLands()
                         destination = AppDestination.RemovedLands
                     },
+                    onOpenResumen = profitability?.let {
+                        { land: Land ->
+                            resumenLand = land
+                            destination = AppDestination.Resumen
+                        }
+                    },
+                    onOpenEntregas = entregas?.let { controller ->
+                        { land ->
+                            controller.open(land.id, land.name)
+                            destination = AppDestination.Entregas
+                        }
+                    },
+                    onOpenIngresos = ingresos?.let { controller ->
+                        { land ->
+                            controller.open(land.id, land.name)
+                            destination = AppDestination.Ingresos
+                        }
+                    },
+                    onOpenGastos = gastos?.let { controller ->
+                        { land ->
+                            controller.open(land.id, land.name)
+                            destination = AppDestination.Gastos
+                        }
+                    },
+                    allLands = if (landListState.loadFailed) null else allLands?.state?.cardState,
+                    onOpenAllLands = allLands?.let { controller ->
+                        {
+                            // Reading before navigating means the detail can never render another
+                            // campaña's figures while its own read is still landing.
+                            val removed = runCatching { landRepository?.listRemoved().orEmpty() }
+                                .getOrElse { emptyList() }
+                                .map { it.land }
+                            controller.open(landListState.lands, removed, viewedCampaign)
+                            gastos?.openGeneral(viewedCampaign)
+                            destination = AppDestination.AllLandsDetail
+                        }
+                    },
+                    onSelectAllLandsCampaign = allLands?.let { controller ->
+                        { choice -> controller.onAction(AllLandsAction.SelectCampaign(choice)) }
+                    },
                 )
 
                 // Export and restore through the platform picker. Choosing a file only previews it;
@@ -491,6 +732,222 @@ fun App(
                         onCancelPreview = controller::dismissPreview,
                         onBack = { destination = AppDestination.Settings },
                     )
+                }
+
+                // Read the campañas once on entry and edit only the dates of the one campaña the
+                // editor names. The read is guarded inside the controller, which shows its own retry
+                // state; nothing is created or written on open.
+                AppDestination.Campaigns -> campaigns?.let { controller ->
+                    // Entering the route reads the store once; leaving and coming back reads again,
+                    // and no other composition or day change can write anything.
+                    LaunchedEffect(controller) { controller.open() }
+                    CampaignsScreen(
+                        state = controller.state,
+                        onAction = controller::onAction,
+                    )
+                }
+
+                // One land's read-only summary. Entering the route reads the store once for the land
+                // it was opened for; choosing another campaña re-reads the same land and reports the
+                // choice back, and nothing is ever written. Until that read lands nothing is drawn,
+                // so the screen can never show another land's figures.
+                AppDestination.Resumen -> {
+                    val land = resumenLand
+                    val controller = profitability
+                    if (land != null && controller != null) {
+                        LaunchedEffect(controller, land) {
+                            controller.open(land.id, land.name, viewedCampaign)
+                        }
+                        if (controller.state.landId == land.id) {
+                            ResumenScreen(state = controller.state, onAction = controller::onAction)
+                        }
+                    }
+                }
+
+                // The all-lands detail: the figures of every land together, the per-land breakdown and
+                // the general gastos section. Opening from the card already read the store, so this
+                // route renders that state; its selector reports back here and to the general list so
+                // one campaña choice governs card, detail, general list and the next `Resumen`.
+                AppDestination.AllLandsDetail -> {
+                    val controller = allLands
+                    val gastosController = gastos
+                    if (controller != null && gastosController != null) {
+                        AllLandsDetailScreen(
+                            state = controller.state,
+                            general = gastosController.listState,
+                            onAction = { action ->
+                                controller.onAction(action)
+                                if (action is AllLandsAction.SelectCampaign) {
+                                    gastosController.onAction(
+                                        GastosAction.SelectCampaign(action.choice),
+                                    )
+                                }
+                            },
+                            onGeneralAction = { action ->
+                                gastosController.onAction(action)
+                                when (action) {
+                                    GastosAction.StartAdd -> if (gastosController.formState != null) {
+                                        destination = AppDestination.AddGeneralGasto
+                                    }
+
+                                    is GastosAction.StartEdit -> if (gastosController.formState != null) {
+                                        destination = AppDestination.EditGeneralGasto
+                                    }
+
+                                    else -> Unit
+                                }
+                            },
+                        )
+                    }
+                }
+
+                // One land's records. Entering the route reads the store once through `open`; the
+                // list reports its one form action here, and nothing is written until its save.
+                AppDestination.Gastos -> gastos?.let { controller ->
+                    GastosListScreen(
+                        state = controller.listState,
+                        onAction = { action ->
+                            controller.onAction(action)
+                            when (action) {
+                                GastosAction.StartAdd -> if (controller.formState != null) {
+                                    destination = AppDestination.AddGasto
+                                }
+
+                                is GastosAction.StartEdit -> if (controller.formState != null) {
+                                    destination = AppDestination.EditGasto
+                                }
+
+                                else -> Unit
+                            }
+                        },
+                    )
+                }
+
+                // The one gasto form. A missing draft (the store could not be read when the form was
+                // asked for) falls back to the list instead of rendering an empty form.
+                AppDestination.AddGasto,
+                AppDestination.EditGasto,
+                -> gastos?.let { controller ->
+                    val form = controller.formState
+                    if (form == null) {
+                        LaunchedEffect(controller) { destination = AppDestination.Gastos }
+                    } else {
+                        GastoFormScreen(
+                            state = form,
+                            onAction = controller::onFormAction,
+                            onSave = { controller.onFormAction(GastoFormAction.Save) },
+                            onCancel = {
+                                controller.cancelForm()
+                                destination = AppDestination.Gastos
+                            },
+                        )
+                    }
+                }
+
+                // The one general gasto form: the shared gasto form with `landId == null`, so the
+                // same validation and write store an ordinary gasto that belongs to no land.
+                AppDestination.AddGeneralGasto,
+                AppDestination.EditGeneralGasto,
+                -> gastos?.let { controller ->
+                    val form = controller.formState
+                    if (form == null) {
+                        LaunchedEffect(controller) { destination = AppDestination.AllLandsDetail }
+                    } else {
+                        GastoFormScreen(
+                            state = form,
+                            onAction = controller::onFormAction,
+                            onSave = { controller.onFormAction(GastoFormAction.Save) },
+                            onCancel = {
+                                controller.cancelForm()
+                                destination = AppDestination.AllLandsDetail
+                            },
+                        )
+                    }
+                }
+
+                // One land's deliveries. The list reports its one form action here; the oldest
+                // pending prueba and each row's `Poner la prueba` both open the same edit route.
+                AppDestination.Entregas -> entregas?.let { controller ->
+                    EntregasListScreen(
+                        state = controller.listState,
+                        onAction = { action ->
+                            controller.onAction(action)
+                            when (action) {
+                                EntregasAction.StartAdd -> if (controller.formState != null) {
+                                    destination = AppDestination.AddEntrega
+                                }
+
+                                is EntregasAction.StartEdit -> if (controller.formState != null) {
+                                    destination = AppDestination.EditEntrega
+                                }
+
+                                EntregasAction.StartOldestPending -> if (controller.formState != null) {
+                                    destination = AppDestination.EditEntrega
+                                }
+
+                                else -> Unit
+                            }
+                        },
+                    )
+                }
+
+                AppDestination.AddEntrega,
+                AppDestination.EditEntrega,
+                -> entregas?.let { controller ->
+                    val form = controller.formState
+                    if (form == null) {
+                        LaunchedEffect(controller) { destination = AppDestination.Entregas }
+                    } else {
+                        EntregaFormScreen(
+                            state = form,
+                            onAction = controller::onFormAction,
+                            onSave = { controller.onFormAction(EntregaFormAction.Save) },
+                            onCancel = {
+                                controller.cancelForm()
+                                destination = AppDestination.Entregas
+                            },
+                        )
+                    }
+                }
+
+                // One land's money received. It records money on its own and never reads a delivery.
+                AppDestination.Ingresos -> ingresos?.let { controller ->
+                    IngresosListScreen(
+                        state = controller.listState,
+                        onAction = { action ->
+                            controller.onAction(action)
+                            when (action) {
+                                IngresosAction.StartAdd -> if (controller.formState != null) {
+                                    destination = AppDestination.AddIngreso
+                                }
+
+                                is IngresosAction.StartEdit -> if (controller.formState != null) {
+                                    destination = AppDestination.EditIngreso
+                                }
+
+                                else -> Unit
+                            }
+                        },
+                    )
+                }
+
+                AppDestination.AddIngreso,
+                AppDestination.EditIngreso,
+                -> ingresos?.let { controller ->
+                    val form = controller.formState
+                    if (form == null) {
+                        LaunchedEffect(controller) { destination = AppDestination.Ingresos }
+                    } else {
+                        IngresoFormScreen(
+                            state = form,
+                            onAction = controller::onFormAction,
+                            onSave = { controller.onFormAction(IngresoFormAction.Save) },
+                            onCancel = {
+                                controller.cancelForm()
+                                destination = AppDestination.Ingresos
+                            },
+                        )
+                    }
                 }
 
                 AppDestination.AddLand -> {
@@ -645,7 +1102,18 @@ fun App(
                             }
                         },
                         onDeletePermanently = { removed ->
-                            permanentlyDeleteLandState = removed.toPermanentlyDeleteLandState()
+                            // Read the record counts once, when the confirmation opens: `null` when
+                            // the cuaderno cannot be read, zeros when no cuaderno store is injected.
+                            val cuaderno = cuadernoRepository
+                            val counts = if (cuaderno == null) {
+                                LandRecordCounts()
+                            } else {
+                                runCatching {
+                                    landRecordCounts(cuaderno.snapshot(), removed.land.id)
+                                }.getOrNull()
+                            }
+                            permanentlyDeleteLandState =
+                                removed.toPermanentlyDeleteLandState(counts)
                             destination = AppDestination.PermanentlyDeleteLand
                         },
                         onRetry = readRemovedLands,
@@ -656,16 +1124,16 @@ fun App(
                 // good. It targets the confirmation state's own id, so no other land can be touched,
                 // and a missing record or a refused write keeps the confirmation with its own message.
                 AppDestination.PermanentlyDeleteLand -> permanentlyDeleteLandState?.let { renderedState ->
-                    val repository = landRepository
+                    val deletion = permanentDeletion
                     PermanentlyDeleteLandScreen(
                         state = renderedState,
                         onDelete = {
                             val cleared = (permanentlyDeleteLandState ?: renderedState)
                                 .reduce(PermanentlyDeleteLandAction.DeleteClicked)
                             permanentlyDeleteLandState = cleared
-                            if (repository != null) {
+                            if (deletion != null) {
                                 val result = runCatching {
-                                    repository.permanentlyDelete(cleared.landId)
+                                    deletion.permanentlyDelete(cleared.landId)
                                 }
                                 when (result.getOrNull()) {
                                     is LandLifecycleResult.Done -> {
