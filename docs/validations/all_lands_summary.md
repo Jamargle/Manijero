@@ -1,70 +1,63 @@
 # Validation: `all_lands_summary`
 
-**Verdict: revise** — 2026-11-29, independent validation of `ab54911` (base `262929b`). No product
-code changed; every probe was applied, run and reverted.
+**Verdict: accept** — 2026-11-29. Round 1 on `ab54911` (base `262929b`) found F1–F4. The repair
+`930a93b` + `ba64a27` closed F1, F2 and F4; `925525f` closes F3 and is docs-only. No product code
+changed by the validator; every probe was applied, run and reverted.
 [Contract](../specs/all_lands_summary.md) · [appendix](../specs/all_lands_summary.appendix.md)
 
-## Required repairs
+## Findings and closure
 
-**F1 (medium) — two pinned rendering rules are asserted nowhere; both mutations survive.** Changing
-the card guard to `if (state.isEmpty)` + `campaignLabel.orEmpty()` (a store with no campaña invents
-`Todavía no hay apuntes en la campaña .`) leaves all 492 focused tests green, and no test renders a
-breakdown whose only records are general gastos (previews alone cover it). Both are scenario-2 text.
-Change: one `jvmTest` for the no-campaña card (three `Sin datos`, `Todavía no hay campañas.`, no
-`all_lands_empty` line, the button still opens) and one `CuadernoTotalsTest` case with general gastos
-only (`rows + general = campaignTotals`, every active row empty, general row last).
+- **F1 (medium, closed)** — the no-campaña card and a general-gastos-only breakdown were asserted
+  nowhere. `930a93b` adds one `jvmTest` and one `CuadernoTotalsTest` case; both mutations fail.
+- **F2 (medium, closed)** — scenario 5 was unpinned through `App`. `930a93b`/`ba64a27` add the
+  two-campaña card → detail → land `Resumen` journey; all three mutations fail it.
+- **F3 (low, closed by `925525f`)** — the screenshot doc overstated the 360 dp 2× capture. The doc
+  now says the 900×1000 pair carries `Por terreno` with its note and rows; in the 360×800 2× pair the
+  rows stay below the fold on both hosts, only the Android frame reaches the `Por terreno` heading and
+  the first lines of its note; the general section is below the fold of both. Reopened both goldens:
+  Desktop ends at the estimate sentence, Android shows `Por terreno` and three note lines at the
+  bottom edge — the sentences match the PNGs. The appendix F3 line says the same.
+- **F4 (nit, closed)** — the general section ignored its own `GastosApiState.UNREADABLE`; it now
+  renders `campaigns_read_failed` + `Reintentar` (`GastosAction.Retry`), with a preview.
 
-**F2 (medium) — scenario 5 is unpinned through `App`.** Forcing `readAllLands`/`controller.open(...,
-selected = null)` and deleting the detail's `gastosController.onAction(SelectCampaign(...))` each
-leave all 492 focused tests passing; only the controller callback is tested. Change: one
-`AllLandsScreenInteractionTest` journey with two campañas — pick `2025/2026` on the card, open the
-detail (`Campaña 2025/2026` + its figures), choose `2026/2027`, go back (card reads `2026/2027`),
-open a land's `Resumen` (reads `2026/2027`), assert the general rows followed and no store write.
+Round 1 also independently confirmed (still valid; product logic untouched by the repairs): the
+breakdown invariant over six states, `landTotals`/`campaignTotals` agreement, the purge/count
+agreement, general-gasto isolation, merged semantics with a 48 dp control, and store/format/
+repository untouched. The 18 changed land-list pairs are the card's shift with the fixed FAB band.
 
-**F3 (low) — `docs/screenshot-regression.md` overstates the 360 dp 2× capture.** It says both new
-captures show `Por terreno` and the rows; in `all_lands_detail_large_text` the breakdown is below the
-fold. Reword so only the 900×1000 pair carries the rows, with the general section below the fold of both.
+## Mutation probes (`930a93b`, `ba64a27`; applied, run, reverted)
 
-**F4 (nit) — the general section ignores `GastosApiState.UNREADABLE`.** If its own read fails while
-the detail's succeeded it prints `Todavía no hay gastos generales en la campaña …`, a claim it did not
-read; render the shared `gastos_read_failed` + `Reintentar` there instead.
+- **F1a** — card guard `if (state.isEmpty)` + `campaignLabel.orEmpty()`: the no-campaña test fails
+  with the invented `Todavía no hay apuntes en la campaña .`. It pins the three `Sin datos`,
+  `Todavía no hay campañas.`, no `Campaña …` label, no empty sentence, and the 48 dp button opening.
+- **F1b** — `campaignBreakdown` dropping the general row fails with `[LAND, LAND]`; promoting it
+  first fails with `[GENERAL, LAND, LAND]`. The test asserts `Σ row gastos = campaignTotals.gastos`,
+  every active row empty, and the general row last.
+- **F2** — (a) the detail's `onAction` not forwarding `SelectCampaign` to the general controller:
+  fails at `2/4/2026 · Abonos`; (b) `readAllLands(selected = null)`: fails at `Campaña 2025/2026`;
+  (c) card→detail open with `selected = null`: fails at `2025/2026`. The journey ends on the older
+  campaña (card 150/600/450, `Resumen` 100/600/500, general row 50,00 €, `2/5/2025 · Abonos`), so the
+  advised fallback cannot pass it, and it checks the unchanged snapshot.
+- **F4** — deleting the `UNREADABLE` branch fails the retry test on the missing
+  `No se ha podido abrir el cuaderno. Inténtalo otra vez.`; no empty campaña, total or add button can
+  render there.
 
-## Independently confirmed
+## Checks rerun (last behaviour run; still valid, no code changed since)
 
-- Invariant recomputed by a throwaway test over six states (land with records, land with none, removed
-  land with records, orphan id, general only, nothing): rows plus general equal `campaignTotals`,
-  `null` sides stay `null`, each land/removed/orphan row equals `landTotals`, order LAND → REMOVED →
-  UNKNOWN → GENERAL, a removed land with no record adds no row. Four mutations each fail the suite
-  (dropped removed rows, general gastos in `landTotals`, in `landRecordCounts`, `0 €` for `Sin datos`).
-- The warning count equals what the purge removes (2 campañas: 2/2/1; `purgeLand` clears that land and
-  keeps the other land's and general records). A general gasto saves with `landId = null`, edits keep
-  its id and null, deletes, never enters a land total or list, and grows only the all-lands gastos.
-- Goldens: the 18 changed pairs are identical above the card and below it at a pure +380 px shift
-  (recovery +380; 360 dp +428 Android / +456 Desktop) except the fixed FAB band and ~93 antialiased
-  empty-illustration pixels; the two 360 dp recovery pairs leave no below-region in view. The 4 new
-  captures are honest; disk 58 Desktop + 50 Android = 108 matches the three docs.
-- Accessibility and copy: heading not clickable, three figures one merged node, 48 dp open button,
-  `Terreno quitado`/`Otros terrenos`/`Sin apuntes en esta campaña.`, `1 gasto, 12 entregas y 2
-  ingresos`, `2 gastos, 0 entregas y 0 ingresos`. A 360 dp 1.4×/1.5×/2× throwaway render stays
-  readable and scrollable; grouped money splits inside the number at 1.5×/2×, the documented limit.
-  Scope: store, codec, `formatCents`, `CuadernoRepository` and `CuadernoScaffold` untouched; no chat,
-  backup, Billing or permission change.
+- Focused `:shared:jvmTest --rerun`: 59 suites, 496 tests, 0 failures (4 new tests).
+- `:androidApp:compileDebugKotlin :desktopApp:compileKotlin`: both passed.
+- `verifyDesktopScreenshots` + `verifyAndroidScreenshots`: 108/108 (58 Desktop / 50 Android), matching
+  the three docs; none of the three repair commits touches a PNG, so every golden is unchanged.
+- `./scripts/init.sh --feature all_lands_summary`: passed. `--fast`: 10/10. `--verify`: fast tier,
+  quality gate and full tier (Android host tests, both builds) passed.
+- `925525f` changes 2 files / 2 lines, both docs; no behaviour rerun was needed. `ab54911..HEAD`
+  touches only the detail screen, two tests, the screenshot doc, the appendix and this record.
 
-## Checks rerun (this session)
+## Final assessment and limits
 
-- `--feature all_lands_summary` passed (the four published lines are accurate); focused
-  `:shared:jvmTest --rerun` 59 suites / 492 tests / 0 failures; both host compiles passed.
-- `:shared:verifyScreenshots` passed (108 captures); `init.sh --fast` 10/10 (backend 3526 passed /
-  137 skipped, harness 23, MRR 0.857); `init.sh --verify` passed (fast, quality gate, full tier).
-- Scratch invariant/purge/general probes: 3 tests passed, file removed; mutations reverted.
-
-## Open handoff and limits
-
-- Keep the feature `passing` until F1–F2 are repaired. The spec's manual check (card, breakdown and
-  deletion warning with a screen reader at 2×, and an app with no campaña) has not been run.
-- Host-rendered evidence only: no device, TalkBack, keyboard, touch or 1.4×/1.5× golden; those rest on
-  throwaway renders. At 360 dp the FAB covers card text, as it already covered other content.
-- The scratch probes are not committed, so F1's second case stays unpinned until the repair lands.
-
-**Security:** no new input, network, logging, permission or persistence path; reads are local,
-failures collapse into shared copy, no land or personal data is logged. No finding.
+- Accept. Recommended status: `accepted` (the coordinator persists it in `feature_list.json`; this
+  validator did not modify it).
+- Host-rendered evidence only: no device, TalkBack, keyboard, touch or 1.4×/1.5× golden. The spec's
+  manual screen-reader walkthrough at 2× (card, breakdown, deletion warning) has not been run.
+- **Security:** no new input, network, logging, permission or persistence path; reads are local,
+  failures collapse into shared copy, no land or personal data is logged. No finding.

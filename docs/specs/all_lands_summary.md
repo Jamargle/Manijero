@@ -122,4 +122,4 @@ UI involved: yes. A new read-only card on `Mis terrenos`, one detail screen, the
 
 ## Appendix
 
-See [`all_lands_summary.appendix.md`](all_lands_summary.appendix.md) for research, plan, evidence, and the validator checklist.
+See [`docs/archive/specs/all_lands_summary.appendix.md`](../archive/specs/all_lands_summary.appendix.md) on 2026-11-29 to keep this contract short.
