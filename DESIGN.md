@@ -471,7 +471,7 @@ is not a coverage section and adds no destination. See the [DAT contract](docs/s
   `Apuntar una entrega`; a missing prueba never reads `0` and the total never shows a partial figure
   without that sentence. The screen ends with `Apuntar una entrega`; the one-tap DAT pill is in the
   top bar shared with `Mis terrenos` and `Cuaderno`. See the [DAT access contract](docs/specs/dat_topbar_access.md).
-  `Dinero recibido` enters each amount on its own and states on screen that it is not calculated
+  `Dinero recibido` carries a `Categoría` dropdown (the seven built-in income categories, `Venta de aceituna` preselected, no `Otra…`) and its rows read `date · category` above the amount; it enters each amount on its own and states on screen that it is not calculated
   from the entregas, with the same selector, money format, delete confirmation and refusal rules.
   Both keep the viewed campaña in screen state. See the
   [entregas and ingresos contract](docs/specs/land_entregas_income.md).

@@ -7,6 +7,8 @@
 - Verification: focused shared backup, cuaderno-repository, and backup-interaction tests; commands are in Focused verification.
 - Notes: owner decisions 2026-11-28 (one file = lands + cuaderno, v1 files still import, replace-all with an explicit counting preview, no merge/encryption/cloud/automatic transfer). The six decisions the owner left open are settled in [the appendix](../archive/specs/cuaderno_backup.appendix.md#planning-decisions) with the risk each leaves.
 
+> Superseded in part 2026-11-29 by [cuaderno_income_categories](cuaderno_income_categories.md): the portable file is now `version: 3` (ingresos carry a category); `version: 2` and `version: 1` still read.
+
 ## Goal
 
 A person who exports once can carry their whole cuaderno — campañas, custom categories, gastos, aceituna entregada, dinero recibido — to another device in the same file as their lands, and restore it there, without an account, cloud, or merge.

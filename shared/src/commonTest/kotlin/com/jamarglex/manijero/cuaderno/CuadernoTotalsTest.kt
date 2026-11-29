@@ -265,7 +265,7 @@ class CuadernoTotalsTest {
         )
 
     private fun ingreso(id: String, campaignId: String, landId: String, amountCents: Long): Ingreso =
-        Ingreso(id, campaignId, landId, CuadernoDate(2027, 1, 1), amountCents)
+        Ingreso(id, campaignId, landId, CuadernoDate(2027, 1, 1), "venta_aceituna", amountCents)
 
     private fun entrega(id: String, campaignId: String, landId: String): Entrega =
         Entrega(id, campaignId, landId, CuadernoDate(2026, 12, 1), 5_000_000, null, EntregaOrigin.VUELO)

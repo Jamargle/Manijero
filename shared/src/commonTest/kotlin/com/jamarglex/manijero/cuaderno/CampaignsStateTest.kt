@@ -101,7 +101,7 @@ class CampaignsStateTest {
                 Entrega("e2", "c1", "land-1", CuadernoDate(2027, 2, 28), 1_000, null, EntregaOrigin.SUELO),
             ),
             ingresos = listOf(
-                Ingreso("i1", "c1", "land-1", CuadernoDate(2027, 3, 1), 1_000),
+                Ingreso("i1", "c1", "land-1", CuadernoDate(2027, 3, 1), "venta_aceituna", 1_000),
             ),
         )
         val before = snapshot

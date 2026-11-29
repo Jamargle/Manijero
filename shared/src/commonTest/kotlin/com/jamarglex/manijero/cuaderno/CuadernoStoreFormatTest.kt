@@ -2,6 +2,7 @@ package com.jamarglex.manijero.cuaderno
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -50,11 +51,51 @@ class CuadernoStoreFormatTest {
     }
 
     @Test
+    fun a_v1_store_reads_every_record_with_the_default_income_category_and_writes_v2() {
+        val v1 = listOf(
+            "cuaderno-store-v1",
+            "campaigns",
+            "campaign-0|2026/2027|2026-03-01|2027-02-28",
+            "categories",
+            "gastos",
+            "gasto-0|campaign-0|land-1|2026-04-01|abonos||100|||0",
+            "entregas",
+            "entrega-0|campaign-0|land-1|2026-11-02|1000||VUELO",
+            "ingresos",
+            "ingreso-0|campaign-0|land-1|2027-01-20|50000",
+        ).joinToString("\n")
+
+        val decoded = assertNotNull(CuadernoStoreFormat.decode(v1, requireEveryRecord = true))
+
+        assertEquals(1, decoded.gastos.size)
+        assertEquals(1, decoded.entregas.size)
+        assertEquals(DEFAULT_INGRESO_CATEGORY_ID, decoded.ingresos.single().categoryId)
+        assertEquals(50_000L, decoded.ingresos.single().amountCents)
+        val rewritten = CuadernoStoreFormat.encode(decoded)
+        assertTrue(rewritten.startsWith("cuaderno-store-v2\n"))
+        assertTrue(rewritten.lines().contains("ingreso-0|campaign-0|land-1|2027-01-20|venta_aceituna|50000"))
+        assertEquals(decoded, CuadernoStoreFormat.decode(rewritten, requireEveryRecord = true))
+    }
+
+    @Test
+    fun a_mixed_shape_or_an_unknown_income_category_is_not_read() {
+        val head = "campaigns\ncampaign-0|2026/2027|2026-03-01|2027-02-28\ncategories\ngastos\nentregas\ningresos\n"
+        val sixFieldsUnderV1 = "cuaderno-store-v1\n${head}ingreso-0|campaign-0|land-1|2027-01-20|venta_aceite|50000"
+        val fiveFieldsUnderV2 = "cuaderno-store-v2\n${head}ingreso-0|campaign-0|land-1|2027-01-20|50000"
+        val unknownCategory = "cuaderno-store-v2\n${head}ingreso-0|campaign-0|land-1|2027-01-20|inventada|50000"
+
+        listOf(sixFieldsUnderV1, fiveFieldsUnderV2, unknownCategory).forEach { value ->
+            assertEquals(0, CuadernoStoreFormat.decode(value)?.ingresos?.size)
+            assertNull(CuadernoStoreFormat.decode(value, requireEveryRecord = true))
+        }
+    }
+
+    @Test
     fun a_missing_or_repeated_section_marker_is_not_a_store() {
         val encoded = CuadernoStoreFormat.encode(fullSnapshot())
         assertNull(CuadernoStoreFormat.decode(null))
         assertNull(CuadernoStoreFormat.decode(""))
-        assertNull(CuadernoStoreFormat.decode("cuaderno-store-v2\ncampaigns\ncategories\ngastos\nentregas\ningresos"))
+        assertNull(CuadernoStoreFormat.decode("cuaderno-store-v3\ncampaigns\ncategories\ngastos\nentregas\ningresos"))
         val withoutEntregas = encoded.lines().filterNot { it == "entregas" }.joinToString("\n")
         assertNull(CuadernoStoreFormat.decode(withoutEntregas))
         val repeated = encoded + "\ncampaigns"
@@ -88,7 +129,7 @@ class CuadernoStoreFormatTest {
         val campaign = Campaña("campaign-0", "2026/2027", CuadernoDate(2026, 3, 1), CuadernoDate(2027, 2, 28))
         val gasto = Gasto("gasto-0", "campaign-9", "land-1", CuadernoDate(2026, 4, 1), "abonos", null, 100, emptyList(), null)
         val entrega = Entrega("entrega-0", campaign.id, "land-1", CuadernoDate(2026, 11, 2), 1_000, null, EntregaOrigin.VUELO)
-        val ingreso = Ingreso("ingreso-0", campaign.id, "land-1", CuadernoDate(2027, 1, 2), 200)
+        val ingreso = Ingreso("ingreso-0", campaign.id, "land-1", CuadernoDate(2027, 1, 2), "venta_aceituna", 200)
         val encoded = CuadernoStoreFormat.encode(
             CuadernoSnapshot(campaigns = listOf(campaign), gastos = listOf(gasto), entregas = listOf(entrega), ingresos = listOf(ingreso)),
         )
@@ -153,7 +194,7 @@ class CuadernoStoreFormatTest {
         )
         val entrega = Entrega("entrega-0", campaign.id, "land-1", CuadernoDate(2026, 12, 3), 1_234_500, 215, EntregaOrigin.VUELO)
         val pendingPrueba = Entrega("entrega-1", campaign.id, "land-1", CuadernoDate(2026, 12, 4), 900_000, null, EntregaOrigin.SUELO)
-        val ingreso = Ingreso("ingreso-0", campaign.id, "land-1", CuadernoDate(2027, 1, 20), 50_000)
+        val ingreso = Ingreso("ingreso-0", campaign.id, "land-1", CuadernoDate(2027, 1, 20), "venta_aceituna", 50_000)
         return CuadernoSnapshot(
             campaigns = listOf(campaign),
             categories = listOf(category),

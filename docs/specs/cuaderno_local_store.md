@@ -7,6 +7,8 @@
 - Verification: focused shared-store and adapter tests; commands are in Focused verification.
 - Notes: owner decisions 2026-11-28 for the eight-feature cuaderno batch. This store is the data contract for the next seven features: no UI, backend, account, sync, network, telemetry, or OS backup. It follows the current model in [`docs/domain-model.md`](../domain-model.md#cuaderno-de-campaña).
 
+> Superseded in part 2026-11-29 by [cuaderno_income_categories](cuaderno_income_categories.md): the store is now `cuaderno-store-v2` (ingresos carry a category); `cuaderno-store-v1` is still read and never written again.
+
 ## Goal
 
 Provide one versioned, device-local cuaderno aggregate grouped by campaña, exposed through a `commonMain` repository, with exact whole-unit storage, totals derived on every read, and a durable cascade when a land is deleted for good.

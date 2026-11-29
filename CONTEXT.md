@@ -25,7 +25,7 @@ Use these terms consistently across product and engineering documents. This is a
 | Vuelo / Suelo | Olives picked from the tree (vuelo) versus collected from the ground (suelo) |
 | Prueba (rendimiento) | The oil yield the cooperative reports as a percentage of oil per kg of olives; unknown until it arrives and never estimated by the app |
 | Litros de aceite | The oil equivalent of an entrega: weight times rendimiento; absent while the prueba is pending |
-| Ingreso | One amount of money received for a land's olives in a campaña; recorded separately from entregas, and several are allowed |
+| Ingreso | One amount of money received for a land in a campaña, with one of seven built-in categories (`Venta de aceituna` first; custom categories are expense-only); recorded separately from entregas, and several are allowed |
 | Rentabilidad | An estimate only: total income minus total expenses in euros, always shown beside both totals |
 | PAC | Common Agricultural Policy of the European Union |
 | PEPAC | Spain's Strategic Plan for the PAC |

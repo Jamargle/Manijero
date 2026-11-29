@@ -343,4 +343,25 @@ class CuadernoRepositoryTest {
         repository.createIngreso(ingresoDraft(repository.campaignId()))
         return repository
     }
+
+    @Test
+    fun an_ingreso_without_a_known_category_is_refused_without_a_write() {
+        val storage = MemoryCuadernoStorage()
+        val repository = testCuadernoRepository(storage)
+        repository.createCampaign(marchDraft())
+        val campaignId = repository.campaignId()
+        val writes = storage.primaryWrites
+
+        listOf("inventada", "otros", "").forEach { bad ->
+            val result = runCatching { repository.createIngreso(ingresoDraft(campaignId, categoryId = bad)) }
+            assertTrue(result.getOrNull() != CuadernoWriteResult.Done, "'$bad' must not be stored")
+        }
+        assertEquals(
+            CuadernoWriteResult.Missing,
+            repository.createIngreso(ingresoDraft(campaignId, categoryId = "inventada")),
+        )
+        assertEquals(CuadernoWriteResult.Done, repository.createIngreso(ingresoDraft(campaignId, categoryId = "venta_aceite")))
+        assertEquals(listOf("venta_aceite"), repository.snapshot().ingresos.map { it.categoryId })
+        assertEquals(writes + 1, storage.primaryWrites)
+    }
 }

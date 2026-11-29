@@ -41,7 +41,7 @@ class IngresosControllerTest {
         val previousId = repository.campaignId("2025/2026")
         repository.createIngreso(ingresoDraft(currentId, amount = "500,00"))
         repository.createIngreso(
-            IngresoDraft(currentId, "land-1", CuadernoDate(2027, 2, 3), "1200,00"),
+            IngresoDraft(currentId, "land-1", CuadernoDate(2027, 2, 3), "venta_aceituna", "1200,00"),
         )
         repository.createIngreso(ingresoDraft(currentId, landId = "land-2", amount = "7,00"))
         repository.createIngreso(ingresoDraft(previousId, amount = "9,00"))
@@ -279,5 +279,40 @@ class IngresosControllerTest {
         assertEquals(IngresosApiState.READY, controller.listState.apiState)
         assertEquals(1, controller.listState.rows.size)
         assertEquals(50_000L, controller.listState.ingresosCents)
+    }
+
+    @Test
+    fun theCategoryIsSavedKeptOnEditAndRefusedWhenBlank() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(marchDraft("2026/2027"))
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        controller.onAction(IngresosAction.StartAdd)
+        controller.onFormAction(IngresoFormAction.DayChanged("20"))
+        controller.onFormAction(IngresoFormAction.MonthChanged("1"))
+        controller.onFormAction(IngresoFormAction.YearChanged("2027"))
+        controller.onFormAction(IngresoFormAction.AmountChanged("500"))
+        controller.onFormAction(IngresoFormAction.CategorySelected(""))
+        controller.onFormAction(IngresoFormAction.Save)
+        advanceUntilIdle()
+        assertTrue(repository.snapshot().ingresos.isEmpty())
+        assertTrue(form(controller).showProblems)
+
+        controller.onFormAction(IngresoFormAction.CategorySelected("venta_aceite"))
+        controller.onFormAction(IngresoFormAction.Save)
+        advanceUntilIdle()
+        val stored = repository.snapshot().ingresos.single()
+        assertEquals("venta_aceite", stored.categoryId)
+
+        controller.onAction(IngresosAction.StartEdit(stored.id))
+        assertEquals("venta_aceite", form(controller).category)
+        controller.onFormAction(IngresoFormAction.AmountChanged("600"))
+        controller.onFormAction(IngresoFormAction.Save)
+        advanceUntilIdle()
+        val edited = repository.snapshot().ingresos.single()
+        assertEquals("venta_aceite", edited.categoryId)
+        assertEquals(60_000L, edited.amountCents)
+        assertEquals(60_000L, controller.listState.ingresosCents, "the total adds the same amounts")
     }
 }

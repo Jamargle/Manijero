@@ -418,7 +418,7 @@ class EntregasScreenInteractionTest {
             val campaignId = repository.campaignId()
             repository.createIngreso(ingresoDraft(campaignId, amount = "500,00"))
             repository.createIngreso(
-                IngresoDraft(campaignId, "land-1", CuadernoDate(2027, 2, 3), "1200,00"),
+                IngresoDraft(campaignId, "land-1", CuadernoDate(2027, 2, 3), "venta_aceituna", "1200,00"),
             )
             repository.createEntrega(entregaDraft(campaignId, rendimiento = "21,5"))
             val entregasBefore = repository.snapshot().entregas

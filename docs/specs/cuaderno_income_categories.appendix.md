@@ -38,6 +38,14 @@
 
 ## Feature evidence
 
+- `./scripts/init.sh --feature cuaderno_income_categories`: passed (focused jvmTest block plus `:shared:verifyScreenshots`, no golden moved).
+- `./gradlew :shared:jvmTest`: all pass (new `IngresoFormInteractionTest`, store/copy/backup/state/controller/repository/gasto-category cases added).
+- `CI=true ./scripts/init.sh --fast`: passed, 10 offline checks (backend 3526 passed, 137 skipped; harness 23 passed).
+- v1 -> v2 store fixture (`CuadernoStoreFormatTest`, `CuadernoAutomaticCopiesTest`): ingreso line `ingreso-0|campaign-0|land-1|2027-01-20|50000` reads as `venta_aceituna` and rewrites as `ingreso-0|campaign-0|land-1|2027-01-20|venta_aceituna|50000` under `cuaderno-store-v2`.
+- v2 -> v3 backup (`CuadernoBackupFormatTest`, `LandBackupFormatTest`): a section without `categoryId` reads as v2 with the default, one with it as v3; the mixed shapes and unknown ids are refused; `VERSION == 3`, version 4 is `UNSUPPORTED_VERSION`.
+- Goldens: no `ingresos_*` frames exist and the `gastos_*` frames show the closed picker, so none were re-recorded; verify proved all byte-identical. The open 18/7-option pickers are covered by tests, not by new frames. `--verify` (Android/Desktop packaging) was not run.
+- Decision: `Ingreso` init only requires a non-blank category; `CuadernoRepository.accepts`, the store decoder and the backup reader reject an unknown id (a write returns `Missing`).
+
 ## Validator checklist
 
 - [ ] The 18 gasto and 7 ingreso categories match the approved labels and order, and the seven old ids still resolve.

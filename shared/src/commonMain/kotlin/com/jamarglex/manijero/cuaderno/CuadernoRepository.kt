@@ -447,7 +447,9 @@ class CuadernoRepository(
         hasCampaign(entrega.campaignId) && isLandWritable(entrega.landId)
 
     private fun CuadernoSnapshot.accepts(ingreso: Ingreso): Boolean =
-        hasCampaign(ingreso.campaignId) && isLandWritable(ingreso.landId)
+        hasCampaign(ingreso.campaignId) &&
+            BUILT_IN_INGRESO_CATEGORIES.any { it.id == ingreso.categoryId } &&
+            isLandWritable(ingreso.landId)
 
     private fun CuadernoSnapshot.hasCampaign(id: String): Boolean = campaigns.any { it.id == id }
 

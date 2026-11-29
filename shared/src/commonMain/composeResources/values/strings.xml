@@ -347,6 +347,9 @@
     <string name="ingresos_removed">Dinero quitado.</string>
     <string name="ingresos_row_change_description">Cambiar el dinero del %1$s</string>
     <string name="ingresos_row_remove_description">Quitar el dinero del %1$s</string>
+    <string name="ingresos_field_category">Categoría</string>
+    <string name="ingresos_missing_category">Falta la categoría.</string>
+    <string name="ingresos_row_title">%1$s · %2$s</string>
     <string name="ingresos_field_amount">Importe</string>
     <string name="ingresos_missing_amount">Falta el importe.</string>
     <string name="resumen_title">Resumen</string>

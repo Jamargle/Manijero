@@ -15,9 +15,11 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
+import com.jamarglex.manijero.cuaderno.BUILT_IN_INGRESO_CATEGORIES
 import com.jamarglex.manijero.cuaderno.CampaignChoice
 import com.jamarglex.manijero.cuaderno.Campaña
 import com.jamarglex.manijero.cuaderno.CuadernoDate
+import com.jamarglex.manijero.cuaderno.DEFAULT_INGRESO_CATEGORY_ID
 import com.jamarglex.manijero.cuaderno.CuadernoFieldProblem
 import com.jamarglex.manijero.cuaderno.Ingreso
 import com.jamarglex.manijero.cuaderno.IngresoFormAction
@@ -34,6 +36,7 @@ import com.jamarglex.manijero.design.ManijeroCallout
 import com.jamarglex.manijero.design.ManijeroCalloutTone
 import com.jamarglex.manijero.design.ManijeroCard
 import com.jamarglex.manijero.design.ManijeroCardTone
+import com.jamarglex.manijero.design.ManijeroDropdownField
 import com.jamarglex.manijero.design.ManijeroMeasureField
 import com.jamarglex.manijero.theme.ManijeroLayout
 import com.jamarglex.manijero.theme.ManijeroSpacing
@@ -52,6 +55,9 @@ import manijero.shared.generated.resources.ingresos_count
 import manijero.shared.generated.resources.ingresos_delete_question
 import manijero.shared.generated.resources.ingresos_empty
 import manijero.shared.generated.resources.ingresos_field_amount
+import manijero.shared.generated.resources.ingresos_field_category
+import manijero.shared.generated.resources.ingresos_missing_category
+import manijero.shared.generated.resources.ingresos_row_title
 import manijero.shared.generated.resources.ingresos_intro
 import manijero.shared.generated.resources.ingresos_missing_amount
 import manijero.shared.generated.resources.ingresos_note
@@ -153,6 +159,7 @@ private fun IngresoRow(
     onAction: (IngresosAction) -> Unit,
 ) {
     val date = ingreso.date.dayMonthYearText()
+    val categoryLabel = BUILT_IN_INGRESO_CATEGORIES.firstOrNull { it.id == ingreso.categoryId }?.label.orEmpty()
     val changeDescription = stringResource(Res.string.ingresos_row_change_description, date)
     val removeDescription = stringResource(Res.string.ingresos_row_remove_description, date)
 
@@ -163,7 +170,7 @@ private fun IngresoRow(
             verticalAlignment = Alignment.Top,
         ) {
             Text(
-                text = date,
+                text = stringResource(Res.string.ingresos_row_title, date, categoryLabel),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
                 modifier = Modifier
@@ -278,6 +285,23 @@ private fun IngresoFormFields(
             color = MaterialTheme.colorScheme.error,
         )
     }
+    val selectedCategory = BUILT_IN_INGRESO_CATEGORIES.firstOrNull { it.id == state.category }
+    ManijeroDropdownField(
+        label = stringResource(Res.string.ingresos_field_category),
+        options = BUILT_IN_INGRESO_CATEGORIES.map { it.label },
+        selected = selectedCategory?.label,
+        onSelect = { text ->
+            BUILT_IN_INGRESO_CATEGORIES.firstOrNull { it.label == text }?.let {
+                onAction(IngresoFormAction.CategorySelected(it.id))
+            }
+        },
+        isError = state.showProblems && !validation.categoryKnown,
+        supportingText = if (state.showProblems && !validation.categoryKnown) {
+            stringResource(Res.string.ingresos_missing_category)
+        } else {
+            null
+        },
+    )
     ManijeroMeasureField(
         value = state.amount,
         onValueChange = { onAction(IngresoFormAction.AmountChanged(it)) },
@@ -319,6 +343,7 @@ private fun previewIngreso(id: String, date: CuadernoDate, amountCents: Long): I
     campaignId = "c-running",
     landId = "land-1",
     date = date,
+    categoryId = DEFAULT_INGRESO_CATEGORY_ID,
     amountCents = amountCents,
 )
 
