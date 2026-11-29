@@ -91,7 +91,7 @@ Commands, one line each:
 
 - F1: `AllLandsScreenInteractionTest.a_card_with_no_stored_campaign_names_no_campaign_and_keeps_its_button` pins the no-campaña card (three `Sin datos`, `Todavía no hay campañas.`, no scope label, no empty sentence, the button still opens); `CuadernoTotalsTest.a_general_only_campaign_lists_every_active_land_empty_and_the_general_row_last` pins the general-only breakdown.
 - F2: `AllLandsScreenInteractionTest.the_chosen_campaign_travels_from_the_card_through_the_detail_to_a_lands_resumen` drives two campañas through the real `App` and asserts the general rows follow and the snapshot is unchanged.
-- F3: `docs/screenshot-regression.md` now says only the 900×1000 pair carries `Por terreno`, and the general section sits below the fold of both frames.
+- F3: `docs/screenshot-regression.md` now says the 900×1000 pair carries `Por terreno` with its note and rows, the 360×800 2× rows stay below the fold on both hosts (the Android frame peeks at the heading and the first lines of its note), and the general section sits below the fold of both.
 - F4: the general section renders the shared `campaigns_read_failed` + `Reintentar` (`GastosAction.Retry`) when its own read failed, with an unreadable-state preview; `the_general_section_reports_its_own_failed_read_and_retries` pins it.
 - Re-ran focused `:shared:jvmTest`, both host compiles, `verifyDesktopScreenshots`, `verifyAndroidScreenshots` and `./scripts/init.sh --fast`: green, and no golden changed.
 
