@@ -1,6 +1,7 @@
 package com.jamarglex.manijero.lands
 
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
@@ -8,6 +9,8 @@ import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import com.jamarglex.manijero.App
 import com.jamarglex.manijero.cuaderno.CategoryDraft
 import com.jamarglex.manijero.cuaderno.CuadernoBackup
+import com.jamarglex.manijero.cuaderno.CuadernoClock
+import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
 import com.jamarglex.manijero.cuaderno.CuadernoSnapshotStorage
 import com.jamarglex.manijero.cuaderno.CuadernoStorage
@@ -42,6 +45,8 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class LandBackupFlowInteractionTest {
+    private val cuadernoClock = CuadernoClock { CuadernoDate(2026, 11, 29) }
+
     @Test
     fun aVersion1FilePreviewsTheNoCuadernoLineAndLeavesTheCuadernoUntouched() =
         runDesktopComposeUiTest(width = 900, height = 2400) {
@@ -54,8 +59,18 @@ class LandBackupFlowInteractionTest {
                 val bytesBefore = Files.readString(cuadernoPath)
                 val files = ScriptedFiles(LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot())))
                 setContent {
-                    App(landRepository = repository, landBackupFiles = files, cuadernoRepository = cuaderno)
+                    App(
+                        landRepository = repository,
+                        landBackupFiles = files,
+                        cuadernoRepository = cuaderno,
+                        cuadernoClock = cuadernoClock,
+                    )
                 }
+
+                onNodeWithText("Cuaderno de todos tus terrenos").assertExists()
+                onNodeWithText("Cuadernos por terreno").assertExists()
+                onNodeWithText("Cuaderno de este terreno").assertExists()
+                onNodeWithContentDescription("Resumen de Mi finca actual").assertExists()
 
                 onNodeWithText("Ajustes").performClick()
                 onNodeWithText("Copia en un archivo").performScrollTo().performClick()
@@ -106,7 +121,12 @@ class LandBackupFlowInteractionTest {
                     LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot(), fileCuaderno())),
                 )
                 setContent {
-                    App(landRepository = repository, landBackupFiles = files, cuadernoRepository = cuaderno)
+                    App(
+                        landRepository = repository,
+                        landBackupFiles = files,
+                        cuadernoRepository = cuaderno,
+                        cuadernoClock = cuadernoClock,
+                    )
                 }
 
                 onNodeWithText("Ajustes").performClick()
@@ -167,7 +187,12 @@ class LandBackupFlowInteractionTest {
                     LandBackupOpenResult.Opened(LandBackupFormat.encode(backupSnapshot(), fileCuaderno())),
                 )
                 setContent {
-                    App(landRepository = repository, landBackupFiles = files, cuadernoRepository = cuaderno)
+                    App(
+                        landRepository = repository,
+                        landBackupFiles = files,
+                        cuadernoRepository = cuaderno,
+                        cuadernoClock = cuadernoClock,
+                    )
                 }
 
                 onNodeWithText("Ajustes").performClick()

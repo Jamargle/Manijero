@@ -307,7 +307,7 @@ class ResumenScreenInteractionTest {
 
                 onNodeWithContentDescription("Volver").performClick()
 
-                onNodeWithContentDescription("Añadir terreno").assertExists()
+                onNodeWithText("Cuaderno de campaña").assertExists()
                 onNodeWithContentDescription("Resumen de El Llano").assertExists()
             } finally {
                 directory.toFile().deleteRecursively()

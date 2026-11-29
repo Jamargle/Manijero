@@ -22,40 +22,69 @@ class AppNavigationTest {
     @Test
     fun `lands tab exists only with a local repository`() {
         assertEquals(
-            listOf(AppSection.Lands, AppSection.Assistant, AppSection.Settings),
-            availableSections(landsAvailable = true),
+            listOf(AppSection.Lands, AppSection.Cuaderno, AppSection.Assistant, AppSection.Settings),
+            availableSections(landsAvailable = true, cuadernoAvailable = true),
         )
         assertEquals(
             listOf(AppSection.Assistant, AppSection.Settings),
-            availableSections(landsAvailable = false),
+            availableSections(landsAvailable = false, cuadernoAvailable = false),
+        )
+        assertEquals(
+            listOf(AppSection.Lands, AppSection.Assistant, AppSection.Settings),
+            availableSections(landsAvailable = true, cuadernoAvailable = false),
+        )
+        assertEquals(
+            listOf(AppSection.Cuaderno, AppSection.Assistant, AppSection.Settings),
+            availableSections(landsAvailable = false, cuadernoAvailable = true),
         )
     }
 
     @Test
     fun `lands opens on the leftmost tab and the assistant sits beside it`() {
-        val sections = availableSections(landsAvailable = true)
+        val sections = availableSections(landsAvailable = true, cuadernoAvailable = true)
 
         assertEquals(0, sections.indexOf(AppSection.Lands))
-        assertEquals(1, sections.indexOf(AppSection.Assistant))
-        assertEquals(2, sections.indexOf(AppSection.Settings))
+        assertEquals(1, sections.indexOf(AppSection.Cuaderno))
+        assertEquals(2, sections.indexOf(AppSection.Assistant))
+        assertEquals(3, sections.indexOf(AppSection.Settings))
     }
 
     @Test
     fun `lands is the launch destination when a store exists`() {
-        assertEquals(AppDestination.LandList, initialDestination(landsAvailable = true))
-        assertEquals(AppSection.Lands, initialSection(landsAvailable = true))
+        assertEquals(AppDestination.CuadernoHome, initialDestination(landsAvailable = true, cuadernoAvailable = true))
+        assertEquals(AppSection.Cuaderno, initialSection(landsAvailable = true, cuadernoAvailable = true))
     }
 
     @Test
     fun `assistant is the launch destination without a store`() {
-        assertEquals(AppDestination.Chat, initialDestination(landsAvailable = false))
-        assertEquals(AppSection.Assistant, initialSection(landsAvailable = false))
+        assertEquals(AppDestination.Chat, initialDestination(landsAvailable = false, cuadernoAvailable = false))
+        assertEquals(AppSection.Assistant, initialSection(landsAvailable = false, cuadernoAvailable = false))
+    }
+
+    @Test
+    fun `lands remains the fallback when the cuaderno store is absent`() {
+        assertEquals(AppDestination.LandList, initialDestination(landsAvailable = true, cuadernoAvailable = false))
+        assertEquals(AppSection.Lands, initialSection(landsAvailable = true, cuadernoAvailable = false))
+        assertEquals(
+            AppDestination.Chat,
+            backTarget(
+                AppDestination.LandList,
+                AppSection.Lands,
+                AppDestination.Chat,
+                cuadernoAvailable = false,
+            ),
+        )
     }
 
     @Test
     fun `the launch tab is always an available section`() {
-        listOf(true, false).forEach { landsAvailable ->
-            assertTrue(initialSection(landsAvailable) in availableSections(landsAvailable))
+        listOf(false, true).forEach { landsAvailable ->
+            listOf(false, true).forEach { cuadernoAvailable ->
+                assertTrue(
+                    initialSection(landsAvailable, cuadernoAvailable) in
+                        availableSections(landsAvailable, cuadernoAvailable),
+                )
+            }
         }
     }
 
@@ -74,6 +103,10 @@ class AppNavigationTest {
                 destination = AppDestination.LandList,
                 previousSection = AppSection.Assistant,
             ),
+        )
+        assertEquals(
+            AppSection.Cuaderno,
+            rememberedSectionAfterBack(AppDestination.CuadernoHome, AppSection.Lands),
         )
     }
 
@@ -100,12 +133,13 @@ class AppNavigationTest {
     fun `each tab opens its own top-level screen`() {
         assertEquals(AppDestination.Chat, sectionDestination(AppSection.Assistant))
         assertEquals(AppDestination.LandList, sectionDestination(AppSection.Lands))
+        assertEquals(AppDestination.CuadernoHome, sectionDestination(AppSection.Cuaderno))
         assertEquals(AppDestination.Settings, sectionDestination(AppSection.Settings))
     }
 
     @Test
     fun `top-level screens round-trip through their tab`() {
-        availableSections(landsAvailable = true).forEach { section ->
+        availableSections(landsAvailable = true, cuadernoAvailable = true).forEach { section ->
             assertEquals(section, tabForDestination(sectionDestination(section), AppSection.Settings))
         }
     }
@@ -151,7 +185,7 @@ class AppNavigationTest {
 
     @Test
     fun `a missing destination can never be selected`() {
-        val sections = availableSections(landsAvailable = false)
+        val sections = availableSections(landsAvailable = false, cuadernoAvailable = false)
         val landsIndex = sections.indexOf(AppSection.Lands)
 
         assertEquals(-1, landsIndex)
@@ -159,18 +193,19 @@ class AppNavigationTest {
     }
 
     @Test
-    fun `the navigation bars show on the three tab screens only`() {
-        listOf(AppDestination.Chat, AppDestination.LandList, AppDestination.Settings).forEach {
+    fun `the navigation bars show on the four tab screens only`() {
+        val tabs = setOf(AppDestination.Chat, AppDestination.LandList, AppDestination.CuadernoHome, AppDestination.Settings)
+        tabs.forEach {
             assertTrue(navigationVisible(it), it.name)
         }
         AppDestination.entries
-            .filter { it !in setOf(AppDestination.Chat, AppDestination.LandList, AppDestination.Settings) }
+            .filter { it !in tabs }
             .forEach { assertFalse(navigationVisible(it), it.name) }
     }
 
     @Test
     fun `every detail route has a top bar title and the tab screens have none`() {
-        val tabs = setOf(AppDestination.Chat, AppDestination.LandList, AppDestination.Settings)
+        val tabs = setOf(AppDestination.Chat, AppDestination.LandList, AppDestination.CuadernoHome, AppDestination.Settings)
         AppDestination.entries.forEach { destination ->
             assertEquals(
                 destination in tabs,
@@ -188,7 +223,7 @@ class AppNavigationTest {
     @Test
     fun `lands and forms return to their parent without loops`() {
         val back = backTarget(AppDestination.LandList, AppSection.Lands, AppDestination.Chat)
-        assertEquals(AppDestination.Chat, back)
+        assertEquals(AppDestination.CuadernoHome, back)
 
         listOf(
             AppDestination.AddLand,
@@ -222,20 +257,20 @@ class AppNavigationTest {
             AppDestination.EditGasto,
         ).forEach { destination ->
             assertEquals(
-                AppSection.Lands,
+                AppSection.Cuaderno,
                 tabForDestination(destination, AppSection.Assistant),
                 destination.name,
             )
             assertFalse(navigationVisible(destination), destination.name)
             assertEquals(
-                AppSection.Lands,
-                rememberedSectionAfterBack(destination, AppSection.Lands),
+                AppSection.Cuaderno,
+                rememberedSectionAfterBack(destination, AppSection.Cuaderno),
             )
         }
 
         assertEquals(
-            AppDestination.LandList,
-            backTarget(AppDestination.Gastos, AppSection.Lands, AppDestination.Chat),
+            AppDestination.CuadernoHome,
+            backTarget(AppDestination.Gastos, AppSection.Cuaderno, AppDestination.Chat),
         )
         listOf(AppDestination.AddGasto, AppDestination.EditGasto).forEach { form ->
             assertEquals(
@@ -257,21 +292,21 @@ class AppNavigationTest {
             AppDestination.EditIngreso,
         ).forEach { destination ->
             assertEquals(
-                AppSection.Lands,
+                AppSection.Cuaderno,
                 tabForDestination(destination, AppSection.Assistant),
                 destination.name,
             )
             assertFalse(navigationVisible(destination), destination.name)
             assertEquals(
-                AppSection.Lands,
-                rememberedSectionAfterBack(destination, AppSection.Lands),
+                AppSection.Cuaderno,
+                rememberedSectionAfterBack(destination, AppSection.Cuaderno),
             )
         }
 
         listOf(AppDestination.Entregas, AppDestination.Ingresos).forEach { list ->
             assertEquals(
-                AppDestination.LandList,
-                backTarget(list, AppSection.Lands, AppDestination.Chat),
+                AppDestination.CuadernoHome,
+                backTarget(list, AppSection.Cuaderno, AppDestination.Chat),
                 list.name,
             )
         }
@@ -294,17 +329,17 @@ class AppNavigationTest {
     @Test
     fun `the resumen route sits under lands and returns to the lands list`() {
         assertEquals(
-            AppSection.Lands,
+            AppSection.Cuaderno,
             tabForDestination(AppDestination.Resumen, AppSection.Assistant),
         )
         assertFalse(navigationVisible(AppDestination.Resumen))
         assertEquals(
-            AppDestination.LandList,
-            backTarget(AppDestination.Resumen, AppSection.Lands, AppDestination.Chat),
+            AppDestination.CuadernoHome,
+            backTarget(AppDestination.Resumen, AppSection.Cuaderno, AppDestination.Chat),
         )
         assertEquals(
-            AppSection.Lands,
-            rememberedSectionAfterBack(AppDestination.Resumen, AppSection.Lands),
+            AppSection.Cuaderno,
+            rememberedSectionAfterBack(AppDestination.Resumen, AppSection.Cuaderno),
         )
         assertTrue(showsUpNavigation(AppDestination.Resumen))
         assertEquals(Res.string.resumen_title, screenTitleResource(AppDestination.Resumen))
@@ -318,21 +353,21 @@ class AppNavigationTest {
             AppDestination.EditGeneralGasto,
         ).forEach { destination ->
             assertEquals(
-                AppSection.Lands,
+                AppSection.Cuaderno,
                 tabForDestination(destination, AppSection.Assistant),
                 destination.name,
             )
             assertFalse(navigationVisible(destination), destination.name)
             assertEquals(
-                AppSection.Lands,
-                rememberedSectionAfterBack(destination, AppSection.Lands),
+                AppSection.Cuaderno,
+                rememberedSectionAfterBack(destination, AppSection.Cuaderno),
             )
             assertTrue(showsUpNavigation(destination), destination.name)
         }
 
         assertEquals(
-            AppDestination.LandList,
-            backTarget(AppDestination.AllLandsDetail, AppSection.Lands, AppDestination.Chat),
+            AppDestination.CuadernoHome,
+            backTarget(AppDestination.AllLandsDetail, AppSection.Cuaderno, AppDestination.Chat),
         )
         listOf(AppDestination.AddGeneralGasto, AppDestination.EditGeneralGasto).forEach { form ->
             assertEquals(
@@ -433,8 +468,8 @@ class AppNavigationTest {
     }
 
     @Test
-    fun `the up arrow shows on every route except the three tab screens`() {
-        val tabs = setOf(AppDestination.Chat, AppDestination.LandList, AppDestination.Settings)
+    fun `the up arrow shows on every route except the four tab screens`() {
+        val tabs = setOf(AppDestination.Chat, AppDestination.LandList, AppDestination.CuadernoHome, AppDestination.Settings)
         AppDestination.entries.forEach { destination ->
             assertEquals(destination !in tabs, showsUpNavigation(destination), destination.name)
         }

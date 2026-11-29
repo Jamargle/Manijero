@@ -23,6 +23,8 @@ import kotlin.test.assertTrue
  */
 @OptIn(ExperimentalTestApi::class)
 class PermanentLandDeletionCascadeTest {
+    private val clock = CuadernoClock { CuadernoDate(2026, 11, 29) }
+
     @Test
     fun the_confirmed_permanent_deletion_purges_only_the_target_land() =
         runDesktopComposeUiTest(width = 900, height = 2400) {
@@ -45,8 +47,11 @@ class PermanentLandDeletionCascadeTest {
                 cuaderno.createIngreso(ingresoDraft(campaignId, landId = target.id))
                 lands.moveToRemoved(target.id, now = 3)
 
-                setContent { App(landRepository = lands, cuadernoRepository = cuaderno) }
+                setContent {
+                    App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
+                }
 
+                onNodeWithText("Mis terrenos").performClick()
                 onNodeWithText("Terrenos eliminados").performClick()
                 onNodeWithContentDescription("Borrar para siempre el terreno «Los Olivos»").performClick()
                 onNodeWithText("Borrar para siempre el terreno").performClick()

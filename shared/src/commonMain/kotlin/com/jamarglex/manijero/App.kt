@@ -33,8 +33,11 @@ import com.jamarglex.manijero.cuaderno.CampaignsController
 import com.jamarglex.manijero.cuaderno.CampaignChoice
 import com.jamarglex.manijero.cuaderno.AllLandsAction
 import com.jamarglex.manijero.cuaderno.AllLandsController
+import com.jamarglex.manijero.cuaderno.AllLandsApiState
 import com.jamarglex.manijero.cuaderno.CuadernoClock
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.CuadernoHomeLand
+import com.jamarglex.manijero.cuaderno.CuadernoHomeState
 import com.jamarglex.manijero.cuaderno.EntregaFormAction
 import com.jamarglex.manijero.cuaderno.EntregasAction
 import com.jamarglex.manijero.cuaderno.EntregasController
@@ -50,6 +53,8 @@ import com.jamarglex.manijero.cuaderno.ProfitabilityController
 import com.jamarglex.manijero.cuaderno.landRecordCounts
 import com.jamarglex.manijero.cuaderno.ui.AllLandsDetailScreen
 import com.jamarglex.manijero.cuaderno.ui.CampaignsScreen
+import com.jamarglex.manijero.cuaderno.ui.CuadernoHomeScreen
+import com.jamarglex.manijero.cuaderno.ui.CuadernoEntry
 import com.jamarglex.manijero.cuaderno.ui.EntregaFormScreen
 import com.jamarglex.manijero.cuaderno.ui.EntregasListScreen
 import com.jamarglex.manijero.cuaderno.ui.GastoFormScreen
@@ -132,9 +137,9 @@ internal fun initialLandListState(repository: LandRepository?): LandListState =
  * offers `Ajustes` → `Campañas` only together with [cuadernoClock]. When it is `null` a permanent
  * deletion only touches the land store, as before.
  *
- * [cuadernoClock] is the host's local day. `Campañas` exists only when both it and
- * [cuadernoRepository] are injected, the `onOpenBackup` pattern, so shared code never reads a clock
- * and a host that cannot supply one never offers a screen that would need it.
+ * [cuadernoClock] supplies the host's local day. Android and Desktop inject it with
+ * [cuadernoRepository]; every date-backed cuaderno controller needs both. Shared code never reads
+ * the platform clock. Hosts that inject a repository must inject its clock as well.
  *
  * Every destination renders inside the one [AppShell]; the route table itself is pure and lives in
  * `AppNavigation.kt`.
@@ -180,14 +185,20 @@ fun App(
         conversation.onAction(ChatHomeAction.RetentionChoiceChanged(enabled))
     }
     val landsAvailable = landRepository != null
-    // `Mis terrenos` is the launch tab when there is a local store; without one it would be a dead
-    // tab, so the assistant opens instead.
-    var destination by remember { mutableStateOf(initialDestination(landsAvailable)) }
+    val cuadernoAvailable = cuadernoRepository != null
+    var destination by remember {
+        mutableStateOf(initialDestination(landsAvailable, cuadernoAvailable))
+    }
     // The last top-level section that is not Ajustes, so back from Ajustes returns to the tab it was
     // entered from instead of to itself. Detail routes (privacy, forms) keep their owning section.
-    var previousSection by remember { mutableStateOf(initialSection(landsAvailable)) }
+    var previousSection by remember {
+        mutableStateOf(initialSection(landsAvailable, cuadernoAvailable))
+    }
     // Where the privacy notice's own `Volver` returns to. Privacy is a detail route, not a tab.
-    var privacyReturn by remember { mutableStateOf(initialDestination(landsAvailable)) }
+    var privacyReturn by remember {
+        mutableStateOf(initialDestination(landsAvailable, cuadernoAvailable))
+    }
+    var focusLandId by remember { mutableStateOf<String?>(null) }
     // Where `Ayuda`'s own `Volver` returns to: `Ajustes`, the chat footer, or the privacy notice.
     var coverageReturn by remember { mutableStateOf(AppDestination.Settings) }
     // The transcript entry whose `Inspeccionar` link was tapped. In memory only; never persisted.
@@ -266,10 +277,6 @@ fun App(
 
     // Entering `Mis terrenos` re-reads the overview once, so a campaña chosen in the detail and a
     // land added, edited, removed or restored are reflected on return without anything being stored.
-    LaunchedEffect(destination) {
-        if (destination == AppDestination.LandList) readAllLands()
-    }
-
     // The one repeatable read of local lands: on entering the list, on retry, and after a save or
     // an edit. (The launch list is hydrated once by `initialLandListState` inside `remember`.) The
     // result is folded into a LandListAction so a failed read never looks empty and stale rows never
@@ -288,6 +295,13 @@ fun App(
             // A read may have recovered the store; announce it once, and keep an older notice the
             // person has not dismissed yet.
             repository.consumeRecovery()?.let { landRecovery = it }
+        }
+    }
+
+    LaunchedEffect(destination) {
+        if (destination == AppDestination.CuadernoHome) {
+            readLands()
+            readAllLands()
         }
     }
 
@@ -449,6 +463,7 @@ fun App(
                 landConfirmation = null
                 readLands()
             }
+            if (section == AppSection.Cuaderno) focusLandId = null
             destination = target
         }
         if (section != AppSection.Settings) previousSection = section
@@ -462,6 +477,7 @@ fun App(
         previousSection = previousSection,
         privacyReturn = privacyReturn,
         coverageReturn = coverageReturn,
+        cuadernoAvailable = cuadernoAvailable,
     )
     // System back and the top bar's up arrow share one route step.
     val goBack: (AppDestination) -> Unit = { target ->
@@ -549,7 +565,8 @@ fun App(
     ManijeroTheme {
         AppShell(
             selectedSection = selectedSection,
-            landsAvailable = landRepository != null,
+            landsAvailable = landsAvailable,
+            cuadernoAvailable = cuadernoAvailable,
             navigationVisible = navigationVisible(destination),
             onSectionSelect = openSection,
             onBack = upTarget?.let { target -> { goBack(target) } },
@@ -650,6 +667,55 @@ fun App(
                     )
                 }
 
+                AppDestination.CuadernoHome -> CuadernoHomeScreen(
+                    state = CuadernoHomeState(
+                        lands = landListState.lands.map { CuadernoHomeLand(it.id, it.name) },
+                        landsFailed = landListState.loadFailed,
+                        allLands = if (landListState.loadFailed) null else allLands?.state?.cardState,
+                        cuadernoUnreadable = allLands?.state?.apiState == AllLandsApiState.UNREADABLE,
+                        focusLandId = focusLandId,
+                    ),
+                    entries = buildList {
+                        if (profitability != null) add(CuadernoEntry.RESUMEN)
+                        if (entregas != null) add(CuadernoEntry.ENTREGAS)
+                        if (ingresos != null) add(CuadernoEntry.INGRESOS)
+                        if (gastos != null) add(CuadernoEntry.GASTOS)
+                    },
+                    onAllLandsAction = { action -> allLands?.onAction(action) },
+                    onOpenAllLands = {
+                        val removed = runCatching { landRepository?.listRemoved().orEmpty() }
+                            .getOrElse { emptyList() }
+                            .map { it.land }
+                        allLands?.open(landListState.lands, removed, viewedCampaign)
+                        gastos?.openGeneral(viewedCampaign)
+                        destination = AppDestination.AllLandsDetail
+                    },
+                    onOpenEntry = { id, name, entry ->
+                        when (entry) {
+                            CuadernoEntry.RESUMEN -> landListState.lands
+                                .firstOrNull { it.id == id }
+                                ?.let { land ->
+                                    resumenLand = land
+                                    destination = AppDestination.Resumen
+                                }
+                            CuadernoEntry.ENTREGAS -> entregas?.let { controller ->
+                                controller.open(id, name)
+                                destination = AppDestination.Entregas
+                            }
+                            CuadernoEntry.INGRESOS -> ingresos?.let { controller ->
+                                controller.open(id, name)
+                                destination = AppDestination.Ingresos
+                            }
+                            CuadernoEntry.GASTOS -> gastos?.let { controller ->
+                                controller.open(id, name)
+                                destination = AppDestination.Gastos
+                            }
+                        }
+                    },
+                    onFocusHandled = { focusLandId = null },
+                    onRetryLands = readLands,
+                )
+
                 AppDestination.LandList -> LandListScreen(
                     state = landListState,
                     confirmation = landConfirmation,
@@ -679,45 +745,10 @@ fun App(
                         readRemovedLands()
                         destination = AppDestination.RemovedLands
                     },
-                    onOpenResumen = profitability?.let {
-                        { land: Land ->
-                            resumenLand = land
-                            destination = AppDestination.Resumen
-                        }
-                    },
-                    onOpenEntregas = entregas?.let { controller ->
-                        { land ->
-                            controller.open(land.id, land.name)
-                            destination = AppDestination.Entregas
-                        }
-                    },
-                    onOpenIngresos = ingresos?.let { controller ->
-                        { land ->
-                            controller.open(land.id, land.name)
-                            destination = AppDestination.Ingresos
-                        }
-                    },
-                    onOpenGastos = gastos?.let { controller ->
-                        { land ->
-                            controller.open(land.id, land.name)
-                            destination = AppDestination.Gastos
-                        }
-                    },
-                    allLands = if (landListState.loadFailed) null else allLands?.state?.cardState,
-                    onOpenAllLands = allLands?.let { controller ->
-                        {
-                            // Reading before navigating means the detail can never render another
-                            // campaña's figures while its own read is still landing.
-                            val removed = runCatching { landRepository?.listRemoved().orEmpty() }
-                                .getOrElse { emptyList() }
-                                .map { it.land }
-                            controller.open(landListState.lands, removed, viewedCampaign)
-                            gastos?.openGeneral(viewedCampaign)
-                            destination = AppDestination.AllLandsDetail
-                        }
-                    },
-                    onSelectAllLandsCampaign = allLands?.let { controller ->
-                        { choice -> controller.onAction(AllLandsAction.SelectCampaign(choice)) }
+                    onOpenCuaderno = { land ->
+                        focusLandId = land.id
+                        previousSection = AppSection.Cuaderno
+                        destination = AppDestination.CuadernoHome
                     },
                 )
 

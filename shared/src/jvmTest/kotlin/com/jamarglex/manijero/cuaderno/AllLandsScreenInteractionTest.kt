@@ -481,7 +481,7 @@ class AllLandsScreenInteractionTest {
         }
 
     @Test
-    fun the_card_is_absent_from_a_lands_read_that_failed() =
+    fun the_all_lands_card_is_not_part_of_the_land_list_screen() =
         runDesktopComposeUiTest(width = 900, height = 1000) {
             setContent {
                 ManijeroTheme(darkTheme = false) {
@@ -492,9 +492,6 @@ class AllLandsScreenInteractionTest {
                         onRemoveLand = {},
                         onRetry = {},
                         onQueryChange = {},
-                        allLands = card(),
-                        onOpenAllLands = {},
-                        onSelectAllLandsCampaign = {},
                     )
                 }
             }

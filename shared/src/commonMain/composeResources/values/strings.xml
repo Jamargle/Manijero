@@ -2,6 +2,12 @@
     <string name="app_title">Manijero</string>
     <string name="nav_assistant">Asistente</string>
     <string name="nav_lands">Mis terrenos</string>
+    <string name="nav_cuaderno">Cuaderno</string>
+    <string name="cuaderno_home_title">Cuaderno de campaña</string>
+    <string name="cuaderno_home_description">Apunta la aceituna entregada, el dinero recibido y los gastos de cada terreno.</string>
+    <string name="cuaderno_home_lands_title">Cuadernos por terreno</string>
+    <string name="cuaderno_home_no_lands">Todavía no hay terrenos. Cuando añadas uno en Mis terrenos, aparecerá aquí con su cuaderno.</string>
+    <string name="cuaderno_link">Cuaderno</string>
     <string name="nav_help">Ayuda</string>
     <string name="nav_settings">Ajustes</string>
     <string name="nav_back">Volver</string>

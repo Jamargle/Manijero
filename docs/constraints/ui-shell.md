@@ -48,18 +48,18 @@ Durable MUST/MUST NOT rules for brand vectors, the shared component layer, and a
   system-bar and ime window insets; the top app bar, navigation bar, rail and every hosted screen
   MUST NOT add their own window-inset padding. Reason: `app_chrome_navigation` made the shell the one
   frame, and a second inset owner double-pads or draws under a system bar.
-- **MUST**: the shell tabs (`Mis terrenos`, `Asistente`, `Ayuda`, in that left-to-right order) are
+- **MUST**: the shell tabs (`Mis terrenos`, `Cuaderno`, `Asistente`, `Ajustes`, in that order) are
   the only top-level navigation; a screen MUST NOT re-add a top-level `Volver` or `Mis terrenos`
-  affordance. The lands tab MUST be omitted when no local `LandRepository` is injected, and a
-  selected index MUST never point at an omitted destination. Reason: `app_chrome_navigation` removed
-  the duplicate routes; re-adding one would give two authorities for the same move and could expose
-  a dead destination.
+  affordance. `Mis terrenos` MUST be omitted without a local `LandRepository`; `Cuaderno` MUST be
+  omitted without a local `CuadernoRepository`; and a selected index MUST never point at an omitted
+  destination. Reason: `app_chrome_navigation` and [`cuaderno_home_tab`](../specs/cuaderno_home_tab.md)
+  keep navigation tied to available stores.
 - **MUST**: add/edit/remove land forms hide the navigation bars and keep their own `Cancelar`;
   privacy stays a detail route with its own `Volver`. Android system back MUST follow
-  `AppNavigation.backTarget` (lands → assistant, form → lands, help → the tab it was entered from,
-  privacy → the section it was opened from) and MUST be absent when that target is null. Reason:
-  `app_chrome_navigation` protects an unsaved draft and keeps the selected tab consistent with the
-  visible screen.
+  `AppNavigation.backTarget` (Mis terrenos → Cuaderno when available; land form → Mis terrenos;
+  cuaderno list/detail → Cuaderno; help → the tab it was entered from; privacy → the section it was
+  opened from) and MUST be absent when that target is null. Reason: `app_chrome_navigation` and
+  [`cuaderno_home_tab`](../specs/cuaderno_home_tab.md) keep drafts and section ownership consistent.
 - **MUST**: test-build tools (`Conexión`) are reachable only when a host injects them; the Android
   release source set and every Desktop packaging or release task MUST NOT inject them, and
   `TestBuildGatingGuardTest` guards this. See [`local_service_connection`](../specs/local_service_connection.md). The development-only answer inspector follows the same gating: only a test-tools host passes

@@ -80,6 +80,16 @@
 
 <!-- Implementer appends here: date, each command with its one-line result, manual checks in one or two lines. No pasted logs. -->
 
+- 2026-11-29 — `./scripts/init.sh --feature cuaderno_home_tab`: passed; focused JVM tests, Android/Desktop compilation and screenshot verification succeeded.
+- 2026-11-29 — `./scripts/init.sh --fast`: all 10 offline checks passed (including 3,526 backend tests).
+- 2026-11-29 — `./scripts/init.sh --verify`: passed; reviewed retrieval/abstention quality gate, Android host tests, Android debug assembly and Desktop build.
+- 2026-11-29 — Repair after independent review: `./gradlew :shared:jvmTest --tests 'com.jamarglex.manijero.lands.LandBackupFlowInteractionTest' --tests 'com.jamarglex.manijero.lands.PermanentlyDeleteLandWarningTest' --tests 'com.jamarglex.manijero.cuaderno.PermanentLandDeletionCascadeTest' --tests 'com.jamarglex.manijero.cuaderno.CampaignsScreenInteractionTest'`: 14 tests passed, 0 failed. App-level tests that exercise a cuaderno-enabled host now inject a fixed clock; the one no-clock campaigns-gate test remains intentionally clock-free. The backup composition also asserts the home summary and a land entry render.
+- 2026-11-29 — `./scripts/init.sh --feature cuaderno_home_tab` after repair: passed; JVM, Android/Desktop compile and both screenshot suites.
+- 2026-11-29 — `./gradlew :shared:recordDesktopScreenshots --tests 'com.jamarglex.manijero.screenshots.AppShellScreenshotsTest' --tests 'com.jamarglex.manijero.screenshots.BrandVectorBoardScreenshotsTest' --tests 'com.jamarglex.manijero.screenshots.CuadernoHomeScreenshotsTest' --tests 'com.jamarglex.manijero.screenshots.LandListScreenshotsTest'`: passed (20 captures).
+- 2026-11-29 — `./gradlew :shared:recordAndroidScreenshots --tests 'com.jamarglex.manijero.screenshots.AppShellScreenshotsTest' --tests 'com.jamarglex.manijero.screenshots.BrandVectorBoardAndroidScreenshotsTest' --tests 'com.jamarglex.manijero.screenshots.CuadernoHomeAndroidScreenshotsTest' --tests 'com.jamarglex.manijero.screenshots.LandListAndroidScreenshotsTest'`: passed (18 captures).
+- Reviewed every changed/new PNG at full size on both hosts. Home captures show the intended scrollable page; the large-text frames end above content below the fold. Shell captures show four tabs and the Cuaderno icon; only documented mid-word label wrapping appears at 2×. Changed land-list frames show the moved summary/entries removed and one Cuaderno link per saved land. No `all_lands_detail_*`, `entregas_*`, `ingresos_*`, `gastos_*` or `resumen_*` golden changed. Baselines now total 60 Desktop / 52 Android.
+- New tests: `CuadernoHomeStateTest` pins requested/unknown focus indices and independent read failures; `CuadernoHomeInteractionTest` pins named per-land entries, selected-land navigation, empty/unreadable states and focus scrolling; `AppNavigationTest` pins the four-tab order, store-gated tab/launch rules and Back fallback without a cuaderno store.
+
 ## Validator checklist
 
 - [ ] Scope matches the contract; the cuaderno block exists once, on `Cuaderno`, and `Mis terrenos` keeps land management with one link per land.

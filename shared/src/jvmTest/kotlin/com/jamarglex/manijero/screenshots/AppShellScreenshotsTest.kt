@@ -140,6 +140,7 @@ private fun ShellFrame(
     AppShell(
         selectedSection = section,
         landsAvailable = true,
+        cuadernoAvailable = true,
         navigationVisible = tabsVisible,
         onSectionSelect = {},
         onBack = onBack,

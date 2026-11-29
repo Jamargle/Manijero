@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ExtendedFloatingActionButton
 import com.jamarglex.manijero.design.ManijeroIcon
 import com.jamarglex.manijero.design.screenHorizontalPadding
@@ -27,11 +28,6 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.design.ManijeroCard
 import com.jamarglex.manijero.design.ManijeroCardTone
-import com.jamarglex.manijero.cuaderno.CampaignChoice
-import com.jamarglex.manijero.cuaderno.AllLandsCardState
-import com.jamarglex.manijero.cuaderno.ui.AllLandsCard
-import com.jamarglex.manijero.cuaderno.ui.CuadernoEntry
-import com.jamarglex.manijero.cuaderno.ui.LandCuadernoButtons
 import com.jamarglex.manijero.design.ManijeroCallout
 import com.jamarglex.manijero.design.ManijeroCalloutTone
 import com.jamarglex.manijero.design.ManijeroChipTone
@@ -42,6 +38,7 @@ import com.jamarglex.manijero.design.ManijeroSectionHeader
 import com.jamarglex.manijero.design.ManijeroStatCard
 import com.jamarglex.manijero.design.WideWindowBreakpoint
 import com.jamarglex.manijero.theme.ManijeroSpacing
+import com.jamarglex.manijero.theme.ManijeroLayout
 import com.jamarglex.manijero.theme.ManijeroTheme
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.add_land_production_conventional
@@ -53,6 +50,8 @@ import manijero.shared.generated.resources.add_land_water_dryland
 import manijero.shared.generated.resources.add_land_water_irrigated
 import manijero.shared.generated.resources.add_land_water_mixed
 import manijero.shared.generated.resources.chat_home_lands
+import manijero.shared.generated.resources.cuaderno_entry_description
+import manijero.shared.generated.resources.cuaderno_link
 import manijero.shared.generated.resources.edit_land_saved
 import manijero.shared.generated.resources.land_list_add
 import manijero.shared.generated.resources.land_list_description
@@ -76,6 +75,7 @@ import manijero.shared.generated.resources.land_list_trees
 import manijero.shared.generated.resources.land_list_variety
 import manijero.shared.generated.resources.land_list_water
 import manijero.shared.generated.resources.land_list_zone
+import manijero.shared.generated.resources.nav_cuaderno
 import manijero.shared.generated.resources.land_search_clear
 import manijero.shared.generated.resources.land_search_no_results
 import manijero.shared.generated.resources.land_summary_count_caption
@@ -124,11 +124,7 @@ enum class LandListConfirmation { ADDED, UPDATED, REMOVED }
  * after the active list became empty. `Copia en un archivo` lives in `Ajustes`, reachable in every
  * state, so a person with an empty list can still restore a file.
  *
- * When any of [onOpenResumen], [onOpenEntregas], [onOpenIngresos] or [onOpenGastos] is wired, every
- * saved row also shows `Cuaderno de este terreno` and the matching entry buttons after `Quitar`;
- * `Resumen` is offered first when it is wired, then the three record entries. Each button opens that
- * one land's records and never a hub or a tab. Without a callback its entry is absent instead of
- * dead, and with none wired the whole block is absent.
+ * When [onOpenCuaderno] is wired, each saved row has one named link into the Cuaderno tab.
  *
  * When [recovery] is not null the primary store could not be read and the newest same-device
  * automatic copy was restored. That is a recovered state, not a failure: it keeps its own neutral
@@ -148,17 +144,7 @@ fun LandListScreen(
     onOpenRemovedLands: (() -> Unit)? = null,
     recovery: LandStoreRecovery? = null,
     onDismissRecovery: () -> Unit = {},
-    // The cuaderno block appears only when the app can open a land's records; previews and a host
-    // without a cuaderno store leave it absent rather than showing a dead button.
-    onOpenResumen: ((Land) -> Unit)? = null,
-    onOpenEntregas: ((Land) -> Unit)? = null,
-    onOpenIngresos: ((Land) -> Unit)? = null,
-    onOpenGastos: ((Land) -> Unit)? = null,
-    // The read-only all-lands cuaderno card, above the removed-lands link and the summary and outside
-    // the land search. A host without a cuaderno store passes `null` and the whole block is absent.
-    allLands: AllLandsCardState? = null,
-    onOpenAllLands: (() -> Unit)? = null,
-    onSelectAllLandsCampaign: ((CampaignChoice) -> Unit)? = null,
+    onOpenCuaderno: ((Land) -> Unit)? = null,
 ) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
             val wideWindow = maxWidth >= WideWindowBreakpoint
@@ -190,17 +176,8 @@ fun LandListScreen(
                         )
                     }
 
-                    // The card sits above the removed-lands link and above the summary, and is not
-                    // filtered by the land search. A failed read and a host without a cuaderno pass
-                    // `null`, so neither the card nor its heading nor its selector is invented.
-                    if (allLands != null && onOpenAllLands != null && !state.loadFailed) {
-                        AllLandsCard(
-                            state = allLands,
-                            onOpen = onOpenAllLands,
-                            onSelectCampaign = onSelectAllLandsCampaign ?: {},
-                        )
-                    }
-
+                    // The removed-lands link stays above the land summary and is not filtered by
+                    // the land search.
                     if (onOpenRemovedLands != null) {
                         TextButton(
                             onClick = onOpenRemovedLands,
@@ -256,10 +233,7 @@ fun LandListScreen(
                             onEditLand = onEditLand,
                             onRemoveLand = onRemoveLand,
                             onQueryChange = onQueryChange,
-                            onOpenResumen = onOpenResumen,
-                            onOpenEntregas = onOpenEntregas,
-                            onOpenIngresos = onOpenIngresos,
-                            onOpenGastos = onOpenGastos,
+                            onOpenCuaderno = onOpenCuaderno,
                         )
                     }
 
@@ -310,10 +284,7 @@ private fun LandListContent(
     onEditLand: (Land) -> Unit,
     onRemoveLand: (Land) -> Unit,
     onQueryChange: (String) -> Unit,
-    onOpenResumen: ((Land) -> Unit)?,
-    onOpenEntregas: ((Land) -> Unit)?,
-    onOpenIngresos: ((Land) -> Unit)?,
-    onOpenGastos: ((Land) -> Unit)?,
+    onOpenCuaderno: ((Land) -> Unit)?,
 ) {
     // The Spanish labels live in strings.xml, so the screen resolves them once per composition and
     // hands them to the pure filter; a non-composable function may not read Res.string.
@@ -340,10 +311,7 @@ private fun LandListContent(
                 land = land,
                 onEdit = { onEditLand(land) },
                 onRemove = { onRemoveLand(land) },
-                onOpenResumen = onOpenResumen?.let { open -> { open(land) } },
-                onOpenEntregas = onOpenEntregas?.let { open -> { open(land) } },
-                onOpenIngresos = onOpenIngresos?.let { open -> { open(land) } },
-                onOpenGastos = onOpenGastos?.let { open -> { open(land) } },
+                onOpenCuaderno = onOpenCuaderno?.let { open -> { open(land) } },
             )
         }
     }
@@ -520,8 +488,8 @@ private fun landSearchLabels(): LandSearchLabels = LandSearchLabels(
 /**
  * One saved land. The name and its details are merged into a single node so assistive technology
  * reads them together, while the `Editar` and `Quitar` controls are their own labelled buttons
- * whose accessible description names the exact saved land. When a cuaderno callback is given, the
- * block follows them with that entry's own button, named for the exact land. The row card itself is
+ * whose accessible description names the exact saved land. When a cuaderno callback is given, one
+ * 48 dp `Cuaderno` link follows them. The row card itself is
  * not clickable: reading a row never navigates, and none of the controls writes anything by itself.
  */
 @Composable
@@ -530,10 +498,7 @@ private fun LandRow(
     onEdit: () -> Unit,
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
-    onOpenResumen: (() -> Unit)? = null,
-    onOpenEntregas: (() -> Unit)? = null,
-    onOpenIngresos: (() -> Unit)? = null,
-    onOpenGastos: (() -> Unit)? = null,
+    onOpenCuaderno: (() -> Unit)? = null,
 ) {
     ManijeroCard(modifier = modifier, tone = ManijeroCardTone.Outlined) {
         Column(
@@ -582,25 +547,21 @@ private fun LandRow(
             ) {
                 Text(stringResource(Res.string.land_list_remove))
             }
-            val entries = buildList {
-                if (onOpenResumen != null) add(CuadernoEntry.RESUMEN)
-                if (onOpenEntregas != null) add(CuadernoEntry.ENTREGAS)
-                if (onOpenIngresos != null) add(CuadernoEntry.INGRESOS)
-                if (onOpenGastos != null) add(CuadernoEntry.GASTOS)
-            }
-            if (entries.isNotEmpty()) {
-                LandCuadernoButtons(
-                    landName = land.name,
-                    entries = entries,
-                    onOpen = { entry ->
-                        when (entry) {
-                            CuadernoEntry.RESUMEN -> onOpenResumen?.invoke()
-                            CuadernoEntry.ENTREGAS -> onOpenEntregas?.invoke()
-                            CuadernoEntry.INGRESOS -> onOpenIngresos?.invoke()
-                            CuadernoEntry.GASTOS -> onOpenGastos?.invoke()
-                        }
-                    },
+            onOpenCuaderno?.let { open ->
+                val description = stringResource(
+                    Res.string.cuaderno_entry_description,
+                    stringResource(Res.string.nav_cuaderno),
+                    land.name,
                 )
+                TextButton(
+                    onClick = open,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ManijeroLayout.MinTouchTarget)
+                        .semantics { contentDescription = description },
+                ) {
+                    Text(stringResource(Res.string.cuaderno_link))
+                }
             }
         }
     }
@@ -787,10 +748,6 @@ private fun LandListCuadernoBlockPreview() {
             onRemoveLand = {},
             onRetry = {},
             onQueryChange = {},
-            onOpenResumen = {},
-            onOpenEntregas = {},
-            onOpenIngresos = {},
-            onOpenGastos = {},
         )
     }
 }

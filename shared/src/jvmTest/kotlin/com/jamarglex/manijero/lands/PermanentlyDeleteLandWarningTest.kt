@@ -6,6 +6,8 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import com.jamarglex.manijero.App
+import com.jamarglex.manijero.cuaderno.CuadernoClock
+import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.LandRecordCounts
 import com.jamarglex.manijero.cuaderno.MemoryCuadernoStorage
 import com.jamarglex.manijero.cuaderno.campaignId
@@ -23,6 +25,7 @@ import kotlin.test.assertEquals
  */
 @OptIn(ExperimentalTestApi::class)
 class PermanentlyDeleteLandWarningTest {
+    private val cuadernoClock = CuadernoClock { CuadernoDate(2026, 11, 29) }
 
     private fun state(counts: LandRecordCounts?): PermanentlyDeleteLandState =
         PermanentlyDeleteLandState(
@@ -114,9 +117,14 @@ class PermanentlyDeleteLandWarningTest {
                 val cuadernoBytes = storage.primary
 
                 setContent {
-                    App(landRepository = lands, cuadernoRepository = cuaderno)
+                    App(
+                        landRepository = lands,
+                        cuadernoRepository = cuaderno,
+                        cuadernoClock = cuadernoClock,
+                    )
                 }
 
+                onNodeWithText("Mis terrenos").performClick()
                 onNodeWithText("Terrenos eliminados").performClick()
                 onNodeWithContentDescription("Borrar para siempre el terreno «Los Olivos»")
                     .performClick()

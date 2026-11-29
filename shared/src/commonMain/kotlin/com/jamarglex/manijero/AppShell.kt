@@ -31,11 +31,13 @@ import manijero.shared.generated.resources.app_title
 import manijero.shared.generated.resources.ic_chat
 import manijero.shared.generated.resources.ic_settings
 import manijero.shared.generated.resources.ic_lands
+import manijero.shared.generated.resources.ic_cuaderno
 import manijero.shared.generated.resources.nav_assistant
 import manijero.shared.generated.resources.nav_back
 import manijero.shared.generated.resources.nav_more
 import manijero.shared.generated.resources.nav_settings
 import manijero.shared.generated.resources.nav_lands
+import manijero.shared.generated.resources.nav_cuaderno
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -58,7 +60,7 @@ import org.jetbrains.compose.resources.stringResource
  * assistant screen only).
  *
  * [onBack], when given, shows the up arrow at the start of the top bar; the composition root passes
- * it on every detail route and the forms, and omits it on the three top-level tabs.
+ * it on every detail route and the forms, and omits it on the top-level tabs.
  *
  * When [navigationVisible] is false (a land form holds unsaved input) only the top app bar remains.
  * The top app bar's only right-side control is the assistant's `⋮` menu ([menuItems]); privacy
@@ -68,6 +70,7 @@ import org.jetbrains.compose.resources.stringResource
 internal fun AppShell(
     selectedSection: AppSection,
     landsAvailable: Boolean,
+    cuadernoAvailable: Boolean,
     navigationVisible: Boolean,
     onSectionSelect: (AppSection) -> Unit,
     modifier: Modifier = Modifier,
@@ -77,7 +80,7 @@ internal fun AppShell(
     search: ManijeroTopBarSearch? = null,
     content: @Composable () -> Unit,
 ) {
-    val sections = availableSections(landsAvailable)
+    val sections = availableSections(landsAvailable, cuadernoAvailable)
     val selectedIndex = selectedDestinationIndex(sections.size, sections.indexOf(selectedSection))
     val destinations = sections.map { section ->
         ManijeroDestination(
@@ -150,12 +153,14 @@ internal fun AppShell(
 private fun AppSection.labelResource() = when (this) {
     AppSection.Assistant -> Res.string.nav_assistant
     AppSection.Lands -> Res.string.nav_lands
+    AppSection.Cuaderno -> Res.string.nav_cuaderno
     AppSection.Settings -> Res.string.nav_settings
 }
 
 private fun AppSection.iconResource() = when (this) {
     AppSection.Assistant -> Res.drawable.ic_chat
     AppSection.Lands -> Res.drawable.ic_lands
+    AppSection.Cuaderno -> Res.drawable.ic_cuaderno
     AppSection.Settings -> Res.drawable.ic_settings
 }
 
@@ -169,6 +174,7 @@ private fun AppShellPreviewFrame(
         AppShell(
             selectedSection = selectedSection,
             landsAvailable = true,
+            cuadernoAvailable = true,
             navigationVisible = true,
             onSectionSelect = {},
         ) {
@@ -196,6 +202,11 @@ private fun AppShellCompactDarkPreview() =
 @Composable
 private fun AppShellWideLightPreview() =
     AppShellPreviewFrame(AppSection.Lands, dark = false)
+
+@Preview(name = "AppShell Cuaderno — claro", widthDp = 400, heightDp = 640)
+@Composable
+private fun AppShellCuadernoPreview() =
+    AppShellPreviewFrame(AppSection.Cuaderno, dark = false)
 
 @Preview(name = "AppShell compact — texto grande", widthDp = 360, heightDp = 900, fontScale = 2f)
 @Composable
