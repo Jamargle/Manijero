@@ -133,4 +133,4 @@ UI involved: yes. `Aceituna entregada` and `Dinero recibido` lists and their add
 
 ## Appendix
 
-See [`land_entregas_income.appendix.md`](land_entregas_income.appendix.md) for research, plan, evidence, and the validator checklist.
+See [`docs/archive/specs/land_entregas_income.appendix.md`](../archive/specs/land_entregas_income.appendix.md) on 2026-11-29 to keep this contract short.
