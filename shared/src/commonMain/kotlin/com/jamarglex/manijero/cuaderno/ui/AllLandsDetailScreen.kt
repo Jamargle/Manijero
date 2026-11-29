@@ -302,6 +302,10 @@ private fun rowTitle(row: BreakdownRow): String = when (row.kind) {
 /**
  * The general gastos section: one row per general record with its own `Cambiar`/`Quitar`, the
  * campaign total, the honest empty line, and `Añadir un gasto general` as the one primary action.
+ *
+ * The general list is a separate read from the all-lands picture, so it can fail on its own. When it
+ * does, the section shows the same failure and retry as every other cuaderno read and claims
+ * neither an empty campaña nor a total it did not read.
  */
 @Composable
 private fun AllLandsGeneralSection(
@@ -313,40 +317,52 @@ private fun AllLandsGeneralSection(
         title = stringResource(Res.string.all_lands_general_title),
         heading = true,
     )
-    general.notice?.let { notice -> GastosNoticeCallout(notice) }
-    if (general.rows.isEmpty()) {
+    if (general.apiState == GastosApiState.UNREADABLE) {
         ManijeroCallout(
-            text = stringResource(Res.string.all_lands_general_empty, general.campaignLabel),
-            tone = ManijeroCalloutTone.Info,
+            text = stringResource(Res.string.campaigns_read_failed),
+            tone = ManijeroCalloutTone.Danger,
+            action = {
+                TextButton(onClick = { onGeneralAction(GastosAction.Retry) }) {
+                    Text(stringResource(Res.string.campaigns_retry))
+                }
+            },
         )
     } else {
-        general.rows.forEach { row ->
-            GastoRow(
-                row = row,
-                deleteOpen = general.deleteId == row.gasto.id,
-                deleteFailed = general.deleteFailed,
-                onEdit = { onGeneralAction(GastosAction.StartEdit(row.gasto.id)) },
-                onRemove = { onGeneralAction(GastosAction.AskDelete(row.gasto.id)) },
-                onCancelDelete = { onGeneralAction(GastosAction.CancelDelete) },
-                onConfirmDelete = { onGeneralAction(GastosAction.ConfirmDelete) },
+        general.notice?.let { notice -> GastosNoticeCallout(notice) }
+        if (general.rows.isEmpty()) {
+            ManijeroCallout(
+                text = stringResource(Res.string.all_lands_general_empty, general.campaignLabel),
+                tone = ManijeroCalloutTone.Info,
+            )
+        } else {
+            general.rows.forEach { row ->
+                GastoRow(
+                    row = row,
+                    deleteOpen = general.deleteId == row.gasto.id,
+                    deleteFailed = general.deleteFailed,
+                    onEdit = { onGeneralAction(GastosAction.StartEdit(row.gasto.id)) },
+                    onRemove = { onGeneralAction(GastosAction.AskDelete(row.gasto.id)) },
+                    onCancelDelete = { onGeneralAction(GastosAction.CancelDelete) },
+                    onConfirmDelete = { onGeneralAction(GastosAction.ConfirmDelete) },
+                )
+            }
+            Text(
+                text = stringResource(
+                    Res.string.all_lands_general_total,
+                    state.generalCents?.let(::formatCents) ?: stringResource(Res.string.cuaderno_no_data),
+                ),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
             )
         }
-        Text(
-            text = stringResource(
-                Res.string.all_lands_general_total,
-                state.generalCents?.let(::formatCents) ?: stringResource(Res.string.cuaderno_no_data),
-            ),
-            style = MaterialTheme.typography.titleMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-    }
-    Button(
-        onClick = { onGeneralAction(GastosAction.StartAdd) },
-        modifier = Modifier
-            .fillMaxWidth()
-            .heightIn(min = ManijeroLayout.MinTouchTarget),
-    ) {
-        Text(stringResource(Res.string.all_lands_general_add))
+        Button(
+            onClick = { onGeneralAction(GastosAction.StartAdd) },
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ManijeroLayout.MinTouchTarget),
+        ) {
+            Text(stringResource(Res.string.all_lands_general_add))
+        }
     }
 }
 
@@ -389,6 +405,7 @@ private fun previewGeneral(
             categoryLabel = "Seguros",
         ),
     ),
+    apiState: GastosApiState = GastosApiState.READY,
 ): GastosListState = GastosListState(
     today = previewToday,
     general = true,
@@ -396,7 +413,7 @@ private fun previewGeneral(
     selected = CampaignChoice.Stored(previewCampaign()),
     rows = rows,
     totalCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.gasto.totalCents },
-    apiState = GastosApiState.READY,
+    apiState = apiState,
     notice = null,
 )
 
@@ -538,6 +555,19 @@ private fun AllLandsDetailUnreadablePreview() {
                 apiState = AllLandsApiState.UNREADABLE,
             ),
             general = previewGeneral(rows = emptyList()),
+            onAction = {},
+            onGeneralAction = {},
+        )
+    }
+}
+
+@Preview(name = "Todos los terrenos — gastos generales ilegibles", widthDp = 400)
+@Composable
+private fun AllLandsDetailGeneralUnreadablePreview() {
+    ManijeroTheme(darkTheme = false) {
+        AllLandsDetailScreen(
+            state = previewDetail(),
+            general = previewGeneral(rows = emptyList(), apiState = GastosApiState.UNREADABLE),
             onAction = {},
             onGeneralAction = {},
         )

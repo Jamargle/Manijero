@@ -87,6 +87,14 @@ Commands, one line each:
 
 **Manual:** no device or screen-reader run in this session. The jvmTest cases assert the card opens the detail, the several card states, the 48 dp `Ver el desglose por terreno` target, the breakdown rows and the general section; the 2× capture shows the card and detail reflow without clipping. The screen-reader read of the card, breakdown and deletion warning at 2× text remains for the validator or a later manual pass.
 
+2026-11-29 · repair after the independent validator returned `revise` on `ab54911`.
+
+- F1: `AllLandsScreenInteractionTest.a_card_with_no_stored_campaign_names_no_campaign_and_keeps_its_button` pins the no-campaña card (three `Sin datos`, `Todavía no hay campañas.`, no scope label, no empty sentence, the button still opens); `CuadernoTotalsTest.a_general_only_campaign_lists_every_active_land_empty_and_the_general_row_last` pins the general-only breakdown.
+- F2: `AllLandsScreenInteractionTest.the_chosen_campaign_travels_from_the_card_through_the_detail_to_a_lands_resumen` drives two campañas through the real `App` and asserts the general rows follow and the snapshot is unchanged.
+- F3: `docs/screenshot-regression.md` now says only the 900×1000 pair carries `Por terreno`, and the general section sits below the fold of both frames.
+- F4: the general section renders the shared `campaigns_read_failed` + `Reintentar` (`GastosAction.Retry`) when its own read failed, with an unreadable-state preview; `the_general_section_reports_its_own_failed_read_and_retries` pins it.
+- Re-ran focused `:shared:jvmTest`, both host compiles, `verifyDesktopScreenshots`, `verifyAndroidScreenshots` and `./scripts/init.sh --fast`: green, and no golden changed.
+
 ## Validator checklist
 
 - [ ] Scope matches the contract; non-goals respected (gastos only for general records, no per-land change, no scaffold fork).

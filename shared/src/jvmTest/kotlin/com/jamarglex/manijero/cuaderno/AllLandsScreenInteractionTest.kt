@@ -85,7 +85,10 @@ class AllLandsScreenInteractionTest {
         generalCents = generalGastosCents(snapshot, campaign.id),
     )
 
-    private fun generalState(rows: List<GastoRowState> = listOf(GastoRowState(gasto("gasto-3", null, 90_000L), "Seguros"))): GastosListState =
+    private fun generalState(
+        rows: List<GastoRowState> = listOf(GastoRowState(gasto("gasto-3", null, 90_000L), "Seguros")),
+        apiState: GastosApiState = GastosApiState.READY,
+    ): GastosListState =
         GastosListState(
             general = true,
             today = today,
@@ -93,6 +96,7 @@ class AllLandsScreenInteractionTest {
             selected = CampaignChoice.Stored(campaign),
             rows = rows,
             totalCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.gasto.totalCents },
+            apiState = apiState,
         )
 
     private fun detail(state: AllLandsState, general: GastosListState): @Composable () -> Unit = {
@@ -123,6 +127,43 @@ class AllLandsScreenInteractionTest {
                     hasText("Ingresos: 4 650,00 €") and
                     hasText("Rentabilidad estimada: 1 200,00 €"),
             ).assertHasNoClickAction()
+
+            onNodeWithText("Ver el desglose por terreno")
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
+
+            assertEquals(1, opened)
+        }
+
+    @Test
+    fun a_card_with_no_stored_campaign_names_no_campaign_and_keeps_its_button() =
+        runDesktopComposeUiTest(width = 900, height = 1000) {
+            var opened = 0
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    AllLandsCard(
+                        state = AllLandsCardState(
+                            campaigns = emptyList(),
+                            today = today,
+                            selected = null,
+                            totals = CuadernoTotals(),
+                        ),
+                        onOpen = { opened++ },
+                        onSelectCampaign = {},
+                    )
+                }
+            }
+
+            onNode(
+                hasText("Gastos: Sin datos") and
+                    hasText("Ingresos: Sin datos") and
+                    hasText("Rentabilidad estimada: Sin datos"),
+            ).assertExists()
+            onNodeWithText("Todavía no hay campañas.").assertExists()
+            // A store with no campaña names none: no `Campaña …` scope and no empty sentence that
+            // would promise apuntes in a campaña that does not exist.
+            onAllNodesWithText("Campaña", substring = true).assertCountEquals(0)
+            onAllNodesWithText("Todavía no hay apuntes", substring = true).assertCountEquals(0)
 
             onNodeWithText("Ver el desglose por terreno")
                 .assertHeightIsAtLeast(48.dp)
@@ -253,6 +294,40 @@ class AllLandsScreenInteractionTest {
         }
 
     @Test
+    fun the_general_section_reports_its_own_failed_read_and_retries() =
+        runDesktopComposeUiTest(width = 900, height = 2600) {
+            val generalActions = mutableListOf<GastosAction>()
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    AllLandsDetailScreen(
+                        state = detailState(),
+                        general = generalState(
+                            rows = emptyList(),
+                            apiState = GastosApiState.UNREADABLE,
+                        ),
+                        onAction = {},
+                        onGeneralAction = { generalActions += it },
+                    )
+                }
+            }
+
+            // The all-lands picture was read, so it still renders; only the general list failed and
+            // claims no empty campaña, no total and no action it could not offer.
+            onNodeWithText("Gastos generales").assertExists()
+            onNodeWithText("Por terreno").assertExists()
+            onNodeWithText("No se ha podido abrir el cuaderno. Inténtalo otra vez.")
+                .performScrollTo()
+                .assertExists()
+            onAllNodesWithText("Todavía no hay gastos generales", substring = true).assertCountEquals(0)
+            onNodeWithText("Añadir un gasto general").assertDoesNotExist()
+            onAllNodesWithText("Total de gastos generales", substring = true).assertCountEquals(0)
+
+            onNodeWithText("Reintentar").performClick()
+
+            assertEquals(listOf<GastosAction>(GastosAction.Retry), generalActions)
+        }
+
+    @Test
     fun the_card_opens_the_detail_and_a_saved_general_gasto_counts_everywhere() =
         runDesktopComposeUiTest(width = 900, height = 1800) {
             val directory = Files.createTempDirectory("manijero-all-lands")
@@ -310,6 +385,87 @@ class AllLandsScreenInteractionTest {
                 ).assertExists()
 
                 assertNull(cuaderno.snapshot().gastos.first { it.amountCents == 5_000L }.landId)
+            } finally {
+                directory.toFile().deleteRecursively()
+            }
+        }
+
+    @Test
+    fun the_chosen_campaign_travels_from_the_card_through_the_detail_to_a_lands_resumen() =
+        runDesktopComposeUiTest(width = 900, height = 2600) {
+            val directory = Files.createTempDirectory("manijero-all-lands-campaign")
+            try {
+                val lands = LandRepository(FileLandStorage(directory.resolve("lands.txt")))
+                val llano = lands.create(LandDraft("El Llano", "Camino de la Fuente"), now = 1)
+                lands.create(LandDraft("La Loma", "Linde del arroyo"), now = 2)
+                val cuaderno = testCuadernoRepository(MemoryCuadernoStorage())
+                cuaderno.createCampaign(marchDraft("2026/2027"))
+                val current = cuaderno.campaignId("2026/2027")
+                cuaderno.createCampaign(marchDraft("2025/2026"))
+                val previous = cuaderno.campaignId("2025/2026")
+                cuaderno.createGasto(
+                    gastoDraft(previous, landId = llano.id, amount = "100,00")
+                        .copy(date = CuadernoDate(2025, 5, 2)),
+                )
+                cuaderno.createIngreso(
+                    ingresoDraft(previous, landId = llano.id, amount = "600,00")
+                        .copy(date = CuadernoDate(2026, 1, 20)),
+                )
+                cuaderno.createGasto(
+                    gastoDraft(previous, landId = null, amount = "50,00")
+                        .copy(date = CuadernoDate(2025, 5, 2)),
+                )
+                cuaderno.createGasto(gastoDraft(current, landId = llano.id, amount = "900,00"))
+                cuaderno.createIngreso(ingresoDraft(current, landId = llano.id, amount = "1450,00"))
+                cuaderno.createGasto(gastoDraft(current, landId = null, amount = "30,00"))
+                val stored = cuaderno.snapshot()
+                setContent {
+                    App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
+                }
+
+                // The card opens on the campaña advised for today, and it can be changed there.
+                onNodeWithText("Campaña 2026/2027").assertExists()
+                onNodeWithText("2026/2027").performClick()
+                onNodeWithText("2025/2026").performClick()
+                onNodeWithText("Campaña 2025/2026").assertExists()
+                onNode(
+                    hasText("Gastos: 150,00 €") and
+                        hasText("Ingresos: 600,00 €") and
+                        hasText("Rentabilidad estimada: 450,00 €"),
+                ).assertExists()
+
+                onNodeWithText("Ver el desglose por terreno").performScrollTo().performClick()
+
+                onNodeWithText("2025/2026").assertExists()
+                onNode(hasText("Gastos generales (sin terreno)") and hasText("50,00 €")).assertExists()
+                onNodeWithText("Total de gastos generales: 50,00 €").assertExists()
+
+                // Choosing another campaña here re-reads the breakdown and the general list, and the
+                // choice then travels back to the card and on to every land screen.
+                onNodeWithText("2025/2026").performClick()
+                onNodeWithText("2026/2027").performClick()
+                onNode(hasText("Gastos generales (sin terreno)") and hasText("30,00 €")).assertExists()
+                onNodeWithText("Total de gastos generales: 30,00 €").assertExists()
+
+                onNodeWithContentDescription("Volver").performClick()
+
+                onNodeWithText("Campaña 2026/2027").assertExists()
+                onNode(
+                    hasText("Gastos: 930,00 €") and
+                        hasText("Ingresos: 1 450,00 €") and
+                        hasText("Rentabilidad estimada: 520,00 €"),
+                ).assertExists()
+
+                onNodeWithContentDescription("Resumen de El Llano").performScrollTo().performClick()
+
+                onNodeWithText("2026/2027").assertExists()
+                onNode(
+                    hasText("Gastos: 900,00 €") and
+                        hasText("Ingresos: 1 450,00 €") and
+                        hasText("Rentabilidad estimada: 550,00 €"),
+                ).assertExists()
+
+                assertEquals(stored, cuaderno.snapshot(), "choosing a campaña writes nothing")
             } finally {
                 directory.toFile().deleteRecursively()
             }

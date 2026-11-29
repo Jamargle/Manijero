@@ -181,6 +181,35 @@ class CuadernoTotalsTest {
     }
 
     @Test
+    fun a_general_only_campaign_lists_every_active_land_empty_and_the_general_row_last() {
+        val snapshot = CuadernoSnapshot(
+            campaigns = listOf(campaign),
+            gastos = listOf(gasto("gasto-0", campaign.id, null, 9_000)),
+        )
+        val active = listOf(land("land-1", "El Llano"), land("land-2", "La Loma"))
+
+        val rows = campaignBreakdown(snapshot, campaign.id, active, emptyList())
+        val totals = campaignTotals(snapshot, campaign.id)
+
+        assertEquals(
+            listOf(BreakdownRowKind.LAND, BreakdownRowKind.LAND, BreakdownRowKind.GENERAL),
+            rows.map { it.kind },
+            "the general row closes the breakdown and an active land is still listed",
+        )
+        assertEquals(CuadernoTotals(gastosCents = 9_000), totals)
+        assertNull(totals.ingresosCents, "no money received, so no estimate either")
+        assertNull(totals.rentabilidadCents)
+        assertEquals(totals.gastosCents, rows.sumOf { it.totals.gastosCents ?: 0L })
+        assertTrue(
+            rows.dropLast(1).all { row -> !row.hasRecords && row.totals == CuadernoTotals() },
+            "a land with only general apuntes keeps an empty row",
+        )
+        assertEquals(CuadernoTotals(gastosCents = 9_000), rows.last().totals)
+        assertNull(rows.last().totals.ingresosCents, "a general row never counts money received")
+        assertEquals(9_000, generalGastosCents(snapshot, campaign.id))
+    }
+
+    @Test
     fun record_counts_span_every_campaign_and_leave_general_and_other_lands_out() {
         val snapshot = CuadernoSnapshot(
             campaigns = listOf(campaign, otherCampaign),
