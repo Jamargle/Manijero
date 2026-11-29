@@ -135,4 +135,4 @@ UI involved: yes. Two surfaces: the `Campañas` detail screen and the shared sel
 
 ## Appendix
 
-See [`cuaderno_campaign.appendix.md`](cuaderno_campaign.appendix.md) for repository research, the implementation plan, decisions taken while planning, evidence, and the validator checklist.
+See [`docs/archive/specs/cuaderno_campaign.appendix.md`](../archive/specs/cuaderno_campaign.appendix.md) on 2026-11-29 to keep this contract short.
