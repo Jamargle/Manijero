@@ -414,6 +414,58 @@ does not fill it, sign it, or send it; the button only opens the Junta de Andalu
 the browser, and a browser that cannot open shows one `Caution` line with the manual way in. The card
 is not a coverage section and adds no destination. See the [DAT contract](docs/specs/dat_link.md).
 
+## Direction B: conversation first, Cuaderno charts (owner decision 2026-12-01)
+
+The owner chose direction B ("Conversación") from three explored directions. Audience note: mostly
+20–50 years old plus some over 50, on Android and Desktop, all daily WhatsApp users, so the chat
+follows messaging-app habits. The mockups are a private design canvas the owner reviewed
+(`https://claude.ai/artifact/15B9NSjEEs9SDnC98N4A94`); they illustrate these rules and never
+override a feature contract. What stays as it is: the palette, shapes, icon set and component layer;
+the four tabs and their order; `Cuaderno` as the launch tab when its store exists; the round,
+icon-only send button named `Preguntar`; the `Ayúdanos a mejorar` row under the chat field and in
+`Ajustes`; and the fixed abstention wording that sends the person to their oficina comarcal agraria
+or cooperativa. No "talk to a person" card is ever added. Each of the five features below has a
+design brief in [`docs/design/direction-b/`](docs/design/direction-b/) (`<feature-id>.brief.md`).
+The planner writes the feature's contract from its brief: the user-visible behavior, the owner
+decisions and the acceptance scenarios.
+
+- **Land context bar (chat).** Directly under the top bar of `Asistente`, one full-width tonal
+  button: a small `Pregunto sobre` label, then the current choice (`Todos mis terrenos (N)` by
+  default, or one land's name), then `Cambiar`. It opens a bottom sheet (a side panel from 840 dp)
+  of `ManijeroChoiceCard` rows: `Todos mis terrenos`, then each active land in `Mis terrenos`
+  order, plus `Añadir terreno` and `Editar terrenos`. The choice only selects which minimal land
+  context a question sends, and the existing land clarification still applies when the choice is
+  all lands. Every answer starts with one line naming its scope (`Sobre Los Olivos`). The bar is
+  absent when there are no lands.
+- **Conversation layout.** The `¿En qué puedo ayudarte?` hero shows only before the first question
+  of a conversation; once one exists, the transcript starts at the top. The example questions are
+  full-width outlined cards with the chat icon (at least 64 dp tall), not small pills, and they still
+  only fill the field.
+- **Mis terrenos.** The lands come first. The three summary stat cards become one line of text above
+  the list that keeps the "counted only where noted" meaning. Each land card offers `Preguntar sobre
+  este terreno`, which opens `Asistente` with that land chosen in the context bar.
+- **Cuaderno charts.** These charts appear only on the existing read-only `Resumen` of a land and on
+  the all-lands detail, under the figures card, in this order: `Gastos e ingresos`, `Gastos por
+  categoría`, `Ingresos por categoría`. Every chart is a list of horizontal bars, never a pie or donut:
+  each row shows the label and the amount as text, with the bar under it, scaled to the largest row
+  of that chart, anchored at the start with a 4 dp rounded end. Rows run largest first. A category
+  chart shows the top five rows plus `Otras categorías (N)`, followed by `Ver todas las categorías`.
+  Each chart has a real heading, every value stays readable as text without the bars, and the bars
+  are decorative for screen readers. A side or category with no records is left out, and an empty
+  chart shows the existing `Sin datos` wording; nothing ever reads `0 €`. Bars are drawn in Compose
+  with no chart library. General gastos count only on the all-lands detail, as today.
+- **Campaign comparison.** Below the shared campaña selector sits one outlined `Comparar con
+  <label>` selector with `Hasta la misma fecha` (the default), `Campaña entera` and `No comparar`.
+  `Hasta la misma fecha` is offered only while the viewed campaña is `En curso`; for any other
+  campaña it is replaced by `Campaña entera`. When the person compares, each bar row gains a
+  second, thinner bar for the earlier campaña directly below it, and each figure gains `· antes
+  <amount>`. A legend sits above the bars: `primary` for the viewed campaña and `outline` (4.49:1 on
+  `surfaceContainerLowest`) for the earlier one. The estimate gains one line with an arrow icon and
+  text, for example `500,00 € más que en 2025/2026 a estas alturas`; the arrow is never the only cue
+  and no success or danger colour is used. When the earlier campaña has no records for that scope,
+  the selector, legend, second bars and `antes` text are all omitted. The choice is screen state,
+  never stored.
+
 ## MVP surface intent
 
 - **Cuaderno:** the `Cuaderno` launch tab shows the all-lands summary and one non-clickable card per
