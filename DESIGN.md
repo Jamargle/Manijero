@@ -145,7 +145,7 @@ Light:
 - Non-text: `outline`/background 4.28, /`surfaceContainerLowest` 4.49, /`surfaceVariant` 3.48;
   `outlineVariant`/background 4.10, /`surfaceContainerLowest` 4.31, /`surfaceContainerLow` 3.89,
   /`surfaceContainer` 3.70, /`surfaceContainerHigh` 3.53, /`surfaceContainerHighest` 3.33,
-  /`surfaceDim` 3.07; `primary`/background 10.18; `error`/background 6.16.
+  /`surfaceDim` 3.07; `primary`/background 10.18; `primary`/`surfaceContainerLowest` 10.68 (chart bars); `error`/background 6.16.
 - Land chips: 4.56 (Secano), 4.56 (Regadío), 13.33 (Ecológico), 13.29 (Neutral).
 
 Dark:
@@ -165,7 +165,7 @@ Dark:
   `inversePrimary`/`inverseSurface` 5.02.
 - Non-text: `outline`/background 5.86, /`surfaceVariant` 3.97; `outlineVariant`/background 5.42,
   /`surfaceContainerLowest` 5.68, /`surfaceContainerLow` 5.03, /`surfaceContainer` 4.49,
-  /`surfaceContainerHigh` 3.73, /`surfaceContainerHighest` 3.03, /`surfaceDim` 4.92.
+  /`surfaceContainerHigh` 3.73, /`surfaceContainerHighest` 3.03, /`surfaceDim` 4.92; `primary`/`surfaceContainerLowest` 7.24 (chart bars).
 - Land chips: 7.82 (Secano), 9.10 (Regadío), 13.26 (Ecológico), 7.92 (Neutral).
 
 Checks test the full listed pair set, not every mathematically possible combination of roles.
@@ -220,6 +220,7 @@ contract.
 
 `ui_component_library` defines the presentational blocks used by the shell and refreshed screens:
 `ManijeroScreen`, `ManijeroCard`, `ManijeroSectionHeader`, `ManijeroCallout`, `ManijeroStatCard`,
+`ManijeroBarRow` (a label, amount and decorative bar row for the Cuaderno charts),
 `ManijeroEmptyState`, `ManijeroAttributeChip`, `ManijeroChoiceCard`, `ManijeroSearchField`,
 `ManijeroDropdownField`, `ManijeroMeasureField`, and the navigation components
 `ManijeroTopAppBar`, `ManijeroBottomNavigation` and `ManijeroNavigationRail`. They live under
@@ -449,7 +450,7 @@ decisions and the acceptance scenarios.
   categoría`, `Ingresos por categoría`. Every chart is a list of horizontal bars, never a pie or donut:
   each row shows the label and the amount as text, with the bar under it, scaled to the largest row
   of that chart, anchored at the start with a 4 dp rounded end. Rows run largest first. A category
-  chart shows the top five rows plus `Otras categorías (N)`, followed by `Ver todas las categorías`.
+  chart shows the top five rows plus `Otras categorías (N)`, followed by `Ver todas las categorías`, which expands in place and reads `Ver menos categorías` to collapse. On `Resumen` the charts follow the nudge callout. Adopted by `cuaderno_category_charts` through `ManijeroBarRow`.
   Each chart has a real heading, every value stays readable as text without the bars, and the bars
   are decorative for screen readers. A side or category with no records is left out, and an empty
   chart shows the existing `Sin datos` wording; nothing ever reads `0 €`. Bars are drawn in Compose

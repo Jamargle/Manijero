@@ -209,6 +209,14 @@
     <string name="cuaderno_entry_ingresos">Dinero recibido</string>
     <string name="cuaderno_entry_description">%1$s de %2$s</string>
     <string name="cuaderno_no_data">Sin datos</string>
+    <string name="cuaderno_chart_money_title">Gastos e ingresos</string>
+    <string name="cuaderno_chart_gastos_title">Gastos por categoría</string>
+    <string name="cuaderno_chart_ingresos_title">Ingresos por categoría</string>
+    <string name="cuaderno_chart_row_gastos">Gastos</string>
+    <string name="cuaderno_chart_row_ingresos">Ingresos</string>
+    <string name="cuaderno_chart_others">Otras categorías (%1$d)</string>
+    <string name="cuaderno_chart_show_all">Ver todas las categorías</string>
+    <string name="cuaderno_chart_show_less">Ver menos categorías</string>
     <string name="cuaderno_change_action">Cambiar</string>
     <string name="cuaderno_remove_action">Quitar</string>
     <string name="cuaderno_save">Guardar</string>

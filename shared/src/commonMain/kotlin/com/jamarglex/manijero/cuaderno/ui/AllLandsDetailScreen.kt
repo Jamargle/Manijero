@@ -19,6 +19,8 @@ import com.jamarglex.manijero.cuaderno.AllLandsState
 import com.jamarglex.manijero.cuaderno.BreakdownRow
 import com.jamarglex.manijero.cuaderno.BreakdownRowKind
 import com.jamarglex.manijero.cuaderno.CampaignChoice
+import com.jamarglex.manijero.cuaderno.CategoryTotal
+import com.jamarglex.manijero.cuaderno.CategoryTotals
 import com.jamarglex.manijero.cuaderno.Campaña
 import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.CuadernoTotals
@@ -163,6 +165,11 @@ internal fun AllLandsDetailScreen(
         ManijeroCard(tone = ManijeroCardTone.Tonal) {
             CuadernoTotalsFigures(state.totals)
         }
+        CuadernoCharts(
+            totals = state.totals,
+            categories = state.categories,
+            resetKey = (state.selected as? CampaignChoice.Stored)?.campaign?.id,
+        )
         AllLandsBreakdown(state)
         AllLandsGeneralSection(state, general, onGeneralAction)
     }
@@ -446,6 +453,13 @@ private fun previewDetail(
     selected = CampaignChoice.Stored(previewCampaign()),
     totals = totals,
     breakdown = breakdown,
+    categories = CategoryTotals(
+        gastos = totals.gastosCents?.let { listOf(CategoryTotal("recoleccion", "Recolección", it)) }
+            .orEmpty(),
+        ingresos = totals.ingresosCents
+            ?.let { listOf(CategoryTotal("venta_aceite", "Venta de aceite", it)) }
+            .orEmpty(),
+    ),
     generalCents = generalCents,
 )
 

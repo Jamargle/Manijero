@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.App
 import com.jamarglex.manijero.cuaderno.ui.ResumenScreen
@@ -20,6 +21,7 @@ import com.jamarglex.manijero.theme.ManijeroTheme
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The read-only `Resumen` as a person reads it: the three lines in one spoken unit with the estimate
@@ -196,9 +198,36 @@ class ResumenScreenInteractionTest {
             onAllNodesWithText("Sin datos").assertCountEquals(0)
             onAllNodesWithText("Para calcularla", substring = true).assertCountEquals(0)
             onAllNodes(hasText("Gastos:", substring = true)).assertCountEquals(0)
+            onNodeWithText("Gastos e ingresos").assertDoesNotExist()
+            onNodeWithText("Gastos por categoría").assertDoesNotExist()
+            onNodeWithText("Ingresos por categoría").assertDoesNotExist()
 
             onNodeWithText("Reintentar").performClick()
             assertEquals(listOf<ProfitabilityAction>(ProfitabilityAction.Retry), actions)
+        }
+
+    @Test
+    fun theThreeChartsComeAfterTheNudgeAndSumToTheFigures() =
+        runDesktopComposeUiTest(width = 900, height = 2600) {
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    ResumenScreen(
+                        state = state(CuadernoTotals(gastosCents = 90_000L)).copy(
+                            categories = CategoryTotals(
+                                gastos = listOf(CategoryTotal("abonos", "Abonos", 90_000L)),
+                            ),
+                        ),
+                        onAction = {},
+                    )
+                }
+            }
+
+            val nudge = onNodeWithText("Todavía no has apuntado dinero recibido", substring = true).fetchSemanticsNode().positionInRoot.y
+            val charts = onNodeWithText("Gastos e ingresos").fetchSemanticsNode().positionInRoot.y
+            assertTrue(nudge < charts)
+            onNode(hasText("Abonos") and hasText("900,00 €")).assertExists()
+            onNodeWithText("Ingresos por categoría").assertExists()
+            onAllNodesWithText("Sin datos").assertCountEquals(1)
         }
 
     @Test

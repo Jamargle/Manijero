@@ -40,4 +40,32 @@ class AllLandsAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                 )
             }
         }
+
+    @Test
+    @Config(qualifiers = "es-rES-w900dp-h2000dp-mdpi")
+    fun allLandsChartsLight() =
+        capture("all_lands_charts_light") {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.detail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h4800dp-mdpi")
+    fun allLandsChartsLargeText() =
+        capture("all_lands_charts_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.detail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
 }

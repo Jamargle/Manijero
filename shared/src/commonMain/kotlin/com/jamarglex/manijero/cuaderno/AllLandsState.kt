@@ -43,6 +43,7 @@ internal data class AllLandsState(
     val selected: CampaignChoice? = null,
     val totals: CuadernoTotals = CuadernoTotals(),
     val breakdown: List<BreakdownRow> = emptyList(),
+    val categories: CategoryTotals = CategoryTotals(),
     val generalCents: Long? = null,
     val apiState: AllLandsApiState = AllLandsApiState.READY,
 ) {

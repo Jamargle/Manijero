@@ -41,4 +41,35 @@ class AllLandsScreenshotsTest : ScreenshotTestSupport() {
                 )
             }
         }
+
+    @Test
+    fun allLandsChartsLight() =
+        capture(name = "all_lands_charts_light", width = LAND_WIDTH, height = CHARTS_LAND_HEIGHT) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.detail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
+
+    @Test
+    fun allLandsChartsLargeText() =
+        capture(
+            name = "all_lands_charts_large_text",
+            width = PHONE_WIDTH,
+            height = CHARTS_PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.detail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
 }

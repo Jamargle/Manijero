@@ -31,4 +31,25 @@ class ResumenScreenshotsTest : ScreenshotTestSupport() {
                 ResumenScreen(state = ResumenScreenshotFixtures.populated, onAction = {})
             }
         }
+
+    @Test
+    fun resumenChartsLight() =
+        capture(name = "resumen_charts_light", width = LAND_WIDTH, height = CHARTS_LAND_HEIGHT) {
+            ManijeroTheme(darkTheme = false) {
+                ResumenScreen(state = ResumenScreenshotFixtures.populated, onAction = {})
+            }
+        }
+
+    @Test
+    fun resumenChartsLargeText() =
+        capture(
+            name = "resumen_charts_large_text",
+            width = PHONE_WIDTH,
+            height = CHARTS_PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) {
+                ResumenScreen(state = ResumenScreenshotFixtures.populated, onAction = {})
+            }
+        }
 }

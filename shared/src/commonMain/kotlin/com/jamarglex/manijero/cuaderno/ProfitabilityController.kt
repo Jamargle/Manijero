@@ -57,6 +57,7 @@ internal class ProfitabilityController(
                 apiState = ProfitabilityApiState.UNREADABLE,
                 campaigns = emptyList(),
                 totals = CuadernoTotals(),
+                categories = CategoryTotals(),
             )
             return
         }
@@ -67,6 +68,8 @@ internal class ProfitabilityController(
             selected = resolved,
             totals = campaignId?.let { landTotals(snapshot, it, state.landId) }
                 ?: CuadernoTotals(),
+            categories = campaignId?.let { landCategoryTotals(snapshot, it, state.landId) }
+                ?: CategoryTotals(),
             apiState = ProfitabilityApiState.READY,
         )
     }

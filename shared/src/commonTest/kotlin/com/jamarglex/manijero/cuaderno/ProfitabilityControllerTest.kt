@@ -204,4 +204,33 @@ class ProfitabilityControllerTest {
         assertEquals("2026/2027", controller.state.campaignLabel)
         assertEquals(145_000L, controller.state.totals.ingresosCents)
     }
+
+    @Test
+    fun the_categories_follow_this_land_and_the_chosen_campaign_and_reset_when_unreadable() {
+        val storage = populatedStorage()
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+        controller.open("land-1", "El Llano")
+
+        assertEquals(
+            CategoryTotals(
+                gastos = listOf(CategoryTotal("abonos", "Abonos", 90_000L)),
+                ingresos = listOf(CategoryTotal("venta_aceituna", "Venta de aceituna", 145_000L)),
+            ),
+            controller.state.categories,
+        )
+
+        val previous = repository.snapshot().campaigns.first { it.label == "2025/2026" }
+        controller.onAction(ProfitabilityAction.SelectCampaign(CampaignChoice.Stored(previous)))
+        assertEquals(
+            CategoryTotals(
+                ingresos = listOf(CategoryTotal("venta_aceituna", "Venta de aceituna", 9_900L)),
+            ),
+            controller.state.categories,
+        )
+
+        storage.refuseMarkerReadAfter = 0
+        controller.onAction(ProfitabilityAction.Retry)
+        assertEquals(CategoryTotals(), controller.state.categories)
+    }
 }

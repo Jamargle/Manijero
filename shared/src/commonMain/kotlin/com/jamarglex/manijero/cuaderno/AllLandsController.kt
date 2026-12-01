@@ -75,6 +75,7 @@ internal class AllLandsController(
                 campaigns = emptyList(),
                 totals = CuadernoTotals(),
                 breakdown = emptyList(),
+                categories = CategoryTotals(),
                 generalCents = null,
             )
             return
@@ -88,6 +89,8 @@ internal class AllLandsController(
             breakdown = campaignId
                 ?.let { campaignBreakdown(snapshot, it, activeLands, removedLands) }
                 ?: emptyList(),
+            categories = campaignId?.let { campaignCategoryTotals(snapshot, it) }
+                ?: CategoryTotals(),
             generalCents = campaignId?.let { generalGastosCents(snapshot, it) },
             apiState = AllLandsApiState.READY,
         )

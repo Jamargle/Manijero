@@ -270,6 +270,7 @@ class ManijeroColorsTest {
         pair("outlineVariant on surfaceDim", light.outlineVariant, light.surfaceDim, 3.07),
         pair("primary on background", light.primary, light.background, 10.18),
         pair("DAT pill on surfaceContainerLowest", light.primary, light.surfaceContainerLowest, 10.68),
+        pair("chart bar primary on surfaceContainerLowest", light.primary, light.surfaceContainerLowest, 10.68),
         pair("error on background", light.error, light.background, 6.16),
     )
 
@@ -317,6 +318,7 @@ class ManijeroColorsTest {
         pair("outlineVariant on surfaceContainerHighest", dark.outlineVariant, dark.surfaceContainerHighest, 3.03),
         pair("outlineVariant on surfaceDim", dark.outlineVariant, dark.surfaceDim, 4.92),
         pair("DAT pill on surfaceContainerLowest", dark.primary, dark.surfaceContainerLowest, 7.24),
+        pair("chart bar primary on surfaceContainerLowest", dark.primary, dark.surfaceContainerLowest, 7.24),
     )
 
     private fun pair(name: String, foreground: Color, background: Color, documentedRatio: Double) =

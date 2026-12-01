@@ -203,4 +203,25 @@ class AllLandsControllerTest {
         createdAtEpochMillis = 0,
         updatedAtEpochMillis = 0,
     )
+
+    @Test
+    fun the_categories_cover_every_land_and_the_general_gastos_and_reset_when_unreadable() {
+        val storage = populatedStorage()
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+        controller.open(listOf(llano, loma), listOf(olivar))
+
+        assertEquals(
+            CategoryTotals(
+                gastos = listOf(CategoryTotal("abonos", "Abonos", 330_000L)),
+                ingresos = listOf(CategoryTotal("venta_aceituna", "Venta de aceituna", 275_000L)),
+            ),
+            controller.state.categories,
+        )
+
+        storage.refuseMarkerReadAfter = 0
+        controller.onAction(AllLandsAction.Retry)
+        assertEquals(CategoryTotals(), controller.state.categories)
+        assertNull(controller.state.cardState)
+    }
 }

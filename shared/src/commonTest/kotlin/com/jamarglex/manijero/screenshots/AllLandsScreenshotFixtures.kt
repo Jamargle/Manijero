@@ -11,6 +11,7 @@ import com.jamarglex.manijero.cuaderno.GastoRowState
 import com.jamarglex.manijero.cuaderno.GastosListState
 import com.jamarglex.manijero.cuaderno.Ingreso
 import com.jamarglex.manijero.cuaderno.campaignBreakdown
+import com.jamarglex.manijero.cuaderno.campaignCategoryTotals
 import com.jamarglex.manijero.cuaderno.campaignTotals
 import com.jamarglex.manijero.cuaderno.generalGastosCents
 import com.jamarglex.manijero.lands.Land
@@ -50,15 +51,18 @@ internal object AllLandsScreenshotFixtures {
     private val snapshot = CuadernoSnapshot(
         campaigns = listOf(campaign),
         gastos = listOf(
-            gasto("g-llano", llano.id, 150_000L),
-            gasto("g-loma", loma.id, 45_000L),
-            gasto("g-removed", removed.id, 60_000L),
+            gasto("g-llano-1", llano.id, 70_000L, "recoleccion"),
+            gasto("g-llano-2", llano.id, 40_000L, "fitosanitarios"),
+            gasto("g-llano-3", llano.id, 25_000L, "poda"),
+            gasto("g-llano-4", llano.id, 15_000L, "combustible"),
+            gasto("g-loma", loma.id, 45_000L, "abonos"),
+            gasto("g-removed", removed.id, 60_000L, "riegos"),
             generalGasto,
         ),
         ingresos = listOf(
-            ingreso("i-llano", llano.id, 300_000L),
-            ingreso("i-loma", loma.id, 145_000L),
-            ingreso("i-gone", "land-gone", 20_000L),
+            ingreso("i-llano", llano.id, 300_000L, "venta_aceite"),
+            ingreso("i-loma", loma.id, 145_000L, "venta_aceituna"),
+            ingreso("i-gone", "land-gone", 20_000L, "venta_aceituna"),
         ),
     )
 
@@ -77,6 +81,7 @@ internal object AllLandsScreenshotFixtures {
         selected = CampaignChoice.Stored(campaign),
         totals = campaignTotals(snapshot, campaign.id),
         breakdown = campaignBreakdown(snapshot, campaign.id, listOf(llano, loma), listOf(removed)),
+        categories = campaignCategoryTotals(snapshot, campaign.id),
         generalCents = generalGastosCents(snapshot, campaign.id),
     )
 
@@ -90,20 +95,20 @@ internal object AllLandsScreenshotFixtures {
         totalCents = generalGasto.totalCents,
     )
 
-    private fun gasto(id: String, landId: String, amountCents: Long): Gasto = Gasto(
+    private fun gasto(id: String, landId: String, amountCents: Long, categoryId: String): Gasto = Gasto(
         id = id,
         campaignId = campaign.id,
         landId = landId,
         date = CuadernoDate(2026, 4, 2),
-        categoryId = "abonos",
+        categoryId = categoryId,
         description = null,
         amountCents = amountCents,
         productLines = emptyList(),
         jornales = null,
     )
 
-    private fun ingreso(id: String, landId: String, amountCents: Long): Ingreso =
-        Ingreso(id, campaign.id, landId, CuadernoDate(2027, 1, 20), "venta_aceituna", amountCents)
+    private fun ingreso(id: String, landId: String, amountCents: Long, categoryId: String): Ingreso =
+        Ingreso(id, campaign.id, landId, CuadernoDate(2027, 1, 20), categoryId, amountCents)
 
     private fun land(id: String, name: String): Land = Land(
         id = id,

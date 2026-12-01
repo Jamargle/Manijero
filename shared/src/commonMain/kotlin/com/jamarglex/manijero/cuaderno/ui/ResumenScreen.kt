@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.jamarglex.manijero.cuaderno.CampaignChoice
+import com.jamarglex.manijero.cuaderno.CategoryTotal
+import com.jamarglex.manijero.cuaderno.CategoryTotals
 import com.jamarglex.manijero.cuaderno.Campaña
 import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.CuadernoTotals
@@ -103,6 +105,11 @@ internal fun ResumenScreen(
             state.nudgeText()?.let { text ->
                 ManijeroCallout(text = text, tone = ManijeroCalloutTone.Info)
             }
+            CuadernoCharts(
+                totals = state.totals,
+                categories = state.categories,
+                resetKey = (state.selected as? CampaignChoice.Stored)?.campaign?.id,
+            )
         }
     }
 }
@@ -177,8 +184,17 @@ private fun previewCampaign(): Campaña = Campaña(
     end = CuadernoDate(2027, 2, 28),
 )
 
+private fun categoriesFor(totals: CuadernoTotals): CategoryTotals = CategoryTotals(
+    gastos = totals.gastosCents?.let { listOf(CategoryTotal("recoleccion", "Recolección", it)) }
+        .orEmpty(),
+    ingresos = totals.ingresosCents
+        ?.let { listOf(CategoryTotal("venta_aceite", "Venta de aceite", it)) }
+        .orEmpty(),
+)
+
 private fun previewState(
     totals: CuadernoTotals = CuadernoTotals(gastosCents = 90_000L, ingresosCents = 145_000L),
+    categories: CategoryTotals = categoriesFor(totals),
 ): ProfitabilityState = ProfitabilityState(
     landId = "land-1",
     landName = "El Llano",
@@ -186,6 +202,7 @@ private fun previewState(
     campaigns = listOf(previewCampaign()),
     selected = CampaignChoice.Stored(previewCampaign()),
     totals = totals,
+    categories = categories,
 )
 
 private val unreadablePreview: ProfitabilityState = previewState().copy(

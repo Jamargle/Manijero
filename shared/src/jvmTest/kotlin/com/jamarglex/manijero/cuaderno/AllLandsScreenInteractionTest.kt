@@ -13,6 +13,7 @@ import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.App
 import com.jamarglex.manijero.cuaderno.ui.AllLandsCard
@@ -287,10 +288,39 @@ class AllLandsScreenInteractionTest {
             onNodeWithText("Por terreno").assertDoesNotExist()
             onNodeWithText("Gastos generales").assertDoesNotExist()
             onAllNodesWithText("Sin datos").assertCountEquals(0)
+            onNodeWithText("Gastos e ingresos").assertDoesNotExist()
+            onNodeWithText("Gastos por categoría").assertDoesNotExist()
+            onNodeWithText("Ingresos por categoría").assertDoesNotExist()
 
             onNodeWithText("Reintentar").performClick()
 
             assertEquals(listOf<AllLandsAction>(AllLandsAction.Retry), actions)
+        }
+
+    @Test
+    fun the_three_charts_sit_between_the_figures_and_the_breakdown() =
+        runDesktopComposeUiTest(width = 900, height = 2600) {
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    AllLandsDetailScreen(
+                        state = AllLandsState(
+                            today = today,
+                            campaigns = listOf(campaign),
+                            selected = CampaignChoice.Stored(campaign),
+                            totals = CuadernoTotals(345_000L, 465_000L),
+                        ),
+                        general = generalState(rows = emptyList()),
+                        onAction = {},
+                        onGeneralAction = {},
+                    )
+                }
+            }
+
+            val figures = onNode(hasText("Gastos: 3 450,00 €", substring = true)).fetchSemanticsNode().positionInRoot.y
+            val charts = onNodeWithText("Gastos e ingresos").fetchSemanticsNode().positionInRoot.y
+            val ingresos = onNodeWithText("Ingresos por categoría").fetchSemanticsNode().positionInRoot.y
+            val breakdown = onNodeWithText("Por terreno").fetchSemanticsNode().positionInRoot.y
+            assertTrue(figures < charts && charts < ingresos && ingresos < breakdown)
         }
 
     @Test
