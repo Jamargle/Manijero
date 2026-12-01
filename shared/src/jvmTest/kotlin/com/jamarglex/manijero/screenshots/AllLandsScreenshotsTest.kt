@@ -72,4 +72,35 @@ class AllLandsScreenshotsTest : ScreenshotTestSupport() {
                 )
             }
         }
+
+    @Test
+    fun allLandsCompareLight() =
+        capture(name = "all_lands_compare_light", width = LAND_WIDTH, height = COMPARE_LAND_HEIGHT) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.comparingDetail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
+
+    @Test
+    fun allLandsCompareLargeText() =
+        capture(
+            name = "all_lands_compare_large_text",
+            width = PHONE_WIDTH,
+            height = COMPARE_PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.comparingDetail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
 }

@@ -52,4 +52,25 @@ class ResumenScreenshotsTest : ScreenshotTestSupport() {
                 ResumenScreen(state = ResumenScreenshotFixtures.populated, onAction = {})
             }
         }
+
+    @Test
+    fun resumenCompareLight() =
+        capture(name = "resumen_compare_light", width = LAND_WIDTH, height = COMPARE_LAND_HEIGHT) {
+            ManijeroTheme(darkTheme = false) {
+                ResumenScreen(state = ResumenScreenshotFixtures.comparing, onAction = {})
+            }
+        }
+
+    @Test
+    fun resumenCompareLargeText() =
+        capture(
+            name = "resumen_compare_large_text",
+            width = PHONE_WIDTH,
+            height = COMPARE_PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) {
+                ResumenScreen(state = ResumenScreenshotFixtures.comparing, onAction = {})
+            }
+        }
 }

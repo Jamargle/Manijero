@@ -19,6 +19,7 @@ import com.jamarglex.manijero.cuaderno.AllLandsState
 import com.jamarglex.manijero.cuaderno.BreakdownRow
 import com.jamarglex.manijero.cuaderno.BreakdownRowKind
 import com.jamarglex.manijero.cuaderno.CampaignChoice
+import com.jamarglex.manijero.cuaderno.CampaignComparison
 import com.jamarglex.manijero.cuaderno.CategoryTotal
 import com.jamarglex.manijero.cuaderno.CategoryTotals
 import com.jamarglex.manijero.cuaderno.Campaña
@@ -162,13 +163,21 @@ internal fun AllLandsDetailScreen(
             selected = state.selected,
             onSelect = { choice -> onAction(AllLandsAction.SelectCampaign(choice)) },
         )
+        state.comparison?.let { comparison ->
+            ComparisonSelector(
+                comparison = comparison,
+                onSelect = { mode -> onAction(AllLandsAction.SelectComparison(mode)) },
+            )
+        }
         ManijeroCard(tone = ManijeroCardTone.Tonal) {
-            CuadernoTotalsFigures(state.totals)
+            CuadernoTotalsFigures(state.totals, state.comparison)
         }
         CuadernoCharts(
             totals = state.totals,
             categories = state.categories,
             resetKey = (state.selected as? CampaignChoice.Stored)?.campaign?.id,
+            comparison = state.comparison,
+            currentLabel = state.campaignLabel,
         )
         AllLandsBreakdown(state)
         AllLandsGeneralSection(state, general, onGeneralAction)
@@ -181,7 +190,7 @@ internal fun AllLandsDetailScreen(
  * with them.
  */
 @Composable
-private fun CuadernoTotalsFigures(totals: CuadernoTotals) {
+private fun CuadernoTotalsFigures(totals: CuadernoTotals, comparison: CampaignComparison? = null) {
     val noData = stringResource(Res.string.cuaderno_no_data)
     val gastos = totals.gastosCents?.let(::formatCents) ?: noData
     val ingresos = totals.ingresosCents?.let(::formatCents) ?: noData
@@ -193,17 +202,29 @@ private fun CuadernoTotalsFigures(totals: CuadernoTotals) {
         verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Micro),
     ) {
         Text(
-            text = stringResource(Res.string.cuaderno_line_gastos, gastos),
+            text = comparedFigureLine(
+                stringResource(Res.string.cuaderno_line_gastos, gastos),
+                comparison?.totals?.gastosCents,
+                comparison,
+            ),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stringResource(Res.string.cuaderno_line_ingresos, ingresos),
+            text = comparedFigureLine(
+                stringResource(Res.string.cuaderno_line_ingresos, ingresos),
+                comparison?.totals?.ingresosCents,
+                comparison,
+            ),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stringResource(Res.string.cuaderno_line_rentabilidad, rentabilidad),
+            text = comparedFigureLine(
+                stringResource(Res.string.cuaderno_line_rentabilidad, rentabilidad),
+                comparison?.totals?.rentabilidadCents,
+                comparison,
+            ),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -219,6 +240,7 @@ private fun CuadernoTotalsFigures(totals: CuadernoTotals) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    EstimateDifferenceLine(totals, comparison)
 }
 
 /** `Por terreno` plus one card per breakdown row, in the exact order the helper derived. */

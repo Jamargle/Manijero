@@ -308,6 +308,7 @@ class ManijeroColorsTest {
     )
 
     private fun darkNonTextPairs(): List<ContrastPair> = listOf(
+        pair("outline on surfaceContainerLowest", dark.outline, dark.surfaceContainerLowest, 6.13),
         pair("outline on background", dark.outline, dark.background, 5.86),
         pair("outline on surfaceVariant", dark.outline, dark.surfaceVariant, 3.97),
         pair("outlineVariant on background", dark.outlineVariant, dark.background, 5.42),

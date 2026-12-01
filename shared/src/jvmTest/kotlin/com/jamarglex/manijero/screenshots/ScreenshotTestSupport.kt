@@ -124,6 +124,8 @@ abstract class ScreenshotTestSupport {
          */
         /** Tall captures that show the three Cuaderno charts below the figures. */
         const val CHARTS_LAND_HEIGHT = 2000
+        const val COMPARE_LAND_HEIGHT = 2600
+        const val COMPARE_PHONE_HEIGHT = 6400
         const val CHARTS_PHONE_HEIGHT = 4800
         const val PHONE_WIDTH = 360
         const val PHONE_HEIGHT = 800

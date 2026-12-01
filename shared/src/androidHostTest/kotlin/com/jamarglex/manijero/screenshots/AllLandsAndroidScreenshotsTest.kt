@@ -68,4 +68,32 @@ class AllLandsAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                 )
             }
         }
+
+    @Test
+    @Config(qualifiers = "es-rES-w900dp-h2600dp-mdpi")
+    fun allLandsCompareLight() =
+        capture("all_lands_compare_light") {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.comparingDetail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h6400dp-mdpi")
+    fun allLandsCompareLargeText() =
+        capture("all_lands_compare_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.comparingDetail,
+                    general = AllLandsScreenshotFixtures.general,
+                    onAction = {},
+                    onGeneralAction = {},
+                )
+            }
+        }
 }

@@ -189,6 +189,12 @@ internal fun ComponentGallery() {
                         value = "12,00 €",
                         fraction = 0.02f,
                     )
+                    ManijeroBarRow(
+                        label = "Recolección",
+                        value = "900,00 €",
+                        fraction = 1f,
+                        earlier = BarComparison(value = "antes 700,00 €", fraction = 0.78f),
+                    )
                 }
 
                 GalleryLabel(text = "BottomNavigation")

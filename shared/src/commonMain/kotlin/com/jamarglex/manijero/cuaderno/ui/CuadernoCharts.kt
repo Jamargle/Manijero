@@ -12,6 +12,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import com.jamarglex.manijero.cuaderno.CampaignComparison
 import com.jamarglex.manijero.cuaderno.CategoryTotal
 import com.jamarglex.manijero.cuaderno.CategoryTotals
 import com.jamarglex.manijero.cuaderno.ChartLabel
@@ -20,6 +21,7 @@ import com.jamarglex.manijero.cuaderno.CuadernoTotals
 import com.jamarglex.manijero.cuaderno.categoryChart
 import com.jamarglex.manijero.cuaderno.formatCents
 import com.jamarglex.manijero.cuaderno.moneyChart
+import com.jamarglex.manijero.design.BarComparison
 import com.jamarglex.manijero.design.ManijeroBarRow
 import com.jamarglex.manijero.design.ManijeroCard
 import com.jamarglex.manijero.design.ManijeroCardTone
@@ -35,6 +37,7 @@ import manijero.shared.generated.resources.cuaderno_chart_row_gastos
 import manijero.shared.generated.resources.cuaderno_chart_row_ingresos
 import manijero.shared.generated.resources.cuaderno_chart_show_all
 import manijero.shared.generated.resources.cuaderno_chart_show_less
+import manijero.shared.generated.resources.cuaderno_compare_before
 import manijero.shared.generated.resources.cuaderno_no_data
 import org.jetbrains.compose.resources.stringResource
 
@@ -53,22 +56,30 @@ internal fun CuadernoCharts(
     categories: CategoryTotals,
     resetKey: Any?,
     modifier: Modifier = Modifier,
+    comparison: CampaignComparison? = null,
+    currentLabel: String? = null,
 ) {
+    val earlier = comparison.takeIf { it.isActive }
     Column(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
     ) {
+        if (earlier != null && currentLabel != null) {
+            ComparisonLegend(currentLabel = currentLabel, earlierLabel = earlier.earlierLabel)
+        }
         ChartCard(title = stringResource(Res.string.cuaderno_chart_money_title)) {
-            ChartRows(moneyChart(totals))
+            ChartRows(moneyChart(totals, earlier?.totals))
         }
         CategoryChartCard(
             title = stringResource(Res.string.cuaderno_chart_gastos_title),
             totals = categories.gastos,
+            earlier = earlier?.categories?.gastos,
             resetKey = resetKey,
         )
         CategoryChartCard(
             title = stringResource(Res.string.cuaderno_chart_ingresos_title),
             totals = categories.ingresos,
+            earlier = earlier?.categories?.ingresos,
             resetKey = resetKey,
         )
     }
@@ -83,9 +94,14 @@ private fun ChartCard(title: String, content: @Composable () -> Unit) {
 }
 
 @Composable
-private fun CategoryChartCard(title: String, totals: List<CategoryTotal>, resetKey: Any?) {
+private fun CategoryChartCard(
+    title: String,
+    totals: List<CategoryTotal>,
+    earlier: List<CategoryTotal>?,
+    resetKey: Any?,
+) {
     var expanded by remember(resetKey) { mutableStateOf(false) }
-    val chart = categoryChart(totals, expanded)
+    val chart = categoryChart(totals, expanded, earlier)
     ChartCard(title = title) {
         ChartRows(chart.rows)
         if (chart.expandable) {
@@ -115,12 +131,22 @@ private fun ChartRows(rows: List<ChartRow>) {
         Text(stringResource(Res.string.cuaderno_no_data))
         return
     }
+    val noData = stringResource(Res.string.cuaderno_no_data)
     Column(verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small)) {
         rows.forEach { row ->
             ManijeroBarRow(
                 label = row.label.text(),
-                value = formatCents(row.cents),
+                value = row.cents?.let(::formatCents) ?: noData,
                 fraction = row.fraction,
+                earlier = row.earlier?.let { before ->
+                    BarComparison(
+                        value = stringResource(
+                            Res.string.cuaderno_compare_before,
+                            before.cents?.let(::formatCents) ?: noData,
+                        ),
+                        fraction = before.fraction,
+                    )
+                },
             )
         }
     }

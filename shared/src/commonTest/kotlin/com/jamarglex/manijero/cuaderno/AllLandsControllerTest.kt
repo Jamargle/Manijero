@@ -224,4 +224,28 @@ class AllLandsControllerTest {
         assertEquals(CategoryTotals(), controller.state.categories)
         assertNull(controller.state.cardState)
     }
+
+    @Test
+    fun the_comparison_covers_every_land_and_general_gastos_and_resets_with_the_campaign() {
+        val storage = populatedStorage()
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+        controller.open(listOf(llano, loma), listOf(olivar))
+
+        assertEquals(ComparisonMode.SAME_DATE, controller.state.comparison?.mode)
+        val writes = storage.primaryWrites
+        controller.onAction(AllLandsAction.SelectComparison(ComparisonMode.WHOLE))
+        assertEquals(CuadernoTotals(gastosCents = 1_000L), controller.state.comparison?.totals)
+        assertEquals(controller.state.cardState?.totals, controller.state.totals, "the card is unchanged")
+        assertEquals(writes, storage.primaryWrites)
+
+        val previous = repository.snapshot().campaigns.first { it.label == "2025/2026" }
+        controller.onAction(AllLandsAction.SelectCampaign(CampaignChoice.Stored(previous)))
+        assertNull(controller.state.comparisonMode)
+        assertNull(controller.state.comparison)
+
+        storage.refuseMarkerReadAfter = 0
+        controller.onAction(AllLandsAction.Retry)
+        assertNull(controller.state.comparison)
+    }
 }

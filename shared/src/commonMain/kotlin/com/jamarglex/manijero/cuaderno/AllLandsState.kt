@@ -45,6 +45,8 @@ internal data class AllLandsState(
     val breakdown: List<BreakdownRow> = emptyList(),
     val categories: CategoryTotals = CategoryTotals(),
     val generalCents: Long? = null,
+    val comparisonMode: ComparisonMode? = null,
+    val comparison: CampaignComparison? = null,
     val apiState: AllLandsApiState = AllLandsApiState.READY,
 ) {
     /** The label of the stored campaña being read, or `null` when there is none. */
@@ -69,4 +71,5 @@ internal data class AllLandsState(
 internal sealed interface AllLandsAction {
     data object Retry : AllLandsAction
     data class SelectCampaign(val choice: CampaignChoice) : AllLandsAction
+    data class SelectComparison(val mode: ComparisonMode) : AllLandsAction
 }

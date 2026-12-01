@@ -163,7 +163,7 @@ Dark:
   `caution`/`surfaceContainerLowest` 13.44; `onCaution`/`caution` 10.12.
 - Tonal and inverse: `inverseOnSurface`/`inverseSurface` 10.20;
   `inversePrimary`/`inverseSurface` 5.02.
-- Non-text: `outline`/background 5.86, /`surfaceVariant` 3.97; `outlineVariant`/background 5.42,
+- Non-text: `outline`/background 5.86, /`surfaceContainerLowest` 6.13, /`surfaceVariant` 3.97; `outlineVariant`/background 5.42,
   /`surfaceContainerLowest` 5.68, /`surfaceContainerLow` 5.03, /`surfaceContainer` 4.49,
   /`surfaceContainerHigh` 3.73, /`surfaceContainerHighest` 3.03, /`surfaceDim` 4.92; `primary`/`surfaceContainerLowest` 7.24 (chart bars).
 - Land chips: 7.82 (Secano), 9.10 (Regadío), 13.26 (Ecológico), 7.92 (Neutral).
@@ -182,7 +182,7 @@ contract.
 
 ### Icon set
 
-- Sixteen outline glyphs (`ic_settings`, a gear for the `Ajustes` tab, and `ic_more`, three dots
+- Eighteen outline glyphs (`ic_arrow_up` and `ic_arrow_down`, decorative arrows for the campaña comparison sentence, added 2026-12-01; `ic_settings`, a gear for the `Ajustes` tab, and `ic_more`, three dots
   for the top bar menu, both added 2026-11-08). `ic_edit`, `ic_delete` and `ic_chevron_down` were removed as unused (no screen draws them; add one back with the feature that needs it). A screen needing another glyph extends the inventory in its own feature
   instead of drawing a path inline.
 - Geometry: 24 dp on a 24×24 viewport, 2 dp stroke, round caps and joins, no fill, content inside the
@@ -220,7 +220,7 @@ contract.
 
 `ui_component_library` defines the presentational blocks used by the shell and refreshed screens:
 `ManijeroScreen`, `ManijeroCard`, `ManijeroSectionHeader`, `ManijeroCallout`, `ManijeroStatCard`,
-`ManijeroBarRow` (a label, amount and decorative bar row for the Cuaderno charts),
+`ManijeroBarRow` (a label, amount and decorative bar row for the Cuaderno charts, with an optional thinner `outline` bar and `antes …` line for a comparison),
 `ManijeroEmptyState`, `ManijeroAttributeChip`, `ManijeroChoiceCard`, `ManijeroSearchField`,
 `ManijeroDropdownField`, `ManijeroMeasureField`, and the navigation components
 `ManijeroTopAppBar`, `ManijeroBottomNavigation` and `ManijeroNavigationRail`. They live under
@@ -465,7 +465,11 @@ decisions and the acceptance scenarios.
   text, for example `500,00 € más que en 2025/2026 a estas alturas`; the arrow is never the only cue
   and no success or danger colour is used. When the earlier campaña has no records for that scope,
   the selector, legend, second bars and `antes` text are all omitted. The choice is screen state,
-  never stored.
+  never stored. Adopted by `cuaderno_campaign_comparison` (2026-12-01): `Hasta la misma fecha` carries
+  the supporting line `Cuenta los apuntes hasta el <fecha>.`; an absent earlier side reads `antes Sin
+  datos` with no bar; equal estimates read `Lo mismo que en <label> a estas alturas` with no arrow;
+  the legend reads `<label> (barra gruesa)` and `<label> (barra fina)`; the choice returns to the
+  campaña's default when the viewed campaña changes.
 
 ## MVP surface intent
 

@@ -25,11 +25,20 @@ import com.jamarglex.manijero.theme.ManijeroTheme
 
 private val BarHeight = 12.dp
 private val BarMinWidth = 4.dp
+private val EarlierBarHeight = 6.dp
 private val BarDataEnd = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
 
 /**
+ * The earlier campaña's amount of a [ManijeroBarRow]: its already-formatted [value] line and its
+ * [fraction] of the row (`null` draws no bar). Pure presentation: no copy and no domain type.
+ */
+internal data class BarComparison(val value: String, val fraction: Float?)
+
+/**
  * One chart row that reads as text first: the caller's [label] and already-formatted [value], then
- * one decorative bar whose width is [fraction] of the row (from the leading edge, at least 4 dp).
+ * one decorative bar whose width is [fraction] of the row (from the leading edge, at least 4 dp;
+ * `null` draws none). With [earlier], a thinner `outline` bar sits directly under it, then the
+ * earlier value on one line, never ellipsized, inside the same merged node.
  *
  * The text merges into one semantics node (label, then value); the bar has no semantics, so meaning
  * is never carried by length or colour alone. The value stays on one line and is never ellipsized:
@@ -41,8 +50,9 @@ private val BarDataEnd = RoundedCornerShape(topEnd = 4.dp, bottomEnd = 4.dp)
 internal fun ManijeroBarRow(
     label: String,
     value: String,
-    fraction: Float,
+    fraction: Float?,
     modifier: Modifier = Modifier,
+    earlier: BarComparison? = null,
 ) {
     Column(
         modifier = modifier
@@ -69,14 +79,35 @@ internal fun ManijeroBarRow(
                 softWrap = false,
             )
         }
-        Box(
-            modifier = Modifier
-                .fillMaxWidth(fraction.coerceIn(0f, 1f))
-                .widthIn(min = BarMinWidth)
-                .height(BarHeight)
-                .background(MaterialTheme.colorScheme.primary, BarDataEnd)
-                .clearAndSetSemantics {},
-        )
+        fraction?.let { share ->
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth(share.coerceIn(0f, 1f))
+                    .widthIn(min = BarMinWidth)
+                    .height(BarHeight)
+                    .background(MaterialTheme.colorScheme.primary, BarDataEnd)
+                    .clearAndSetSemantics {},
+            )
+        }
+        earlier?.let { before ->
+            before.fraction?.let { share ->
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(share.coerceIn(0f, 1f))
+                        .widthIn(min = BarMinWidth)
+                        .height(EarlierBarHeight)
+                        .background(MaterialTheme.colorScheme.outline, BarDataEnd)
+                        .clearAndSetSemantics {},
+                )
+            }
+            Text(
+                text = before.value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                maxLines = 1,
+                softWrap = false,
+            )
+        }
     }
 }
 
@@ -85,6 +116,18 @@ private fun ManijeroBarRowPreviewContent() {
     ManijeroBarRow(label = "Recolección", value = "1 200,00 €", fraction = 1f)
     ManijeroBarRow(label = "Fitosanitarios", value = "300,00 €", fraction = 0.25f)
     ManijeroBarRow(label = "Cuotas (cooperativa, almazara, asociación)", value = "12,00 €", fraction = 0.01f)
+    ManijeroBarRow(
+        label = "Recolección",
+        value = "900,00 €",
+        fraction = 1f,
+        earlier = BarComparison(value = "antes 700,00 €", fraction = 0.78f),
+    )
+    ManijeroBarRow(
+        label = "Poda",
+        value = "Sin datos",
+        fraction = null,
+        earlier = BarComparison(value = "antes 300,00 €", fraction = 0.33f),
+    )
 }
 
 @Composable

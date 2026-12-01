@@ -93,6 +93,12 @@ internal fun ResumenScreen(
                 selected = state.selected,
                 onSelect = { choice -> onAction(ProfitabilityAction.SelectCampaign(choice)) },
             )
+            state.comparison?.let { comparison ->
+                ComparisonSelector(
+                    comparison = comparison,
+                    onSelect = { mode -> onAction(ProfitabilityAction.SelectComparison(mode)) },
+                )
+            }
             ProfitabilityCard(state)
             Text(
                 text = stringResource(Res.string.resumen_general_note),
@@ -109,6 +115,8 @@ internal fun ResumenScreen(
                 totals = state.totals,
                 categories = state.categories,
                 resetKey = (state.selected as? CampaignChoice.Stored)?.campaign?.id,
+                comparison = state.comparison,
+                currentLabel = (state.selected as? CampaignChoice.Stored)?.campaign?.label,
             )
         }
     }
@@ -125,6 +133,7 @@ private fun ProfitabilityCard(state: ProfitabilityState) {
     val gastos = state.totals.gastosCents?.let(::formatCents) ?: noData
     val ingresos = state.totals.ingresosCents?.let(::formatCents) ?: noData
     val rentabilidad = state.totals.rentabilidadCents?.let(::formatCents) ?: noData
+    val comparison = state.comparison
     ManijeroCard(tone = ManijeroCardTone.Tonal) {
         Column(
             modifier = Modifier
@@ -133,17 +142,29 @@ private fun ProfitabilityCard(state: ProfitabilityState) {
             verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Micro),
         ) {
             Text(
-                text = stringResource(Res.string.cuaderno_line_gastos, gastos),
+                text = comparedFigureLine(
+                    stringResource(Res.string.cuaderno_line_gastos, gastos),
+                    comparison?.totals?.gastosCents,
+                    comparison,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(Res.string.cuaderno_line_ingresos, ingresos),
+                text = comparedFigureLine(
+                    stringResource(Res.string.cuaderno_line_ingresos, ingresos),
+                    comparison?.totals?.ingresosCents,
+                    comparison,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(Res.string.cuaderno_line_rentabilidad, rentabilidad),
+                text = comparedFigureLine(
+                    stringResource(Res.string.cuaderno_line_rentabilidad, rentabilidad),
+                    comparison?.totals?.rentabilidadCents,
+                    comparison,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -159,6 +180,7 @@ private fun ProfitabilityCard(state: ProfitabilityState) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        EstimateDifferenceLine(state.totals, comparison)
     }
 }
 

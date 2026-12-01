@@ -1,7 +1,7 @@
 # Validation: cuaderno_category_charts
 
 - Verdict: accept (no owner walkthrough; final).
-- Spec: [cuaderno_category_charts.md](../specs/cuaderno_category_charts.md); evidence: [appendix](../specs/cuaderno_category_charts.appendix.md).
+- Spec: [cuaderno_category_charts.md](../specs/cuaderno_category_charts.md); evidence: [appendix](../archive/specs/cuaderno_category_charts.appendix.md).
 - Validator: independent rerun, 2026-12-01.
 
 ## Checks rerun

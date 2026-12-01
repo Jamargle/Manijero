@@ -12,6 +12,7 @@ import com.jamarglex.manijero.cuaderno.GastosListState
 import com.jamarglex.manijero.cuaderno.Ingreso
 import com.jamarglex.manijero.cuaderno.campaignBreakdown
 import com.jamarglex.manijero.cuaderno.campaignCategoryTotals
+import com.jamarglex.manijero.cuaderno.campaignComparison
 import com.jamarglex.manijero.cuaderno.campaignTotals
 import com.jamarglex.manijero.cuaderno.generalGastosCents
 import com.jamarglex.manijero.lands.Land
@@ -83,6 +84,57 @@ internal object AllLandsScreenshotFixtures {
         breakdown = campaignBreakdown(snapshot, campaign.id, listOf(llano, loma), listOf(removed)),
         categories = campaignCategoryTotals(snapshot, campaign.id),
         generalCents = generalGastosCents(snapshot, campaign.id),
+    )
+
+    private val earlier = Campaña(
+        id = "c-before",
+        label = "2025/2026",
+        start = CuadernoDate(2025, 3, 1),
+        end = CuadernoDate(2026, 2, 28),
+    )
+
+    /**
+     * The same campaña plus `2025/2026`: records up to 29/11/2025 count in the same-date comparison
+     * (one on a removed land and one general gasto included), a January gasto does not, and one
+     * category exists only earlier.
+     */
+    private val comparingSnapshot = snapshot.copy(
+        campaigns = listOf(campaign, earlier),
+        gastos = snapshot.gastos + listOf(
+            earlierGasto("e-1", llano.id, 55_000L, "recoleccion", CuadernoDate(2025, 10, 20)),
+            earlierGasto("e-2", removed.id, 30_000L, "riegos", CuadernoDate(2025, 7, 2)),
+            earlierGasto("e-3", null, 80_000L, "seguros", CuadernoDate(2025, 5, 4)),
+            earlierGasto("e-4", loma.id, 12_000L, "combustible", CuadernoDate(2025, 9, 9)),
+            earlierGasto("e-5", llano.id, 90_000L, "poda", CuadernoDate(2026, 1, 15)),
+        ),
+        ingresos = snapshot.ingresos + listOf(
+            Ingreso("ei-1", earlier.id, llano.id, CuadernoDate(2025, 11, 10), "venta_aceite", 250_000L),
+            Ingreso("ei-2", earlier.id, loma.id, CuadernoDate(2026, 1, 20), "venta_aceite", 70_000L),
+        ),
+    )
+
+    /** The detail with the same-date comparison on, the default while the campaña runs. */
+    val comparingDetail = detail.copy(
+        campaigns = comparingSnapshot.campaigns,
+        comparison = campaignComparison(comparingSnapshot, campaign, today, null),
+    )
+
+    private fun earlierGasto(
+        id: String,
+        landId: String?,
+        amountCents: Long,
+        categoryId: String,
+        date: CuadernoDate,
+    ): Gasto = Gasto(
+        id = id,
+        campaignId = earlier.id,
+        landId = landId,
+        date = date,
+        categoryId = categoryId,
+        description = null,
+        amountCents = amountCents,
+        productLines = emptyList(),
+        jornales = null,
     )
 
     /** The general section with its one stored general gasto. */

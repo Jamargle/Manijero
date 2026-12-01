@@ -40,7 +40,7 @@ internal class AllLandsController(
     fun open(activeLands: List<Land>, removedLands: List<Land>, selected: CampaignChoice? = null) {
         this.activeLands = activeLands
         this.removedLands = removedLands
-        state = state.copy(today = clock.today(), selected = selected)
+        state = state.copy(today = clock.today(), selected = selected, comparisonMode = null)
         read()
     }
 
@@ -49,11 +49,15 @@ internal class AllLandsController(
         when (action) {
             AllLandsAction.Retry -> read()
             is AllLandsAction.SelectCampaign -> {
-                state = state.copy(selected = action.choice)
+                state = state.copy(selected = action.choice, comparisonMode = null)
                 read()
                 // Reports what was actually resolved, so a choice the store no longer holds can
                 // never travel back to the caller as if it were the viewed campaña.
                 (state.selected as? CampaignChoice.Stored)?.let(onCampaignChosen)
+            }
+            is AllLandsAction.SelectComparison -> {
+                state = state.copy(comparisonMode = action.mode)
+                read()
             }
         }
     }
@@ -77,11 +81,13 @@ internal class AllLandsController(
                 breakdown = emptyList(),
                 categories = CategoryTotals(),
                 generalCents = null,
+                comparison = null,
             )
             return
         }
         val resolved = resolveSelected(state.selected, snapshot.campaigns, state.today)
-        val campaignId = (resolved as? CampaignChoice.Stored)?.campaign?.id
+        val viewed = (resolved as? CampaignChoice.Stored)?.campaign
+        val campaignId = viewed?.id
         state = state.copy(
             campaigns = snapshot.campaigns,
             selected = resolved,
@@ -92,6 +98,9 @@ internal class AllLandsController(
             categories = campaignId?.let { campaignCategoryTotals(snapshot, it) }
                 ?: CategoryTotals(),
             generalCents = campaignId?.let { generalGastosCents(snapshot, it) },
+            comparison = viewed?.let {
+                campaignComparison(snapshot, it, state.today, state.comparisonMode)
+            },
             apiState = AllLandsApiState.READY,
         )
     }

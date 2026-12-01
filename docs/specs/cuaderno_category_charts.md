@@ -107,4 +107,4 @@ UI involved: yes. Rules: [DESIGN.md](../../DESIGN.md) "Direction B" Cuaderno cha
 
 ## Appendix
 
-Research, plan, evidence and the validator checklist: [`cuaderno_category_charts.appendix.md`](cuaderno_category_charts.appendix.md).
+Research, plan, evidence and the validator checklist: [`docs/archive/specs/cuaderno_category_charts.appendix.md`](../archive/specs/cuaderno_category_charts.appendix.md).

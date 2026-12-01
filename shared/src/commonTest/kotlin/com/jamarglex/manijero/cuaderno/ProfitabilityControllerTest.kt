@@ -233,4 +233,44 @@ class ProfitabilityControllerTest {
         controller.onAction(ProfitabilityAction.Retry)
         assertEquals(CategoryTotals(), controller.state.categories)
     }
+
+    @Test
+    fun the_comparison_defaults_to_same_date_follows_the_choice_and_resets_with_the_campaign() {
+        val storage = populatedStorage()
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+        controller.open("land-1", "El Llano")
+
+        val byDefault = controller.state.comparison!!
+        assertEquals(ComparisonMode.SAME_DATE, byDefault.mode)
+        assertEquals(CuadernoTotals(), byDefault.totals, "the earlier record is dated after the cut-off")
+
+        val writes = storage.primaryWrites
+        controller.onAction(ProfitabilityAction.SelectComparison(ComparisonMode.WHOLE))
+        assertEquals(CuadernoTotals(ingresosCents = 9_900L), controller.state.comparison?.totals)
+        controller.onAction(ProfitabilityAction.SelectComparison(ComparisonMode.OFF))
+        assertEquals(ComparisonMode.OFF, controller.state.comparison?.mode)
+        assertEquals(writes, storage.primaryWrites, "the choice is never stored")
+
+        val previous = repository.snapshot().campaigns.first { it.label == "2025/2026" }
+        controller.onAction(ProfitabilityAction.SelectCampaign(CampaignChoice.Stored(previous)))
+        assertNull(controller.state.comparisonMode)
+        assertNull(controller.state.comparison, "2024/2025 is not stored")
+    }
+
+    @Test
+    fun a_land_with_no_earlier_records_has_no_comparison_and_an_unreadable_store_clears_it() {
+        val storage = populatedStorage()
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+
+        controller.open("land-9", "El Nuevo")
+        assertNull(controller.state.comparison)
+
+        controller.open("land-1", "El Llano")
+        assertTrue(controller.state.comparison != null)
+        storage.refuseMarkerReadAfter = 0
+        controller.onAction(ProfitabilityAction.Retry)
+        assertNull(controller.state.comparison)
+    }
 }

@@ -102,6 +102,8 @@ fits. Totals are 62 Desktop / 54 Android.
 
 `cuaderno_category_charts` adds `resumen_charts_light`, `resumen_charts_large_text`, `all_lands_charts_light` and `all_lands_charts_large_text` per host (tall viewports so the three charts show) and re-records `resumen_light`, `all_lands_detail_light`, `all_lands_detail_large_text` and the four `component_gallery_*` frames (new bar-row entry, and the charts under the figures); `resumen_large_text` stayed byte-identical on both hosts. Every changed or new frame was opened after recording. Totals are 66 Desktop / 58 Android.
 
+`cuaderno_campaign_comparison` adds `resumen_compare_light` (900×2600 dp), `resumen_compare_large_text` (360 dp, 2× text, 6400 dp tall), `all_lands_compare_light` and `all_lands_compare_large_text` per host, each with the same-date comparison on (earlier-only rows, `antes Sin datos`, legend, arrow sentence), and re-records the four `component_gallery_*` frames (comparison bar-row entry) and both `brand_vector_board_*` frames (two arrow glyphs). Every other golden stayed byte-identical; each changed or new frame was opened after recording. Totals are 70 Desktop / 62 Android.
+
 The app scenes are the same on both platforms and use the shared, code-owned fixtures in
 `shared/src/commonTest/kotlin/com/jamarglex/manijero/screenshots/ScreenshotFixtures.kt`: chat idle
 (light), chat answered with a source card (dark), chat abstention with its state label (dark), chat

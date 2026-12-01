@@ -258,10 +258,11 @@ class ResumenScreenInteractionTest {
                 onNodeWithContentDescription("Resumen de El Llano").performScrollTo().performClick()
                 onNodeWithText("Aquí ves lo que has gastado y lo que has ingresado en El Llano.")
                     .assertExists()
+                // The earlier campaña has data, so each line also carries its `· antes …` amount.
                 onNode(
-                    hasText("Gastos: 900,00 €") and
-                        hasText("Ingresos: 1 450,00 €") and
-                        hasText("Rentabilidad estimada: 550,00 €"),
+                    hasText("Gastos: 900,00 €", substring = true) and
+                        hasText("Ingresos: 1 450,00 €", substring = true) and
+                        hasText("Rentabilidad estimada: 550,00 €", substring = true),
                 ).assertExists()
 
                 // Choosing the older campaña re-reads this land and keeps the choice in `App`.

@@ -20,6 +20,8 @@ import com.jamarglex.manijero.theme.ManijeroIconSize
 import com.jamarglex.manijero.theme.ManijeroSpacing
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.ic_add
+import manijero.shared.generated.resources.ic_arrow_down
+import manijero.shared.generated.resources.ic_arrow_up
 import manijero.shared.generated.resources.ic_back
 import manijero.shared.generated.resources.ic_chat
 import manijero.shared.generated.resources.ic_cuaderno
@@ -40,7 +42,7 @@ import org.jetbrains.compose.resources.DrawableResource
 /** One glyph and the review identifier printed under it. The label is not shipped copy. */
 private data class BoardGlyph(val label: String, val resource: DrawableResource)
 
-/** The sixteen icons in use, each labelled with its resource name for the reviewer. */
+/** The eighteen icons in use, each labelled with its resource name for the reviewer. */
 private val boardGlyphs = listOf(
     BoardGlyph("ic_chat", Res.drawable.ic_chat),
     BoardGlyph("ic_lands", Res.drawable.ic_lands),
@@ -58,6 +60,8 @@ private val boardGlyphs = listOf(
     BoardGlyph("ic_clear", Res.drawable.ic_clear),
     BoardGlyph("ic_settings", Res.drawable.ic_settings),
     BoardGlyph("ic_more", Res.drawable.ic_more),
+    BoardGlyph("ic_arrow_up", Res.drawable.ic_arrow_up),
+    BoardGlyph("ic_arrow_down", Res.drawable.ic_arrow_down),
 )
 
 /**
