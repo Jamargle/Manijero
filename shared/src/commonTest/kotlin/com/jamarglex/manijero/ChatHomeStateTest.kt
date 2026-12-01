@@ -2,6 +2,7 @@ package com.jamarglex.manijero
 
 import com.jamarglex.manijero.chat.AnswerSource
 import com.jamarglex.manijero.chat.AnswerStatus
+import com.jamarglex.manijero.chat.AskedScope
 import com.jamarglex.manijero.chat.AskResponse
 import com.jamarglex.manijero.chat.LandContextMode
 import com.jamarglex.manijero.chat.MAX_QUESTION_LENGTH
@@ -747,5 +748,64 @@ class ChatHomeStateTest {
 
         assertEquals(LandContextMode.general, request.land_context.mode)
         assertTrue(request.land_context.lands.isEmpty())
+    }
+
+    @Test
+    fun `the land choice defaults to all lands and choosing it never sends`() {
+        assertNull(ChatHomeState().landChoice)
+        val chosen = typed("¿Qué hago?").reduce(ChatHomeAction.LandContextChosen("land-1"))
+        assertEquals("land-1", chosen.state.landChoice)
+        assertNull(chosen.effect)
+        assertEquals("¿Qué hago?", chosen.state.question)
+        assertEquals(SubmissionPhase.IDLE, chosen.state.phase)
+        assertNull(chosen.state.reduce(ChatHomeAction.LandContextChosen(null)).state.landChoice)
+    }
+
+    @Test
+    fun `ask and retry carry the current land choice`() {
+        val ask = typed("Hola").copy(landChoice = "land-2").reduce(ChatHomeAction.AskClicked)
+        assertEquals("land-2", (ask.effect as ChatEffect.Submit).landChoice)
+
+        val failedState = ask.state.reduce(ChatHomeAction.RequestFailed(RequestFailure.SERVICE_ERROR)).state
+        val retry = failedState.reduce(ChatHomeAction.LandContextChosen(null))
+            .state.reduce(ChatHomeAction.RetryClicked)
+        assertNull((retry.effect as ChatEffect.Submit).landChoice)
+    }
+
+    @Test
+    fun `active lands read resets only a choice that is missing`() {
+        val chosen = ChatHomeState(landChoice = "land-1")
+        assertEquals("land-1", chosen.reduce(ChatHomeAction.ActiveLandsRead(listOf("land-1", "land-2"))).state.landChoice)
+        assertNull(chosen.reduce(ChatHomeAction.ActiveLandsRead(listOf("land-2"))).state.landChoice)
+        assertNull(chosen.reduce(ChatHomeAction.ActiveLandsRead(emptyList())).state.landChoice)
+        assertNull(ChatHomeState().reduce(ChatHomeAction.ActiveLandsRead(emptyList())).state.landChoice)
+    }
+
+    @Test
+    fun `the asked scope is stored only when its mode equals the response land scope`() {
+        val matching = AskedScope.OneLand("Los Olivos", LandContextMode.selected)
+        val stored = submitting().reduce(
+            ChatHomeAction.ResponseReceived(response(landScope = LandContextMode.selected), matching),
+        ).state.messages.last()
+        assertEquals(matching, stored.askedScope)
+
+        val mismatch = submitting().reduce(
+            ChatHomeAction.ResponseReceived(response(landScope = LandContextMode.all_active), matching),
+        ).state.messages.last()
+        assertNull(mismatch.askedScope)
+
+        val none = submitting().reduce(ChatHomeAction.ResponseReceived(response())).state.messages.last()
+        assertNull(none.askedScope)
+    }
+
+    @Test
+    fun `a land choice submission still resubmits the clarification unchanged`() {
+        val asked = submitting().reduce(
+            ChatHomeAction.ResponseReceived(
+                response(status = AnswerStatus.needs_land_clarification, answer = "", landIds = listOf("a", "b")),
+            ),
+        ).state.copy(landChoice = "a")
+        val effect = asked.reduce(ChatHomeAction.LandChoiceSubmitted(listOf("a", "b"))).effect
+        assertEquals(listOf("a", "b"), (effect as ChatEffect.SubmitSelected).landIds)
     }
 }

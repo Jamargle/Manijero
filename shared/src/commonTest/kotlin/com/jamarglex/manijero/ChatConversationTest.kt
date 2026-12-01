@@ -8,6 +8,7 @@ import com.jamarglex.manijero.chat.AnswerSource
 import com.jamarglex.manijero.chat.AnswerStatus
 import com.jamarglex.manijero.chat.AskRequest
 import com.jamarglex.manijero.chat.AskResponse
+import com.jamarglex.manijero.chat.AskedScope
 import com.jamarglex.manijero.chat.LandContextMode
 import com.jamarglex.manijero.chat.RequestFailure
 import com.jamarglex.manijero.chat.UnavailableAnswerService
@@ -663,5 +664,94 @@ class ChatConversationTest {
 
         assertEquals(AnswerFeedback.Failed(AnswerRating.USEFUL), conversation.state.messages[1].feedback)
         assertEquals(2, conversation.state.messages.size)
+    }
+
+    private suspend fun kotlinx.coroutines.test.TestScope.askWithChoice(
+        lands: () -> List<Land>,
+        choice: String?,
+        question: String = "¿Cuándo abono?",
+    ): Pair<ChatConversation, AnswerService> {
+        val service = ScriptedAnswerService(emptyList(), response(landScope = LandContextMode.selected))
+        val conversation = ChatConversation(service, this, landsProvider = lands)
+        conversation.onAction(ChatHomeAction.LandContextChosen(choice))
+        conversation.onAction(ChatHomeAction.QuestionChanged(question))
+        conversation.onAction(ChatHomeAction.AskClicked)
+        advanceUntilIdle()
+        return conversation to service
+    }
+
+    @Test
+    fun `one chosen land sends selected with only that land and records its scope line`() = runTest {
+        val lands = listOf(land("a", "Los Olivos"), land("b", "La Loma"))
+        val (conversation, service) = askWithChoice({ lands }, "b")
+        val request = (service as ScriptedAnswerService).requests.single()
+        assertEquals(LandContextMode.selected, request.land_context.mode)
+        assertEquals(listOf("b"), request.land_context.lands.map { it.id })
+        assertEquals(
+            AskedScope.OneLand("La Loma", LandContextMode.selected),
+            conversation.state.messages.last().askedScope,
+        )
+    }
+
+    @Test
+    fun `all lands sends the unchanged request and the all lands scope`() = runTest {
+        val lands = listOf(land("a", "Los Olivos"), land("b", "La Loma"))
+        val service = ScriptedAnswerService(emptyList(), response(landScope = LandContextMode.all_active))
+        val conversation = ChatConversation(service, this, landsProvider = { lands })
+        conversation.onAction(ChatHomeAction.QuestionChanged("¿Cuándo abono?"))
+        conversation.onAction(ChatHomeAction.AskClicked)
+        advanceUntilIdle()
+        assertEquals(com.jamarglex.manijero.chat.askRequestFor("¿Cuándo abono?", lands), service.requests.single())
+        assertEquals(AskedScope.AllLands(2), conversation.state.messages.last().askedScope)
+    }
+
+    @Test
+    fun `a chosen land removed before the send falls back to all lands`() = runTest {
+        val lands = listOf(land("a", "Los Olivos"), land("b", "La Loma"))
+        val service = ScriptedAnswerService(emptyList(), response(landScope = LandContextMode.all_active))
+        val conversation = ChatConversation(service, this, landsProvider = { lands })
+        conversation.onAction(ChatHomeAction.LandContextChosen("gone"))
+        conversation.onAction(ChatHomeAction.QuestionChanged("Hola"))
+        conversation.onAction(ChatHomeAction.AskClicked)
+        advanceUntilIdle()
+        val request = service.requests.single()
+        assertEquals(LandContextMode.all_active, request.land_context.mode)
+        assertEquals(listOf("a", "b"), request.land_context.lands.map { it.id })
+    }
+
+    @Test
+    fun `retention is dropped when the wording names a land that was not chosen`() = runTest {
+        val lands = listOf(land("a", "Los Olivos"), land("b", "La Loma"))
+        val service = ScriptedAnswerService(emptyList(), response(landScope = LandContextMode.selected))
+        val conversation = ChatConversation(service, this, landsProvider = { lands })
+        conversation.onAction(ChatHomeAction.RetentionChoiceChanged(true))
+        conversation.onAction(ChatHomeAction.LandContextChosen("a"))
+        conversation.onAction(ChatHomeAction.QuestionChanged("¿Cuándo abono en La Loma?"))
+        conversation.onAction(ChatHomeAction.AskClicked)
+        advanceUntilIdle()
+        assertEquals(false, service.requests.single().retain_for_improvement)
+    }
+
+    @Test
+    fun `the scope line stays with its entry after the choice changes`() = runTest {
+        val lands = listOf(land("a", "Los Olivos"), land("b", "La Loma"))
+        val (conversation, _) = askWithChoice({ lands }, "a")
+        conversation.onAction(ChatHomeAction.LandContextChosen(null))
+        conversation.onAction(ChatHomeAction.LandContextChosen("b"))
+        assertEquals(
+            AskedScope.OneLand("Los Olivos", LandContextMode.selected),
+            conversation.state.messages.last().askedScope,
+        )
+    }
+
+    @Test
+    fun `a mode mismatch drops the scope line so the accepted caption shows`() = runTest {
+        val lands = listOf(land("a", "Los Olivos"))
+        val service = ScriptedAnswerService(emptyList(), response(landScope = LandContextMode.general))
+        val conversation = ChatConversation(service, this, landsProvider = { lands })
+        conversation.onAction(ChatHomeAction.QuestionChanged("Hola"))
+        conversation.onAction(ChatHomeAction.AskClicked)
+        advanceUntilIdle()
+        assertNull(conversation.state.messages.last().askedScope)
     }
 }

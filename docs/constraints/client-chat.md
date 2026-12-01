@@ -22,7 +22,8 @@ Durable MUST/MUST NOT rules for client requests, response states, source cards, 
   (copied from the decoded `AskResponse.status`, never inferred from `lastResponseStatus`); an
   abstention MUST render its code-owned message verbatim in the transcript with the non-confident
   caution treatment plus an explicit text state label, and MUST NOT add a source, citation marker,
-  figure, date, land name, or client-authored next step, nor branch on an abstention reason (the
+  figure, date, client-authored next step, or any land name except the scope line described under
+  "Client land scope", nor branch on an abstention reason (the
   wire payload carries none). Reason: `response_states` established that a person must never read a
   "no lo sé" as a rule or mistake a real answer for legal certainty; `answer_source_cards` and
   `chat_accessibility` render this transcript next.
@@ -42,7 +43,10 @@ Durable MUST/MUST NOT rules for client requests, response states, source cards, 
 ## Client land context
 
 - **MUST**: the `land_context` sent with a question MUST carry every active stored land whenever at
-  least one exists — `mode: all_active`, repository order, opaque local ids verbatim — and, per land,
+  least one exists — `mode: all_active`, repository order, opaque local ids verbatim — unless the
+  person chose one land in the chat's land context bar, then `mode: selected` over that land only,
+  and a chosen land missing from the read at send time MUST send all lands (never a removed land).
+  The choice is in-memory conversation state, never persisted. Per land,
   only the optional attributes the question actually needs (`municipality`, `water_regime`,
   `production_method`); it MUST NOT carry a land name, free-text note, area, timestamp, or any
   contract-unknown key, MUST send a needed but unknown stored value as `unknown` (never a guess),
@@ -82,9 +86,12 @@ Durable MUST/MUST NOT rules for client requests, response states, source cards, 
 - **MUST**: every assistant entry MUST render only the `land_scope` its own decoded response carried,
   copied at the single creation site `ChatHomeState.ResponseReceived` (never from
   `lastResponseStatus`), and that caption MUST state in plain Spanish which lands were taken into
-  account (`general` / all lands / the chosen lands) while MUST NOT naming a land or an id, implying
-  that land details prove eligibility, adding a confident or success affordance, or appearing on a
-  failed request or a clarification. Reason: `answer_land_scope` established that a person must be
+  account (`general` / all lands / the chosen lands) while MUST NOT naming an id, implying that land
+  details prove eligibility, adding a confident or success affordance, or appearing on a failed
+  request or a clarification. A land is named only by the scope line `Sobre <nombre>` that
+  `chat_land_context_bar` computes from the request sent, read from the local store at send time and
+  kept with its entry; it replaces the mode caption only when its mode equals the response's
+  `land_scope`, and it is never sent. Reason: `answer_land_scope` established that a person must be
   able to tell at a glance whether an answer used none, all, or the chosen lands without ever being
   told their land's details prove they qualify; `chat_accessibility` renders this transcript next.
 
@@ -135,8 +142,10 @@ Durable MUST/MUST NOT rules for client requests, response states, source cards, 
 
 ## Chat surface presentation
 
-- **MUST**: the assistant surface MUST keep one visible `Preguntar` action with a decorative send
-  glyph under the question field (never an icon-only, unlabeled or renamed send), MUST keep the `Tú`
+- **MUST**: the assistant surface MUST keep one send action: a round 56 dp
+  icon-only button beside the question field whose accessible name is `Preguntar` (never unlabeled
+  or renamed; owner decision 2026-11-08, reconfirmed 2026-12-01, see
+  `DESIGN.md`), MUST keep the `Tú`
   and `Asistente` speaker labels visible inside every transcript entry even when the user entry is
   end-aligned at 85 % of the column, MUST keep the abstention's `Asistente` label, scope caption and
   `Sin respuesta segura` state label together inside its single merged caution node, MUST keep the

@@ -251,6 +251,20 @@ fun App(
         }
     }
 
+    // The land context bar reads the active lands when the chat is entered and again when its
+    // chooser opens, so a land added, renamed or removed elsewhere is reflected. The read is guarded
+    // and never logged; a failure means no bar and the chat sends exactly what it did before. A chosen
+    // land that is gone resets to all lands through `ActiveLandsRead`.
+    var chatLands by remember { mutableStateOf<List<Land>?>(null) }
+    val readChatLands: () -> Unit = {
+        val read = runCatching { landRepository?.list() }.getOrNull()
+        chatLands = read
+        if (read != null) conversation.onAction(ChatHomeAction.ActiveLandsRead(read.map { it.id }))
+    }
+    LaunchedEffect(destination == AppDestination.Chat) {
+        if (destination == AppDestination.Chat) readChatLands()
+    }
+
     // The read-only all-lands picture. It exists with the same two dependencies as every cuaderno
     // surface, reads the store once per entry and writes nothing; the card and the detail mount it,
     // and its breakdown is derived so it cannot disagree with the per-land summaries.
@@ -604,6 +618,14 @@ fun App(
                     },
                     onRetentionInfoClick = { openSection(AppSection.Settings) },
                     clarificationLands = clarificationLands,
+                    landContext = chatLands,
+                    onOpenLandChooser = readChatLands,
+                    onAddLand = {
+                        addLandState = AddLandState()
+                        landConfirmation = null
+                        destination = AppDestination.AddLand
+                    },
+                    onEditLands = { openSection(AppSection.Lands) },
                     showWelcome = welcome?.visible == true,
                     onDismissWelcome = { welcome?.dismiss() },
                     // `Inspeccionar` exists only for an entry that kept an inspection, which the

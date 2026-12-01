@@ -1,6 +1,11 @@
 package com.jamarglex.manijero.screenshots
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import com.jamarglex.manijero.chat.ChatHomeScreen
+import com.jamarglex.manijero.chat.LandContextChooserContent
+import com.jamarglex.manijero.chat.LandContextChooserLayer
 import com.jamarglex.manijero.inspector.AnswerInspectorScreen
 import com.jamarglex.manijero.theme.ManijeroTheme
 import kotlin.test.Test
@@ -9,6 +14,7 @@ import kotlin.test.Test
 class ChatHomeScreenshotsTest : ScreenshotTestSupport() {
     private companion object {
         const val INSPECTOR_HEIGHT = 1600
+        const val CHOOSER_PHONE_HEIGHT = 1600
     }
 
     /** Chat home in light appearance, before any question: the default entry surface. */
@@ -197,4 +203,85 @@ class ChatHomeScreenshotsTest : ScreenshotTestSupport() {
                 )
             }
         }
+
+    /** One land chosen in the land bar and the answer's `Sobre Los Olivos` scope line, light appearance. */
+    @Test
+    fun chatLandBarAnsweredLight() =
+        capture(name = "chat_land_bar_answered_light", width = CHAT_WIDTH, height = CHAT_HEIGHT) {
+            ManijeroTheme(darkTheme = false) {
+                ChatHomeScreen(
+                    state = ScreenshotFixtures.answeredOneLandChat,
+                    onAction = {},
+                    landContext = ScreenshotFixtures.twoLands.lands,
+                )
+            }
+        }
+
+    /** The bar at phone width with 2x text, dark appearance: it wraps and never clips. */
+    @Test
+    fun chatLandBarPhoneLargeTextDark() =
+        capture(
+            name = "chat_land_bar_phone_large_text_dark",
+            width = PHONE_WIDTH,
+            height = PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = true) {
+                ChatHomeScreen(
+                    state = ScreenshotFixtures.idleChat,
+                    onAction = {},
+                    landContext = ScreenshotFixtures.twoLands.lands,
+                )
+            }
+        }
+
+    /**
+     * The chooser content at phone width with 2x text, light appearance. The host capture does not
+     * include a `ModalBottomSheet` popup, so the content the sheet shows is captured in a phone frame.
+     */
+    @Test
+    fun chatLandChooserPhoneLargeTextLight() =
+        capture(
+            name = "chat_land_chooser_phone_large_text_light",
+            width = PHONE_WIDTH,
+            height = CHOOSER_PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    LandContextChooserContent(
+                        lands = ScreenshotFixtures.twoLands.lands,
+                        choice = "land-1",
+                        onChoose = {},
+                        onAddLand = {},
+                        onEditLands = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
+
+    /** The chooser as the 360 dp side panel over the chat at 900 dp, light appearance. */
+    @Test
+    fun chatLandChooserWideLight() =
+        capture(name = "chat_land_chooser_wide_light", width = CHAT_WIDTH, height = CHAT_HEIGHT) {
+            ManijeroTheme(darkTheme = false) {
+                Box {
+                    ChatHomeScreen(
+                        state = ScreenshotFixtures.answeredOneLandChat,
+                        onAction = {},
+                        landContext = ScreenshotFixtures.twoLands.lands,
+                    )
+                    LandContextChooserLayer(
+                        lands = ScreenshotFixtures.twoLands.lands,
+                        choice = "land-1",
+                        onChoose = {},
+                        onAddLand = {},
+                        onEditLands = {},
+                        onDismiss = {},
+                    )
+                }
+            }
+        }
 }
+

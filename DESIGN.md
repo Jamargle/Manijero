@@ -232,7 +232,9 @@ them; feature specs own screen-specific behavior.
 
 - **Page frame.** `ManijeroScreen` paints `background`, owns one vertical scroll, applies 24 dp
   horizontal padding below 840 dp and 40 dp from it, 32 dp vertical padding, and centres a 720 dp
-  content column. It owns no window insets and no bars; `AppShell` is the single inset owner.
+  content column. It owns no window insets and no bars; `AppShell` is the single inset owner. An
+  optional `topBar` slot mirrors `bottomBar` (same column and padding, 1 dp divider below, not
+  scrolled).
 - **Containers.** `ManijeroCard` has `Surface`, `Tonal`, `Outlined` and `Danger` tones (24 dp
   radius by default, a caller-chosen shape such as the 32 dp chat hero; 1 dp `outlineVariant` or `error` border where the tone defines one) and is never
   clickable: a caller puts its own button, link or choice row inside. `ManijeroSectionHeader` emits
@@ -244,8 +246,8 @@ them; feature specs own screen-specific behavior.
   and an optional action slot that stays its own focusable node. `ManijeroAttributeChip` carries the
   four accepted chip pairs, always its own label, and no click or target.
 - **Choices and fields.** One `ManijeroChoiceCard` is one radio option (`Role.RadioButton`,
-  description merged into the announced name, error border); the consuming form owns the
-  `selectableGroup`. `ManijeroSearchField` has a named 48 dp clear action and filters nothing;
+  description merged into the announced name, error border, optional visible `supportingText` line);
+  the consuming form owns the `selectableGroup`. `ManijeroSearchField` has a named 48 dp clear action and filters nothing;
   `ManijeroDropdownField` renders an exposed menu; `ManijeroMeasureField` is a decimal field with no
   parser. Validation, formatting and totals stay in the owning feature.
 - **Navigation.** `ManijeroTopAppBar` is a flat `surfaceContainerLowest` bar with a 1 dp
@@ -430,14 +432,16 @@ design brief in [`docs/design/direction-b/`](docs/design/direction-b/) (`<featur
 The planner writes the feature's contract from its brief: the user-visible behavior, the owner
 decisions and the acceptance scenarios.
 
-- **Land context bar (chat).** Directly under the top bar of `Asistente`, one full-width tonal
+- **Land context bar (chat, adopted 2026-12-01).** Directly under the top bar of `Asistente`, one full-width tonal
   button: a small `Pregunto sobre` label, then the current choice (`Todos mis terrenos (N)` by
-  default, or one land's name), then `Cambiar`. It opens a bottom sheet (a side panel from 840 dp)
-  of `ManijeroChoiceCard` rows: `Todos mis terrenos`, then each active land in `Mis terrenos`
-  order, plus `Añadir terreno` and `Editar terrenos`. The choice only selects which minimal land
+  default, or one land's name), then `Cambiar`. It opens a bottom sheet (a 360 dp modal side panel
+  from 840 dp) titled `¿Sobre qué terrenos preguntas?` with `ManijeroChoiceCard` rows: `Todos mis
+  terrenos (N)`, then each active land in `Mis terrenos` order (name, plus `Zona` and `Municipio`
+  when set), plus `Añadir terreno`, `Editar terrenos` and `Cerrar`. The choice only selects which minimal land
   context a question sends, and the existing land clarification still applies when the choice is
-  all lands. Every answer starts with one line naming its scope (`Sobre Los Olivos`). The bar is
-  absent when there are no lands.
+  all lands. Every answer starts with one line naming its scope (`Sobre Los Olivos`, `Sobre tus N
+  terrenos`, or `Sobre N de tus terrenos` after a clarification choice). The bar is absent when
+  there are no lands.
 - **Conversation layout.** The `¿En qué puedo ayudarte?` hero shows only before the first question
   of a conversation; once one exists, the transcript starts at the top. The example questions are
   full-width outlined cards with the chat icon (at least 64 dp tall), not small pills, and they still

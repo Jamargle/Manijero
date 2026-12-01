@@ -4,6 +4,7 @@ import com.jamarglex.manijero.chat.AnswerRating
 import com.jamarglex.manijero.chat.AnswerSource
 import com.jamarglex.manijero.chat.AnswerStatus
 import com.jamarglex.manijero.chat.AskResponse
+import com.jamarglex.manijero.chat.AskedScope
 import com.jamarglex.manijero.chat.LandContextMode
 import com.jamarglex.manijero.chat.MAX_QUESTION_LENGTH
 import com.jamarglex.manijero.chat.RequestFailure
@@ -39,6 +40,11 @@ data class ChatHomeState(
      * on the device; the reducer only carries it into each send's effect.
      */
     val retainQuestions: Boolean = false,
+    /**
+     * The land the person chose in the bar above the chat, or null for all active lands. It is
+     * in-memory conversation state: kept across tab switches, never persisted, lost on restart.
+     */
+    val landChoice: String? = null,
 ) {
     val canAsk: Boolean
         get() = phase == SubmissionPhase.IDLE &&
@@ -93,6 +99,11 @@ data class ChatMessage(
      * with the transcript and never persisted, so restarting forgets it.
      */
     val feedback: AnswerFeedback = AnswerFeedback.None,
+    /**
+     * Assistant-only: the scope the question was sent with, kept with the entry so a later change of
+     * the bar or of a land never rewrites it. Null falls back to the accepted mode caption.
+     */
+    val askedScope: AskedScope? = null,
 )
 
 /**
@@ -113,9 +124,21 @@ sealed interface ChatHomeAction {
     data class QuestionChanged(val value: String) : ChatHomeAction
     data class SuggestedQuestionSelected(val question: String) : ChatHomeAction
     data object AskClicked : ChatHomeAction
-    data class ResponseReceived(val response: AskResponse) : ChatHomeAction
+    data class ResponseReceived(
+        val response: AskResponse,
+        val askedScope: AskedScope? = null,
+    ) : ChatHomeAction
     data class RequestFailed(val failure: RequestFailure) : ChatHomeAction
     data object RetryClicked : ChatHomeAction
+
+    /**
+     * The person chose all lands (null) or one land in the bar. It is the public entry point other
+     * screens use to open the chat with a land chosen, and it never submits anything.
+     */
+    data class LandContextChosen(val landId: String?) : ChatHomeAction
+
+    /** The ids of the active lands just read locally; a chosen land that is gone resets to all. */
+    data class ActiveLandsRead(val ids: List<String>) : ChatHomeAction
 
     /** The person turned `Ayúdanos a mejorar` on or off. It never submits anything. */
     data class RetentionChoiceChanged(val allowed: Boolean) : ChatHomeAction
@@ -158,6 +181,8 @@ sealed interface ChatEffect {
     data class Submit(
         override val question: String,
         override val retainForImprovement: Boolean = false,
+        /** The land chosen in the bar when the send was made; null sends all active lands. */
+        val landChoice: String? = null,
     ) : QuestionEffect
 
     /** The chosen lands to resubmit the retained question over, without a second user message. */
@@ -207,6 +232,13 @@ fun ChatHomeState.reduce(action: ChatHomeAction): ChatReduction = when (action) 
     is ChatHomeAction.RetentionChoiceChanged ->
         ChatReduction(copy(retainQuestions = action.allowed))
 
+    is ChatHomeAction.LandContextChosen -> ChatReduction(copy(landChoice = action.landId))
+
+    is ChatHomeAction.ActiveLandsRead ->
+        ChatReduction(
+            if (landChoice != null && landChoice !in action.ids) copy(landChoice = null) else this,
+        )
+
     ChatHomeAction.AskClicked -> {
         if (!canAsk) ChatReduction(this) else {
             val originalQuestion = question
@@ -223,7 +255,7 @@ fun ChatHomeState.reduce(action: ChatHomeAction): ChatReduction = when (action) 
                     // A fresh question is not a clarification: drop any retained wording.
                     clarificationQuestion = null,
                 ),
-                effect = ChatEffect.Submit(originalQuestion, retainQuestions),
+                effect = ChatEffect.Submit(originalQuestion, retainQuestions, landChoice),
             )
         }
     }
@@ -240,6 +272,8 @@ fun ChatHomeState.reduce(action: ChatHomeAction): ChatReduction = when (action) 
                         response.sources,
                         response.land_scope,
                         response.inspection.takeIf { response.status != AnswerStatus.needs_land_clarification },
+                        // The scope line is kept only when it describes the mode the response reports.
+                        askedScope = action.askedScope?.takeIf { scope -> scope.mode == response.land_scope },
                     )
                 }
             ChatReduction(
@@ -294,7 +328,7 @@ fun ChatHomeState.reduce(action: ChatHomeAction): ChatReduction = when (action) 
                     // messages stay untouched: a retry never appends a second user message.
                     failure = null,
                 ),
-                effect = ChatEffect.Submit(wording, retainQuestions),
+                effect = ChatEffect.Submit(wording, retainQuestions, landChoice),
             )
         }
     }
@@ -394,7 +428,11 @@ private fun ChatHomeState.settledFeedback(
  * to the accepted `general` request instead of inventing or resending a removed land.
  */
 fun ChatEffect.QuestionEffect.request(lands: List<Land>) = when (this) {
-    is ChatEffect.Submit -> askRequestFor(question, lands)
+    is ChatEffect.Submit -> {
+        // A chosen land that is still stored is sent alone (`selected`); a missing one sends all lands.
+        val chosen = landChoice?.let { id -> lands.firstOrNull { land -> land.id == id } }
+        if (chosen != null) selectedAskRequest(question, listOf(chosen)) else askRequestFor(question, lands)
+    }
     is ChatEffect.SubmitSelected -> {
         val chosen = lands.filter { land -> land.id in landIds }
         if (chosen.isEmpty()) generalAskRequest(question) else selectedAskRequest(question, chosen)

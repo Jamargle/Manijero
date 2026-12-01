@@ -24,7 +24,13 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -98,6 +104,10 @@ internal fun ChatHomeScreen(
     onDismissWelcome: () -> Unit = {},
     onInspect: ((ChatMessage) -> Unit)? = null,
     onRetentionInfoClick: (() -> Unit)? = null,
+    landContext: List<Land>? = null,
+    onOpenLandChooser: () -> Unit = {},
+    onAddLand: () -> Unit = {},
+    onEditLands: () -> Unit = {},
 ) {
     val transcriptEndRequester = remember { BringIntoViewRequester() }
     val scrollKey = transcriptScrollKey(state)
@@ -106,76 +116,120 @@ internal fun ChatHomeScreen(
         if (scrollKey != initialScrollKey) transcriptEndRequester.bringIntoView()
     }
 
-    ManijeroScreen(
-        modifier = modifier,
-        // The composer stays attached to the bottom of the screen; the transcript scrolls above it.
-        bottomBar = {
-            ChatComposer(
-                state = state,
-                onAction = onAction,
-                onRetentionInfoClick = onRetentionInfoClick,
-            )
-        },
-    ) {
-        if (showWelcome) WelcomeCard(onDismiss = onDismissWelcome)
-        ChatHero()
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-        ) {
-            state.messages.forEachIndexed { index, message ->
-                ChatMessageBubble(
-                    message = message,
-                    index = index,
-                    onFeedback = { messageIndex, rating ->
-                        onAction(ChatHomeAction.FeedbackClicked(messageIndex, rating))
-                    },
-                    onInspect = onInspect,
-                )
-            }
-
-            // A failure is state, never a transcript entry, so it can never be read as an
-            // assistant answer. It is mutually exclusive with the working indication
-            // (failure != null only when idle, the working notice only while submitting).
-            state.failure?.let { failure ->
-                ChatFailureNotice(
-                    failure = failure,
-                    onRetry = { onAction(ChatHomeAction.RetryClicked) },
-                )
-            }
-
-            if (state.phase == SubmissionPhase.SUBMITTING) {
-                ChatNoticeBubble(
-                    text = stringResource(Res.string.chat_home_working),
-                    liveRegionMode = LiveRegionMode.Polite,
-                )
-            }
-
-            if (state.awaitingLandClarification) {
-                LandClarificationChooser(
-                    lands = clarificationLands?.filter { land -> land.id in state.landIdsToChoose },
-                    landIdsToChoose = state.landIdsToChoose,
+    // The land context bar exists only with at least one active land; a missing, empty or failed
+    // read sends and shows exactly what the chat did before the bar.
+    val hasLandBar = !landContext.isNullOrEmpty()
+    var chooserOpen by remember { mutableStateOf(false) }
+    val behindModal = hasLandBar && chooserOpen
+    Box(modifier = modifier.fillMaxSize()) {
+        ManijeroScreen(
+            // While the chooser is open, nothing behind it can be touched, focused or announced.
+            modifier = if (behindModal) {
+                Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false }
+            } else {
+                Modifier
+            },
+            topBar = if (hasLandBar) {
+                {
+                    LandContextBar(
+                        model = landContextBarModel(landContext.orEmpty(), state.landChoice),
+                        onClick = {
+                            onOpenLandChooser()
+                            chooserOpen = true
+                        },
+                    )
+                }
+            } else {
+                null
+            },
+            // The composer stays attached to the bottom of the screen; the transcript scrolls above it.
+            bottomBar = {
+                ChatComposer(
+                    state = state,
                     onAction = onAction,
+                    onRetentionInfoClick = onRetentionInfoClick,
+                )
+            },
+        ) {
+            if (showWelcome) WelcomeCard(onDismiss = onDismissWelcome)
+            ChatHero()
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
+            ) {
+                state.messages.forEachIndexed { index, message ->
+                    ChatMessageBubble(
+                        message = message,
+                        index = index,
+                        onFeedback = { messageIndex, rating ->
+                            onAction(ChatHomeAction.FeedbackClicked(messageIndex, rating))
+                        },
+                        onInspect = onInspect,
+                    )
+                }
+
+                // A failure is state, never a transcript entry, so it can never be read as an
+                // assistant answer. It is mutually exclusive with the working indication
+                // (failure != null only when idle, the working notice only while submitting).
+                state.failure?.let { failure ->
+                    ChatFailureNotice(
+                        failure = failure,
+                        onRetry = { onAction(ChatHomeAction.RetryClicked) },
+                    )
+                }
+
+                if (state.phase == SubmissionPhase.SUBMITTING) {
+                    ChatNoticeBubble(
+                        text = stringResource(Res.string.chat_home_working),
+                        liveRegionMode = LiveRegionMode.Polite,
+                    )
+                }
+
+                if (state.awaitingLandClarification) {
+                    LandClarificationChooser(
+                        lands = clarificationLands?.filter { land -> land.id in state.landIdsToChoose },
+                        landIdsToChoose = state.landIdsToChoose,
+                        onAction = onAction,
+                    )
+                }
+
+                // The end-of-transcript marker: a 1dp, decorative node after every transcript element.
+                // `bringIntoView` on it scrolls just enough to show the newest content, not to the bottom
+                // of the page (the composer and the privacy summary stay below it). The height must not
+                // be zero: `NodeCoordinator.localBoundingBoxOf` collapses an empty (zero-height) rect to
+                // `Rect.Zero`, which the scroll responder then reads as "already visible at the container
+                // origin" and silently drops the request (verified on the Android emulator).
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .bringIntoViewRequester(transcriptEndRequester),
                 )
             }
 
-            // The end-of-transcript marker: a 1dp, decorative node after every transcript element.
-            // `bringIntoView` on it scrolls just enough to show the newest content, not to the bottom
-            // of the page (the composer and the privacy summary stay below it). The height must not
-            // be zero: `NodeCoordinator.localBoundingBoxOf` collapses an empty (zero-height) rect to
-            // `Rect.Zero`, which the scroll responder then reads as "already visible at the container
-            // origin" and silently drops the request (verified on the Android emulator).
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .bringIntoViewRequester(transcriptEndRequester),
+            SuggestedQuestions(onAction = onAction)
+            ChatFooter()
+        }
+        if (behindModal) {
+            LandContextChooserLayer(
+                lands = landContext.orEmpty(),
+                choice = state.landChoice,
+                onChoose = { landId ->
+                    onAction(ChatHomeAction.LandContextChosen(landId))
+                    chooserOpen = false
+                },
+                onAddLand = {
+                    chooserOpen = false
+                    onAddLand()
+                },
+                onEditLands = {
+                    chooserOpen = false
+                    onEditLands()
+                },
+                onDismiss = { chooserOpen = false },
             )
         }
-
-        SuggestedQuestions(onAction = onAction)
-        ChatFooter()
     }
 }
 

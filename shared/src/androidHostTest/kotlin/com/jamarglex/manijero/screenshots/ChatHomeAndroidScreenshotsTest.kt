@@ -1,6 +1,9 @@
 package com.jamarglex.manijero.screenshots
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import com.jamarglex.manijero.chat.ChatHomeScreen
+import com.jamarglex.manijero.chat.LandContextChooserContent
 import com.jamarglex.manijero.inspector.AnswerInspectorScreen
 import com.jamarglex.manijero.theme.ManijeroTheme
 import kotlin.test.Test
@@ -126,4 +129,49 @@ class ChatHomeAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                 )
             }
         }
+
+    /** One land chosen in the land bar and the answer's `Sobre Los Olivos` scope line, light appearance. */
+    @Test
+    fun chatLandBarAnsweredLight() =
+        capture("chat_land_bar_answered_light") {
+            ManijeroTheme(darkTheme = false) {
+                ChatHomeScreen(
+                    state = ScreenshotFixtures.answeredOneLandChat,
+                    onAction = {},
+                    landContext = ScreenshotFixtures.twoLands.lands,
+                )
+            }
+        }
+
+    /** The bar with 2x text, dark appearance: it wraps and never clips. */
+    @Test
+    fun chatLandBarPhoneLargeTextDark() =
+        capture("chat_land_bar_phone_large_text_dark", fontScale = 2f) {
+            ManijeroTheme(darkTheme = true) {
+                ChatHomeScreen(
+                    state = ScreenshotFixtures.idleChat,
+                    onAction = {},
+                    landContext = ScreenshotFixtures.twoLands.lands,
+                )
+            }
+        }
+
+    /** The chooser content the bottom sheet shows, with 2x text, light appearance (no popup capture). */
+    @Test
+    fun chatLandChooserPhoneLargeTextLight() =
+        capture("chat_land_chooser_phone_large_text_light", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                Surface(color = MaterialTheme.colorScheme.surface) {
+                    LandContextChooserContent(
+                        lands = ScreenshotFixtures.twoLands.lands,
+                        choice = "land-1",
+                        onChoose = {},
+                        onAddLand = {},
+                        onEditLands = {},
+                        onClose = {},
+                    )
+                }
+            }
+        }
 }
+

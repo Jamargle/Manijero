@@ -104,6 +104,8 @@ fits. Totals are 62 Desktop / 54 Android.
 
 `cuaderno_campaign_comparison` adds `resumen_compare_light` (900×2600 dp), `resumen_compare_large_text` (360 dp, 2× text, 6400 dp tall), `all_lands_compare_light` and `all_lands_compare_large_text` per host, each with the same-date comparison on (earlier-only rows, `antes Sin datos`, legend, arrow sentence), and re-records the four `component_gallery_*` frames (comparison bar-row entry) and both `brand_vector_board_*` frames (two arrow glyphs). Every other golden stayed byte-identical; each changed or new frame was opened after recording. Totals are 70 Desktop / 62 Android.
 
+`chat_land_context_bar` adds `chat_land_bar_answered_light` (900×1200 dp; one land chosen, `Sobre Los Olivos` entry), `chat_land_bar_phone_large_text_dark` (360 dp, 2× text) and `chat_land_chooser_phone_large_text_light` (the sheet's content in a phone frame, 2× text) on both hosts, plus Desktop-only `chat_land_chooser_wide_light` (the 360 dp side panel at 900 dp; the Android harness is fixed at 360 dp, and a `ModalBottomSheet` popup is not captured by either host). No existing golden changed; each new frame was opened after recording. Image files on disk are now 74 Desktop / 65 Android.
+
 The app scenes are the same on both platforms and use the shared, code-owned fixtures in
 `shared/src/commonTest/kotlin/com/jamarglex/manijero/screenshots/ScreenshotFixtures.kt`: chat idle
 (light), chat answered with a source card (dark), chat abstention with its state label (dark), chat
