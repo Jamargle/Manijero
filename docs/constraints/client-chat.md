@@ -139,6 +139,12 @@ Durable MUST/MUST NOT rules for client requests, response states, source cards, 
   accessibility baseline for this surface, and a later feature can silently regress a control's name,
   an entry's merged node, an announcement, a target size, or the scroll timing without any test
   failing.
+- **MUST**: the surface MUST expose exactly one heading, `¿En qué puedo ayudarte?`, in every state
+  (the hero while the conversation is empty, a non-visual 1 dp node at the top of the transcript
+  afterwards), and a newly appended assistant entry taller than the visible area MUST be brought into
+  view from its top. Reason: [`chat_conversation_layout`](../specs/chat_conversation_layout.md)
+  removed the hero after the first question, and a long answer scrolled to its end hid its label and
+  scope line.
 
 ## Chat surface presentation
 
@@ -154,6 +160,9 @@ Durable MUST/MUST NOT rules for client requests, response states, source cards, 
   node. Reason: `chat_screen_refresh` restyled this surface; each of these carries meaning that
   colour, alignment or position alone cannot, and a later "cleaner" card could drop a label or merge
   the retry without any test failing.
+- **MUST**: the hero and the example questions MUST show only while the conversation has no entry, and
+  the example questions MUST be full-width cards (at least 64 dp, never truncated) that only fill the
+  field. Reason: `chat_conversation_layout` gives the conversation the screen on a phone.
 - **MUST NOT**: a `ChatTestTags` tag MUST NOT change semantics, copy, or layout (it is applied only
   through `Modifier.testTag`), and no product logic reads one; `LocalSmokeGuardTest` checks this.
   Reason: [`local_end_to_end_smoke`](../specs/local_end_to_end_smoke.md) drivers find screen states

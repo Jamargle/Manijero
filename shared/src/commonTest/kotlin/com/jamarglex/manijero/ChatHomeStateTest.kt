@@ -808,4 +808,27 @@ class ChatHomeStateTest {
         val effect = asked.reduce(ChatHomeAction.LandChoiceSubmitted(listOf("a", "b"))).effect
         assertEquals(listOf("a", "b"), (effect as ChatEffect.SubmitSelected).landIds)
     }
+
+    @Test
+    fun `the conversation is empty until a question is sent`() {
+        assertTrue(ChatHomeState().isConversationEmpty)
+        assertTrue(typed(originalQuestion).isConversationEmpty)
+        assertTrue(
+            ChatHomeState().reduce(ChatHomeAction.SuggestedQuestionSelected("¿Puedo regar hoy?"))
+                .state.isConversationEmpty,
+        )
+    }
+
+    @Test
+    fun `the conversation is not empty once a question was sent in any state`() {
+        assertFalse(submitting().isConversationEmpty)
+        listOf(
+            response(),
+            response(status = AnswerStatus.abstained),
+            response(status = AnswerStatus.needs_land_clarification, landIds = listOf("a", "b")),
+        ).forEach { reply ->
+            assertFalse(submitting().reduce(ChatHomeAction.ResponseReceived(reply)).state.isConversationEmpty)
+        }
+        assertFalse(failed().isConversationEmpty)
+    }
 }

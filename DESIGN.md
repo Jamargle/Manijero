@@ -339,7 +339,8 @@ component layer. These rules are durable:
   centred 720 dp column) and exactly one `heading()`: `¿En qué puedo ayudarte?` in
   `headlineMedium`. The hero is one `ManijeroCard(Tonal)` with the 32 dp decorative brand mark above
   the heading and the unchanged description in `bodyLarge`/`onSurfaceVariant`. The mark is identity,
-  never a badge, date, status, greeting or answer cue.
+  never a badge, date, status, greeting or answer cue. The hero shows only while the conversation is
+  empty; afterwards a non-visual 1 dp heading node with the same text keeps the one heading.
 - **Speakers.** Every transcript entry renders `Tú` or `Asistente` as visible text and stays one
   merged semantics node. A `Tú` entry is `primary`/`onPrimary`, end-aligned, at most 85 % of the
   column, and is never announced as a reply. An answered `Asistente` entry is an outlined neutral
@@ -349,8 +350,10 @@ component layer. These rules are durable:
   inside one politely announced node; it adds no confident colour, check or "verified" cue. The
   working state is a neutral `surfaceContainerLow` notice, text only. A failure is a
   `ManijeroCallout(Danger)` whose `Reintentar` is its own sibling control, never a transcript entry.
-- **Suggestions.** The three accepted example questions are wrapping pill `AssistChip`s with a
-  decorative `ic_chat`. They never truncate a question and only fill the composer; they never submit.
+- **Suggestions.** The three accepted example questions (and their title) show only while the
+  conversation is empty, as full-width outlined cards (at least 64 dp, `ManijeroCard(Outlined)` look)
+  with a decorative `ic_chat` (omitted from 1.5× text up, so words stay whole). They never truncate a question and only fill the composer; they never
+  submit.
 - **Composer (pinned, adopted 2026-11-08).** The composer is attached to the bottom of the screen
   through `ManijeroScreen`'s `bottomBar` slot: a 1 dp `outlineVariant` divider, the same centred
   column, and at most half the screen height with its own scroll, so 2× text never hides the
@@ -375,12 +378,13 @@ component layer. These rules are durable:
   target, the unchanged plain `LandDetails` below), and `Continuar`, enabled only after a selection.
   It shows nothing while the guarded local read is unresolved and the accepted fallback if no land
   matches; it never fabricates a land.
-- **Welcome card.** Until dismissed, an outlined `ManijeroCard` sits above the hero: a
+- **Welcome card.** Until dismissed, an outlined `ManijeroCard` sits above the hero (above the transcript once the hero is gone): a
   `titleMedium` title without heading semantics, four `bodyLarge` lines, and one `OutlinedButton`
   `Entendido`. It blocks nothing and pushes the hero down on compact screens.
 - **Compact layout.** At 360×800 dp with both shell bars, the pinned field, send button and
   `Ayúdanos a mejorar` row (or, while on, its one-line reminder) are always on screen; the privacy summary needs a scroll below the
-  suggestions. At 2× text the pinned bar may reach its half-screen cap and scroll on its own.
+  suggestions (below the transcript once a question exists). With one answered question, the `Tú`
+  entry, the answer's label, scope line and first lines are visible above the composer. At 2× text the pinned bar may reach its half-screen cap and scroll on its own.
 - **Answer feedback row.** Every finished answer (`answered` or `abstained`) carries one quiet row
   directly below the card and its source cards and above `Inspeccionar`: two neutral outlined
   buttons, `Útil` and `No útil` (never filled, never the screen's primary action), each with its own
@@ -442,8 +446,9 @@ decisions and the acceptance scenarios.
   all lands. Every answer starts with one line naming its scope (`Sobre Los Olivos`, `Sobre tus N
   terrenos`, or `Sobre N de tus terrenos` after a clarification choice). The bar is absent when
   there are no lands.
-- **Conversation layout.** The `¿En qué puedo ayudarte?` hero shows only before the first question
-  of a conversation; once one exists, the transcript starts at the top. The example questions are
+- **Conversation layout (adopted by `chat_conversation_layout`).** The `¿En qué puedo ayudarte?` hero
+  and the example questions (title and cards) show only before the first question of a conversation;
+  once one exists, the transcript starts at the top. The example questions are
   full-width outlined cards with the chat icon (at least 64 dp tall), not small pills, and they still
   only fill the field.
 - **Mis terrenos.** The lands come first. The three summary stat cards become one line of text above

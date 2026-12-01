@@ -30,3 +30,28 @@ fun transcriptScrollKey(state: ChatHomeState): TranscriptScrollKey = TranscriptS
     hasFailure = state.failure != null,
     awaitingLandClarification = state.awaitingLandClarification,
 )
+
+/** Where the transcript moves when [TranscriptScrollKey] changes. */
+enum class TranscriptScrollTarget {
+    /** The end of the transcript (a new `Tú` entry, working notice, failure, chooser). */
+    End,
+
+    /** The top of the newest `Asistente` entry, so a long answer is read from its start. */
+    NewestAssistantEntry,
+}
+
+/**
+ * The newest entry when the last message is a settled assistant entry (idle, no failure, no
+ * clarification); the end of the transcript otherwise.
+ */
+fun transcriptScrollTarget(state: ChatHomeState): TranscriptScrollTarget =
+    if (
+        state.messages.lastOrNull()?.speaker == Speaker.ASSISTANT &&
+        state.phase == SubmissionPhase.IDLE &&
+        state.failure == null &&
+        !state.awaitingLandClarification
+    ) {
+        TranscriptScrollTarget.NewestAssistantEntry
+    } else {
+        TranscriptScrollTarget.End
+    }

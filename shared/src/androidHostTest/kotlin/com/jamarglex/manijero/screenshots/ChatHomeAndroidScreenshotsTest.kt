@@ -130,6 +130,25 @@ class ChatHomeAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
             }
         }
 
+    /** The empty chat with the three example cards at 2x text: they wrap, never truncate. */
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h2400dp-mdpi")
+    fun chatHomeExamplesPhoneLargeTextLight() =
+        capture("chat_home_examples_phone_large_text_light", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                ChatHomeScreen(state = ScreenshotFixtures.idleChat, onAction = {})
+            }
+        }
+
+    /** An answered chat at 2x text, dark: no hero, the transcript starts at the top. */
+    @Test
+    fun chatAnsweredPhoneLargeTextDark() =
+        capture("chat_answered_phone_large_text_dark", fontScale = 2f) {
+            ManijeroTheme(darkTheme = true) {
+                ChatHomeScreen(state = ScreenshotFixtures.answeredChat, onAction = {})
+            }
+        }
+
     /** One land chosen in the land bar and the answer's `Sobre Los Olivos` scope line, light appearance. */
     @Test
     fun chatLandBarAnsweredLight() =

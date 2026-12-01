@@ -53,6 +53,9 @@ data class ChatHomeState(
 
     val isOverCharacterLimit: Boolean get() = question.length > MAX_QUESTION_LENGTH
 
+    /** True until the first question is sent; the hero and the example questions show only then. */
+    val isConversationEmpty: Boolean get() = messages.isEmpty()
+
     /**
      * True while the last response asks the person to choose a land. The land choice
      * itself belongs to the land-clarification feature; this slice keeps the status and

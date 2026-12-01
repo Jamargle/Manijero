@@ -15,6 +15,7 @@ class ChatHomeScreenshotsTest : ScreenshotTestSupport() {
     private companion object {
         const val INSPECTOR_HEIGHT = 1600
         const val CHOOSER_PHONE_HEIGHT = 1600
+        const val EXAMPLES_PHONE_HEIGHT = 2400
     }
 
     /** Chat home in light appearance, before any question: the default entry surface. */
@@ -201,6 +202,34 @@ class ChatHomeScreenshotsTest : ScreenshotTestSupport() {
                     onAction = {},
                     showWelcome = true,
                 )
+            }
+        }
+
+    /** The empty chat with the three example cards at phone width and 2x text: they wrap, never truncate. */
+    @Test
+    fun chatHomeExamplesPhoneLargeTextLight() =
+        capture(
+            name = "chat_home_examples_phone_large_text_light",
+            width = PHONE_WIDTH,
+            height = EXAMPLES_PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) {
+                ChatHomeScreen(state = ScreenshotFixtures.idleChat, onAction = {})
+            }
+        }
+
+    /** An answered chat at phone width and 2x text, dark: no hero, the transcript starts at the top. */
+    @Test
+    fun chatAnsweredPhoneLargeTextDark() =
+        capture(
+            name = "chat_answered_phone_large_text_dark",
+            width = PHONE_WIDTH,
+            height = PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = true) {
+                ChatHomeScreen(state = ScreenshotFixtures.answeredChat, onAction = {})
             }
         }
 
