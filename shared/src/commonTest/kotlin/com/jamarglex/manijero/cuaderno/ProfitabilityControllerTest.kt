@@ -23,7 +23,7 @@ class ProfitabilityControllerTest {
         onCampaignChosen = onCampaignChosen,
     )
 
-    /** A store with this land's two sides, a general gasto, another land and an older campaña. */
+    /** A store with this land's two sides, a gasto shared with another land, another land and an older campaña. */
     private fun populatedStorage(): MemoryCuadernoStorage {
         val storage = MemoryCuadernoStorage()
         val repository = testCuadernoRepository(storage)
@@ -32,7 +32,7 @@ class ProfitabilityControllerTest {
         repository.createCampaign(marchDraft("2025/2026"))
         val previous = repository.campaignId("2025/2026")
         repository.createGasto(gastoDraft(current, landId = "land-1", amount = "900,00"))
-        repository.createGasto(gastoDraft(current, landId = null, amount = "100,00"))
+        repository.createGasto(sharedGastoDraft(current, amount = "100,00"))
         repository.createGasto(gastoDraft(current, landId = "land-2", amount = "700,00"))
         repository.createIngreso(ingresoDraft(current, landId = "land-1", amount = "1450,00"))
         repository.createIngreso(ingresoDraft(current, landId = "land-2", amount = "5000,00"))
@@ -54,8 +54,8 @@ class ProfitabilityControllerTest {
         assertEquals("El Llano", state.landName)
         assertEquals(CuadernoDate(2026, 11, 29), state.today)
         assertEquals("2026/2027", state.campaignLabel)
-        assertEquals(CuadernoTotals(gastosCents = 90_000L, ingresosCents = 145_000L), state.totals)
-        assertEquals(55_000L, state.totals.rentabilidadCents)
+        assertEquals(CuadernoTotals(gastosCents = 95_000L, ingresosCents = 145_000L), state.totals)
+        assertEquals(50_000L, state.totals.rentabilidadCents)
         assertEquals(ProfitabilityNudge.NONE, state.nudge)
         assertEquals(ProfitabilityApiState.READY, state.apiState)
         assertEquals(writes, storage.primaryWrites, "opening reads only")
@@ -153,7 +153,7 @@ class ProfitabilityControllerTest {
         controller.onAction(ProfitabilityAction.Retry)
 
         assertEquals(ProfitabilityApiState.READY, controller.state.apiState)
-        assertEquals(CuadernoTotals(gastosCents = 90_000L, ingresosCents = 145_000L), controller.state.totals)
+        assertEquals(CuadernoTotals(gastosCents = 95_000L, ingresosCents = 145_000L), controller.state.totals)
         assertEquals(writes, storage.primaryWrites)
     }
 
@@ -214,7 +214,7 @@ class ProfitabilityControllerTest {
 
         assertEquals(
             CategoryTotals(
-                gastos = listOf(CategoryTotal("abonos", "Abonos", 90_000L)),
+                gastos = listOf(CategoryTotal("abonos", "Abonos", 95_000L)),
                 ingresos = listOf(CategoryTotal("venta_aceituna", "Venta de aceituna", 145_000L)),
             ),
             controller.state.categories,

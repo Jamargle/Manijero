@@ -27,7 +27,7 @@ class CuadernoStoreFormatTest {
         val gasto = Gasto(
             id = "gasto-0",
             campaignId = campaign.id,
-            landId = null,
+            landId = "land-1",
             date = CuadernoDate(2026, 4, 1),
             categoryId = "otros",
             description = "Compra 100% | cien\ndos líneas",
@@ -51,7 +51,7 @@ class CuadernoStoreFormatTest {
     }
 
     @Test
-    fun a_v1_store_reads_every_record_with_the_default_income_category_and_writes_v2() {
+    fun a_v1_store_reads_every_record_with_the_default_income_category_and_writes_v3() {
         val v1 = listOf(
             "cuaderno-store-v1",
             "campaigns",
@@ -72,8 +72,8 @@ class CuadernoStoreFormatTest {
         assertEquals(DEFAULT_INGRESO_CATEGORY_ID, decoded.ingresos.single().categoryId)
         assertEquals(50_000L, decoded.ingresos.single().amountCents)
         val rewritten = CuadernoStoreFormat.encode(decoded)
-        assertTrue(rewritten.startsWith("cuaderno-store-v2\n"))
-        assertTrue(rewritten.lines().contains("ingreso-0|campaign-0|land-1|2027-01-20|venta_aceituna|50000"))
+        assertTrue(rewritten.startsWith("cuaderno-store-v3\n"))
+        assertTrue(rewritten.lines().contains("ingreso-0|campaign-0|2027-01-20|venta_aceituna|50000|EQUAL|1|land-1|50000|"))
         assertEquals(decoded, CuadernoStoreFormat.decode(rewritten, requireEveryRecord = true))
     }
 
@@ -95,7 +95,7 @@ class CuadernoStoreFormatTest {
         val encoded = CuadernoStoreFormat.encode(fullSnapshot())
         assertNull(CuadernoStoreFormat.decode(null))
         assertNull(CuadernoStoreFormat.decode(""))
-        assertNull(CuadernoStoreFormat.decode("cuaderno-store-v3\ncampaigns\ncategories\ngastos\nentregas\ningresos"))
+        assertNull(CuadernoStoreFormat.decode("cuaderno-store-v4\ncampaigns\ncategories\ngastos\nentregas\ningresos"))
         val withoutEntregas = encoded.lines().filterNot { it == "entregas" }.joinToString("\n")
         assertNull(CuadernoStoreFormat.decode(withoutEntregas))
         val repeated = encoded + "\ncampaigns"
@@ -184,7 +184,8 @@ class CuadernoStoreFormatTest {
         val general = Gasto(
             id = "gasto-1",
             campaignId = campaign.id,
-            landId = null,
+            shares = sharedLandShares(6_000),
+            split = SplitMode.EQUAL,
             date = CuadernoDate(2026, 5, 2),
             categoryId = "combustible",
             description = null,

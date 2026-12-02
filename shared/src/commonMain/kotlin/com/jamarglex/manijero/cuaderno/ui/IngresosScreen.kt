@@ -1,6 +1,7 @@
 package com.jamarglex.manijero.cuaderno.ui
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -22,6 +23,11 @@ import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.DEFAULT_INGRESO_CATEGORY_ID
 import com.jamarglex.manijero.cuaderno.CuadernoFieldProblem
 import com.jamarglex.manijero.cuaderno.Ingreso
+import com.jamarglex.manijero.cuaderno.IngresoRowState
+import com.jamarglex.manijero.cuaderno.LandPickerState
+import com.jamarglex.manijero.cuaderno.LandShare
+import com.jamarglex.manijero.cuaderno.PickerLand
+import com.jamarglex.manijero.cuaderno.SplitMode
 import com.jamarglex.manijero.cuaderno.IngresoFormAction
 import com.jamarglex.manijero.cuaderno.IngresoFormState
 import com.jamarglex.manijero.cuaderno.IngresoFormValidation
@@ -65,6 +71,10 @@ import manijero.shared.generated.resources.ingresos_removed
 import manijero.shared.generated.resources.ingresos_row_change_description
 import manijero.shared.generated.resources.ingresos_row_remove_description
 import manijero.shared.generated.resources.ingresos_saved
+import manijero.shared.generated.resources.ingresos_shared_intro
+import manijero.shared.generated.resources.shared_delete_note
+import manijero.shared.generated.resources.shared_mark
+import manijero.shared.generated.resources.shared_row_total
 import manijero.shared.generated.resources.ingresos_total
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -102,7 +112,19 @@ internal fun IngresosListScreen(
         rows = if (state.rows.isEmpty()) {
             null
         } else {
-            { state.rows.forEach { row -> IngresoRow(row, state, onAction) } }
+            {
+                state.rows.forEach { row ->
+                    IngresoRow(
+                        row = row,
+                        deleteOpen = state.deleteId == row.ingreso.id,
+                        deleteFailed = state.deleteFailed,
+                        onEdit = { onAction(IngresosAction.StartEdit(row.ingreso.id)) },
+                        onRemove = { onAction(IngresosAction.AskDelete(row.ingreso.id)) },
+                        onCancelDelete = { onAction(IngresosAction.CancelDelete) },
+                        onConfirmDelete = { onAction(IngresosAction.ConfirmDelete) },
+                    )
+                }
+            }
         },
         modifier = modifier,
         info = { IngresosNote() },
@@ -110,7 +132,7 @@ internal fun IngresosListScreen(
 }
 
 @Composable
-private fun IngresosNoticeCallout(notice: IngresosNotice) {
+internal fun IngresosNoticeCallout(notice: IngresosNotice) {
     val text = when (notice) {
         IngresosNotice.SAVED -> stringResource(Res.string.ingresos_saved)
         IngresosNotice.CHANGED -> stringResource(Res.string.ingresos_changed)
@@ -151,44 +173,71 @@ private fun IngresosTotalCard(state: IngresosListState) {
     }
 }
 
-/** One stored amount: its date and the money, then its two own actions. */
+/**
+ * One stored amount: its date and the money (the viewed land's share, or the full amount on the
+ * all-lands list), a `General` mark with the total and land count when several lands share it, then
+ * its two own actions. The parameters are narrow so a land's list and the all-lands shared section
+ * render the same row.
+ */
 @Composable
-private fun IngresoRow(
-    ingreso: Ingreso,
-    state: IngresosListState,
-    onAction: (IngresosAction) -> Unit,
+internal fun IngresoRow(
+    row: IngresoRowState,
+    deleteOpen: Boolean,
+    deleteFailed: Boolean,
+    onEdit: () -> Unit,
+    onRemove: () -> Unit,
+    onCancelDelete: () -> Unit,
+    onConfirmDelete: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
+    val ingreso = row.ingreso
     val date = ingreso.date.dayMonthYearText()
     val categoryLabel = BUILT_IN_INGRESO_CATEGORIES.firstOrNull { it.id == ingreso.categoryId }?.label.orEmpty()
     val changeDescription = stringResource(Res.string.ingresos_row_change_description, date)
     val removeDescription = stringResource(Res.string.ingresos_row_remove_description, date)
 
-    ManijeroCard(tone = ManijeroCardTone.Outlined) {
+    val title = stringResource(Res.string.ingresos_row_title, date, categoryLabel)
+    ManijeroCard(modifier = modifier, tone = ManijeroCardTone.Outlined) {
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
             verticalAlignment = Alignment.Top,
         ) {
-            Text(
-                text = stringResource(Res.string.ingresos_row_title, date, categoryLabel),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
+            Column(
                 modifier = Modifier
                     .weight(1f)
                     .semantics(mergeDescendants = true) {},
-            )
-            Text(
-                text = formatCents(ingreso.amountCents),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = if (ingreso.isShared) "${stringResource(Res.string.shared_mark)} · $title" else title,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                Text(
+                    text = formatCents(row.amountCents),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (ingreso.isShared) {
+                    Text(
+                        text = stringResource(
+                            Res.string.shared_row_total,
+                            formatCents(ingreso.totalCents),
+                            ingreso.shares.size,
+                        ),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
         ) {
             TextButton(
-                onClick = { onAction(IngresosAction.StartEdit(ingreso.id)) },
+                onClick = onEdit,
                 modifier = Modifier
                     .heightIn(min = ManijeroLayout.MinTouchTarget)
                     .semantics { contentDescription = changeDescription },
@@ -196,7 +245,7 @@ private fun IngresoRow(
                 Text(stringResource(Res.string.cuaderno_change_action))
             }
             TextButton(
-                onClick = { onAction(IngresosAction.AskDelete(ingreso.id)) },
+                onClick = onRemove,
                 modifier = Modifier
                     .heightIn(min = ManijeroLayout.MinTouchTarget)
                     .semantics { contentDescription = removeDescription },
@@ -204,12 +253,13 @@ private fun IngresoRow(
                 Text(stringResource(Res.string.cuaderno_remove_action))
             }
         }
-        if (state.deleteId == ingreso.id) {
+        if (deleteOpen) {
             CuadernoDeleteConfirmation(
                 question = stringResource(Res.string.ingresos_delete_question),
-                failed = state.deleteFailed,
-                onCancel = { onAction(IngresosAction.CancelDelete) },
-                onConfirm = { onAction(IngresosAction.ConfirmDelete) },
+                failed = deleteFailed,
+                onCancel = onCancelDelete,
+                onConfirm = onConfirmDelete,
+                note = if (ingreso.isShared) stringResource(Res.string.shared_delete_note) else null,
             )
         }
     }
@@ -229,7 +279,11 @@ internal fun IngresoFormScreen(
 ) {
     val validation = state.validation()
     CuadernoFormScaffold(
-        intro = stringResource(Res.string.ingresos_intro, state.landName),
+        intro = if (state.landName == null) {
+            stringResource(Res.string.ingresos_shared_intro)
+        } else {
+            stringResource(Res.string.ingresos_intro, state.landName)
+        },
         campaigns = state.campaigns,
         today = state.today,
         selected = state.selected,
@@ -285,6 +339,13 @@ private fun IngresoFormFields(
             color = MaterialTheme.colorScheme.error,
         )
     }
+    LandPickerSection(
+        picker = state.picker,
+        previewCents = validation.amountCents,
+        showProblem = state.showProblems,
+        onToggle = { onAction(IngresoFormAction.LandToggled(it)) },
+        onSplit = { onAction(IngresoFormAction.SplitChosen(it)) },
+    )
     val selectedCategory = BUILT_IN_INGRESO_CATEGORIES.firstOrNull { it.id == state.category }
     ManijeroDropdownField(
         label = stringResource(Res.string.ingresos_field_category),
@@ -348,9 +409,9 @@ private fun previewIngreso(id: String, date: CuadernoDate, amountCents: Long): I
 )
 
 private fun previewListState(
-    rows: List<Ingreso> = listOf(
-        previewIngreso("i-2", CuadernoDate(2026, 12, 3), 120_000),
-        previewIngreso("i-1", CuadernoDate(2026, 11, 20), 50_000),
+    rows: List<IngresoRowState> = listOf(
+        IngresoRowState(previewIngreso("i-2", CuadernoDate(2026, 12, 3), 120_000)),
+        IngresoRowState(previewIngreso("i-1", CuadernoDate(2026, 11, 20), 50_000)),
     ),
 ): IngresosListState = IngresosListState(
     landId = "land-1",
@@ -362,9 +423,17 @@ private fun previewListState(
     ingresosCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.amountCents },
 )
 
-private fun previewFormState(): IngresoFormState = IngresoFormState.newFor(
-    landId = "land-1",
-    landName = "El Llano",
+private val previewLands = listOf(
+    PickerLand("land-1", "El Llano", 120, CuadernoDate(2020, 1, 1)),
+    PickerLand("land-2", "La Loma", null, CuadernoDate(2021, 5, 1)),
+)
+
+private fun previewFormState(
+    picker: LandPickerState = LandPickerState.forLand(previewLands, "land-1"),
+    landName: String? = "El Llano",
+): IngresoFormState = IngresoFormState.newFor(
+    picker = picker,
+    landName = landName,
     today = previewToday,
     campaigns = listOf(previewCampaign()),
     selected = CampaignChoice.Stored(previewCampaign()),
@@ -375,6 +444,38 @@ private fun previewFormState(): IngresoFormState = IngresoFormState.newFor(
 private fun IngresosListLightPreview() {
     ManijeroTheme(darkTheme = false) {
         IngresosListScreen(state = previewListState(), onAction = {})
+    }
+}
+
+@Preview(name = "Dinero recibido — dinero de varios terrenos", widthDp = 360, fontScale = 2f)
+@Composable
+private fun IngresosListSharedRowPreview() {
+    val shared = Ingreso(
+        id = "i-shared",
+        campaignId = "c-running",
+        shares = listOf(LandShare("land-1", 60_001), LandShare("land-2", 60_000)),
+        split = SplitMode.EQUAL,
+        date = CuadernoDate(2026, 12, 3),
+        categoryId = DEFAULT_INGRESO_CATEGORY_ID,
+        amountCents = 120_001,
+    )
+    ManijeroTheme(darkTheme = false) {
+        IngresosListScreen(
+            state = previewListState(rows = listOf(IngresoRowState(shared, 60_001))),
+            onAction = {},
+        )
+    }
+}
+
+@Preview(name = "Dinero recibido — formulario de varios terrenos", widthDp = 360, fontScale = 2f)
+@Composable
+private fun IngresoFormSharedPreview() {
+    val state = previewFormState(
+        picker = LandPickerState(previewLands, setOf("land-1", "land-2")),
+        landName = null,
+    ).copy(amount = "1200,01")
+    ManijeroTheme(darkTheme = false) {
+        IngresoFormScreen(state = state, onAction = {}, onSave = {}, onCancel = {})
     }
 }
 

@@ -40,7 +40,7 @@ import manijero.shared.generated.resources.cuaderno_rentabilidad_missing_note
 import manijero.shared.generated.resources.cuaderno_rentabilidad_note
 import manijero.shared.generated.resources.resumen_empty
 import manijero.shared.generated.resources.resumen_empty_no_campaign
-import manijero.shared.generated.resources.resumen_general_note
+import manijero.shared.generated.resources.resumen_shared_note
 import manijero.shared.generated.resources.resumen_intro
 import manijero.shared.generated.resources.resumen_missing_gastos
 import manijero.shared.generated.resources.resumen_missing_ingresos
@@ -101,7 +101,7 @@ internal fun ResumenScreen(
             }
             ProfitabilityCard(state)
             Text(
-                text = stringResource(Res.string.resumen_general_note),
+                text = stringResource(Res.string.resumen_shared_note),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier

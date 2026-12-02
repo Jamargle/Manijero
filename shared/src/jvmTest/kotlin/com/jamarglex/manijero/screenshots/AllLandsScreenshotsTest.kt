@@ -17,9 +17,11 @@ class AllLandsScreenshotsTest : ScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) {
                 AllLandsDetailScreen(
                     state = AllLandsScreenshotFixtures.detail,
-                    general = AllLandsScreenshotFixtures.general,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
                     onAction = {},
-                    onGeneralAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
                 )
             }
         }
@@ -35,9 +37,11 @@ class AllLandsScreenshotsTest : ScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) {
                 AllLandsDetailScreen(
                     state = AllLandsScreenshotFixtures.detail,
-                    general = AllLandsScreenshotFixtures.general,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
                     onAction = {},
-                    onGeneralAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
                 )
             }
         }
@@ -48,9 +52,11 @@ class AllLandsScreenshotsTest : ScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) {
                 AllLandsDetailScreen(
                     state = AllLandsScreenshotFixtures.detail,
-                    general = AllLandsScreenshotFixtures.general,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
                     onAction = {},
-                    onGeneralAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
                 )
             }
         }
@@ -66,9 +72,11 @@ class AllLandsScreenshotsTest : ScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) {
                 AllLandsDetailScreen(
                     state = AllLandsScreenshotFixtures.detail,
-                    general = AllLandsScreenshotFixtures.general,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
                     onAction = {},
-                    onGeneralAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
                 )
             }
         }
@@ -79,9 +87,11 @@ class AllLandsScreenshotsTest : ScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) {
                 AllLandsDetailScreen(
                     state = AllLandsScreenshotFixtures.comparingDetail,
-                    general = AllLandsScreenshotFixtures.general,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
                     onAction = {},
-                    onGeneralAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
                 )
             }
         }
@@ -97,9 +107,11 @@ class AllLandsScreenshotsTest : ScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) {
                 AllLandsDetailScreen(
                     state = AllLandsScreenshotFixtures.comparingDetail,
-                    general = AllLandsScreenshotFixtures.general,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
                     onAction = {},
-                    onGeneralAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
                 )
             }
         }

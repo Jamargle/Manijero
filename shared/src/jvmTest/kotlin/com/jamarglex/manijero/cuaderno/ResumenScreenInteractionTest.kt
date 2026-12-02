@@ -68,8 +68,7 @@ class ResumenScreenInteractionTest {
             onNodeWithText("Es una estimación: el dinero que has ingresado menos el que has gastado.")
                 .assertExists()
             onNodeWithText(
-                "Los gastos generales, los que no son de un terreno, no entran aquí: cuentan solo en " +
-                    "el resumen de todos tus terrenos.",
+                "Si un gasto o un dinero recibido es de varios terrenos, aquí cuenta la parte de este terreno.",
             ).assertExists()
             onNodeWithText("Campaña").assertExists()
             onNodeWithText("Aquí ves lo que has gastado y lo que has ingresado en El Llano.")

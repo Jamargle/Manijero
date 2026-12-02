@@ -216,10 +216,13 @@ internal fun CuadernoDeleteConfirmation(
     failed: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
+    /** An extra sentence for a record of several lands, e.g. that it leaves all of them. */
+    note: String? = null,
 ) {
+    val body = stringResource(Res.string.cuaderno_delete_body)
     ManijeroCallout(
         title = question,
-        text = stringResource(Res.string.cuaderno_delete_body),
+        text = if (note == null) body else "$body $note",
         tone = ManijeroCalloutTone.Danger,
         action = {
             if (usesLargeText()) {

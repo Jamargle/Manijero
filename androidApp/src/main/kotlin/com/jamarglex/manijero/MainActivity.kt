@@ -59,7 +59,11 @@ class MainActivity : ComponentActivity() {
     // The cuaderno has its own private preferences file, so the land store and its migration or
     // backup can never touch it.
     private val cuadernoRepository by lazy {
-        CuadernoRepository(SharedPreferencesCuadernoStorage(applicationContext))
+        // An older cuaderno store is migrated with the land store's lands, read only when needed.
+        CuadernoRepository(
+            storage = SharedPreferencesCuadernoStorage(applicationContext),
+            landsForMigration = { landRepository.snapshot() },
+        )
     }
     // The device's local day, used only by the `Campañas` dates; shared code never reads a clock.
     private val cuadernoClock by lazy { AndroidCuadernoClock() }

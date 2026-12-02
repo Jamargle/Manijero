@@ -17,6 +17,7 @@ import com.jamarglex.manijero.cuaderno.CuadernoStorage
 import com.jamarglex.manijero.cuaderno.FileCuadernoStorage
 import com.jamarglex.manijero.cuaderno.PortableCampaign
 import com.jamarglex.manijero.cuaderno.PortableGasto
+import com.jamarglex.manijero.cuaderno.PortableShare
 import com.jamarglex.manijero.cuaderno.PortableIngreso
 import com.jamarglex.manijero.cuaderno.campaignId
 import com.jamarglex.manijero.cuaderno.entregaDraft
@@ -137,7 +138,7 @@ class LandBackupFlowInteractionTest {
                 onNodeWithText("Copia guardada", substring = true).assertExists()
                 val exported = assertNotNull(files.saved)
                 assertEquals(
-                    3,
+                    4,
                     Json.parseToJsonElement(exported).jsonObject.getValue("version").jsonPrimitive.int,
                 )
                 val exportedFile = assertIs<LandBackupDecodeResult.Valid>(LandBackupFormat.decode(exported))
@@ -303,13 +304,14 @@ class LandBackupFlowInteractionTest {
             PortableGasto(
                 id = "gasto-file",
                 campaignId = "campaign-file",
-                landId = "b-1",
+                shares = listOf(PortableShare("b-1", 12_000)),
+                split = "EQUAL",
                 date = "2025-04-02",
                 categoryId = "abonos",
                 amountCents = 12_000,
             ),
         ),
-        ingresos = listOf(PortableIngreso("ingreso-file", "campaign-file", "b-1", "2026-01-20", 50_000)),
+        ingresos = listOf(PortableIngreso("ingreso-file", "campaign-file", listOf(PortableShare("b-1", 50_000)), "EQUAL", "2026-01-20", 50_000)),
     )
 }
 

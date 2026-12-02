@@ -18,7 +18,10 @@ class CampaignComparisonTest {
         date: CuadernoDate,
         cents: Long,
         categoryId: String = "abonos",
-    ) = Gasto(id, campaignId, landId, date, categoryId, null, cents, emptyList(), null)
+    ) = Gasto(
+        id, campaignId, landId?.let { listOf(LandShare(it, cents)) } ?: sharedLandShares(cents), SplitMode.EQUAL,
+        date, categoryId, null, cents, emptyList(), null,
+    )
 
     private fun ingreso(
         id: String,
@@ -90,7 +93,7 @@ class CampaignComparisonTest {
 
     @Test
     fun a_land_without_earlier_records_has_none_but_all_lands_does() {
-        val general = gasto("g1", "c-before", null, d(2025, 5, 1), 500)
+        val general = gasto("g1", "c-before", "land-3", d(2025, 5, 1), 500)
         val other = gasto("g2", "c-before", "land-2", d(2025, 5, 1), 700)
         val snap = snapshot(listOf(general, other))
 

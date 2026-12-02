@@ -12,7 +12,7 @@ class CuadernoTotalsTest {
     private val otherCampaign = Campaña("campaign-1", "2027/2028", CuadernoDate(2027, 3, 1), CuadernoDate(2028, 2, 29))
 
     @Test
-    fun a_land_total_holds_only_that_lands_gastos_and_ingresos() {
+    fun a_land_total_holds_that_lands_shares_and_ingresos_and_nothing_else() {
         val snapshot = CuadernoSnapshot(
             campaigns = listOf(campaign),
             gastos = listOf(
@@ -27,16 +27,17 @@ class CuadernoTotalsTest {
             ),
         )
 
+        // `gasto-2` (the `null` land of the helper) is shared by land-1 and land-2: 4 000 each.
         assertEquals(
-            CuadernoTotals(gastosCents = 1_000, ingresosCents = 5_000),
+            CuadernoTotals(gastosCents = 5_000, ingresosCents = 5_000),
             landTotals(snapshot, campaign.id, "land-1"),
         )
-        assertEquals(4_000, landTotals(snapshot, campaign.id, "land-2").gastosCents)
-        assertEquals(5_000, landTotals(snapshot, campaign.id, "land-2").rentabilidadCents)
+        assertEquals(8_000, landTotals(snapshot, campaign.id, "land-2").gastosCents)
+        assertEquals(1_000, landTotals(snapshot, campaign.id, "land-2").rentabilidadCents)
     }
 
     @Test
-    fun a_campaign_total_includes_general_gastos_and_no_other_campaign() {
+    fun a_campaign_total_counts_a_shared_gasto_once_in_full_and_no_other_campaign() {
         val snapshot = CuadernoSnapshot(
             campaigns = listOf(campaign, otherCampaign),
             gastos = listOf(
@@ -55,8 +56,6 @@ class CuadernoTotalsTest {
             campaignTotals(snapshot, campaign.id),
         )
         assertEquals(-4_000, campaignTotals(snapshot, campaign.id).rentabilidadCents)
-        assertEquals(8_000, generalGastosCents(snapshot, campaign.id))
-        assertNull(generalGastosCents(snapshot, otherCampaign.id))
     }
 
     @Test
@@ -74,7 +73,6 @@ class CuadernoTotalsTest {
         assertNull(empty.gastosCents)
         assertNull(empty.ingresosCents)
         assertNull(empty.rentabilidadCents)
-        assertNull(generalGastosCents(gastosOnly, campaign.id))
         assertNull(landTotals(gastosOnly, campaign.id, "land-2").gastosCents)
     }
 
@@ -109,7 +107,7 @@ class CuadernoTotalsTest {
     }
 
     @Test
-    fun the_breakdown_rows_plus_the_general_row_always_equal_the_campaign_totals() {
+    fun the_breakdown_rows_always_equal_the_campaign_totals_with_shared_and_ordinary_records() {
         val snapshot = CuadernoSnapshot(
             campaigns = listOf(campaign, otherCampaign),
             gastos = listOf(
@@ -147,12 +145,11 @@ class CuadernoTotalsTest {
                 Triple(BreakdownRowKind.LAND, "land-3", "El Cerro"),
                 Triple(BreakdownRowKind.REMOVED, "land-removed", "La Cañada"),
                 Triple(BreakdownRowKind.UNKNOWN, "land-gone", null),
-                Triple(BreakdownRowKind.GENERAL, null, null),
             ),
             rows.map { Triple(it.kind, it.landId, it.landName) },
         )
 
-        // The non-negotiable invariant: every row plus the general row equals the all-lands figures.
+        // The non-negotiable invariant: the rows' shares add up to the all-lands figures.
         assertEquals(61_000L, totals.gastosCents)
         assertEquals(27_000L, totals.ingresosCents)
         assertEquals(totals.gastosCents, rows.sumOf { it.totals.gastosCents ?: 0L })
@@ -167,9 +164,8 @@ class CuadernoTotalsTest {
                     row.landName,
                 )
             }
-        val general = rows.last()
-        assertEquals(CuadernoTotals(gastosCents = 8_000), general.totals)
-        assertNull(general.totals.ingresosCents, "a general row never counts money received")
+        assertEquals(CuadernoTotals(gastosCents = 5_000, ingresosCents = 5_000), rows[0].totals)
+        assertEquals(CuadernoTotals(gastosCents = 8_000, ingresosCents = 9_000), rows[1].totals)
         assertFalse(rows[2].hasRecords, "an active land with no apunte is still listed and empty")
         assertEquals(CuadernoTotals(), rows[2].totals)
         assertEquals(
@@ -181,7 +177,7 @@ class CuadernoTotalsTest {
     }
 
     @Test
-    fun a_general_only_campaign_lists_every_active_land_empty_and_the_general_row_last() {
+    fun a_campaign_of_one_shared_gasto_splits_it_between_its_lands_and_the_rows_add_up() {
         val snapshot = CuadernoSnapshot(
             campaigns = listOf(campaign),
             gastos = listOf(gasto("gasto-0", campaign.id, null, 9_000)),
@@ -191,26 +187,17 @@ class CuadernoTotalsTest {
         val rows = campaignBreakdown(snapshot, campaign.id, active, emptyList())
         val totals = campaignTotals(snapshot, campaign.id)
 
-        assertEquals(
-            listOf(BreakdownRowKind.LAND, BreakdownRowKind.LAND, BreakdownRowKind.GENERAL),
-            rows.map { it.kind },
-            "the general row closes the breakdown and an active land is still listed",
-        )
+        assertEquals(listOf(BreakdownRowKind.LAND, BreakdownRowKind.LAND), rows.map { it.kind })
         assertEquals(CuadernoTotals(gastosCents = 9_000), totals)
         assertNull(totals.ingresosCents, "no money received, so no estimate either")
         assertNull(totals.rentabilidadCents)
         assertEquals(totals.gastosCents, rows.sumOf { it.totals.gastosCents ?: 0L })
-        assertTrue(
-            rows.dropLast(1).all { row -> !row.hasRecords && row.totals == CuadernoTotals() },
-            "a land with only general apuntes keeps an empty row",
-        )
-        assertEquals(CuadernoTotals(gastosCents = 9_000), rows.last().totals)
-        assertNull(rows.last().totals.ingresosCents, "a general row never counts money received")
-        assertEquals(9_000, generalGastosCents(snapshot, campaign.id))
+        assertEquals(listOf(4_500L, 4_500L), rows.map { it.totals.gastosCents })
+        assertTrue(rows.all { it.totals.ingresosCents == null }, "a shared gasto never counts money received")
     }
 
     @Test
-    fun record_counts_span_every_campaign_and_leave_general_and_other_lands_out() {
+    fun record_counts_span_every_campaign_include_shared_records_and_leave_other_lands_out() {
         val snapshot = CuadernoSnapshot(
             campaigns = listOf(campaign, otherCampaign),
             gastos = listOf(
@@ -231,7 +218,7 @@ class CuadernoTotalsTest {
         )
 
         assertEquals(
-            LandRecordCounts(gastos = 2, entregas = 2, ingresos = 1),
+            LandRecordCounts(gastos = 3, entregas = 2, ingresos = 1, shared = 1),
             landRecordCounts(snapshot, "land-1"),
         )
         assertFalse(landRecordCounts(snapshot, "land-1").isEmpty)
@@ -255,7 +242,9 @@ class CuadernoTotalsTest {
         Gasto(
             id = id,
             campaignId = campaignId,
-            landId = landId,
+            // A `null` land is a gasto shared by land-1 and land-2.
+            shares = landId?.let { listOf(LandShare(it, amountCents)) } ?: sharedLandShares(amountCents),
+            split = SplitMode.EQUAL,
             date = CuadernoDate(2026, 4, 1),
             categoryId = "abonos",
             description = null,

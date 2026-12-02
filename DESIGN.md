@@ -470,7 +470,7 @@ decisions and the acceptance scenarios.
   Each chart has a real heading, every value stays readable as text without the bars, and the bars
   are decorative for screen readers. A side or category with no records is left out, and an empty
   chart shows the existing `Sin datos` wording; nothing ever reads `0 €`. Bars are drawn in Compose
-  with no chart library. General gastos count only on the all-lands detail, as today.
+  with no chart library. A land's charts count its shares of shared records; the all-lands detail counts each record once in full.
 - **Campaign comparison.** Below the shared campaña selector sits one outlined `Comparar con
   <label>` selector with `Hasta la misma fecha` (the default), `Campaña entera` and `No comparar`.
   `Hasta la misma fecha` is offered only while the viewed campaña is `En curso`; for any other
@@ -514,19 +514,26 @@ decisions and the acceptance scenarios.
   naming its land (`Aquí ves lo que has gastado y lo que has ingresado en El Llano.`), the same
   selector, then one card whose three lines read `Gastos` → `Ingresos` → `Rentabilidad estimada` as
   one sentence, the quiet line `Es una estimación: el dinero que has ingresado menos el que has
-  gastado.`, and the standing line that general gastos count only in the all-lands summary. An
+  gastado.`, and the standing line that a record of several lands counts here only this land's part. An
   absent side or figure reads `Sin datos`, never `0 €`, one `Info` callout names the missing side,
   and no kilos or litres figure appears. See the [resumen contract](docs/specs/land_profitability.md).
   On the Cuaderno tab, `Cuaderno de todos tus terrenos` carries the same shared selector and the three all-lands
   figures — `Gastos` → `Ingresos` → `Rentabilidad estimada` — with the estimate sentence and its own
   48 dp `Ver el desglose por terreno` `TextButton`; the card is never clickable, is not filtered by
   the land search, and is absent when the land store failed or no cuaderno exists. The detail opens
-  with the same selector and figures, then `Por terreno` and the note that general gastos count only
-  in the total of all: one row per active land in list order (or `Sin apuntes en esta campaña.`),
-  removed lands with records marked `Terreno quitado`, any unknown land id as `Otros terrenos`, and a
-  last `Gastos generales (sin terreno)` row; the rows plus that row always equal the all-lands
-  figures. Then `Gastos generales` lists its records and offers `Añadir un gasto general`, the same
-  gasto form with no land named, and an absent side reads `Sin datos`, never `0 €`. The
+  with the same selector and figures, then `Por terreno` and the note that what is shared between
+  lands is split among them and adds up to the total of all: one row per active land in list order (or `Sin apuntes en esta campaña.`),
+  removed lands with records marked `Terreno quitado` and any unknown land id as `Otros terrenos`; the
+  rows always equal the all-lands figures. Then `Gastos de varios terrenos` and `Dinero recibido de
+  varios terrenos` list the records of two or more lands, each with its total and an honest empty
+  line; the two add actions (`Añadir gasto`, `Añadir dinero recibido`) sit in the top bar's `⋮` menu,
+  and the Cuaderno all-lands section carries the same two 48 dp buttons beside `Ver el desglose por
+  terreno` (hidden with no active land). Both forms open with `¿A qué terrenos corresponde?`, a
+  48 dp checkbox per land (the land's own screen ticks that land; the all-lands entry ticks the lands
+  created by the record's date), `¿Cómo se reparte?` with `A partes iguales` or `Según el número de
+  olivos` once two lands are ticked, and one `Nombre: importe` preview line per land. A shared row
+  carries the `General` mark, the land's share as its amount and a line with the total and land
+  count. An absent side reads `Sin datos`, never `0 €`. The
   permanent-deletion confirmation states how many gastos, entregas and ingresos go with the land
   across every campaña, and ordinary removal says the records stay. See the
   [all-lands contract](docs/specs/all_lands_summary.md).

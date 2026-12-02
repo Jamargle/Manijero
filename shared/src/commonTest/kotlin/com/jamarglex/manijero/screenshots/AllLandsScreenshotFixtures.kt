@@ -14,7 +14,11 @@ import com.jamarglex.manijero.cuaderno.campaignBreakdown
 import com.jamarglex.manijero.cuaderno.campaignCategoryTotals
 import com.jamarglex.manijero.cuaderno.campaignComparison
 import com.jamarglex.manijero.cuaderno.campaignTotals
-import com.jamarglex.manijero.cuaderno.generalGastosCents
+import com.jamarglex.manijero.cuaderno.IngresoRowState
+import com.jamarglex.manijero.cuaderno.IngresosListState
+import com.jamarglex.manijero.cuaderno.LandShare
+import com.jamarglex.manijero.cuaderno.SplitMode
+import com.jamarglex.manijero.cuaderno.sharedLandShares
 import com.jamarglex.manijero.lands.Land
 
 /**
@@ -40,7 +44,8 @@ internal object AllLandsScreenshotFixtures {
     private val generalGasto = Gasto(
         id = "g-general",
         campaignId = campaign.id,
-        landId = null,
+        shares = sharedLandShares(90_000L),
+        split = SplitMode.EQUAL,
         date = CuadernoDate(2026, 5, 4),
         categoryId = "seguros",
         description = "Seguro del tractor",
@@ -83,7 +88,6 @@ internal object AllLandsScreenshotFixtures {
         totals = campaignTotals(snapshot, campaign.id),
         breakdown = campaignBreakdown(snapshot, campaign.id, listOf(llano, loma), listOf(removed)),
         categories = campaignCategoryTotals(snapshot, campaign.id),
-        generalCents = generalGastosCents(snapshot, campaign.id),
     )
 
     private val earlier = Campaña(
@@ -128,7 +132,8 @@ internal object AllLandsScreenshotFixtures {
     ): Gasto = Gasto(
         id = id,
         campaignId = earlier.id,
-        landId = landId,
+        shares = landId?.let { listOf(LandShare(it, amountCents)) } ?: sharedLandShares(amountCents),
+        split = SplitMode.EQUAL,
         date = date,
         categoryId = categoryId,
         description = null,
@@ -138,8 +143,8 @@ internal object AllLandsScreenshotFixtures {
     )
 
     /** The general section with its one stored general gasto. */
-    val general = GastosListState(
-        general = true,
+    val sharedGastos = GastosListState(
+        shared = true,
         today = today,
         campaigns = listOf(campaign),
         selected = CampaignChoice.Stored(campaign),
@@ -147,10 +152,31 @@ internal object AllLandsScreenshotFixtures {
         totalCents = generalGasto.totalCents,
     )
 
+    /** The shared money section with one amount received by both lands. */
+    private val sharedIngreso = Ingreso(
+        id = "i-shared",
+        campaignId = campaign.id,
+        shares = sharedLandShares(80_000L),
+        split = SplitMode.EQUAL,
+        date = CuadernoDate(2027, 1, 12),
+        categoryId = "venta_aceituna",
+        amountCents = 80_000L,
+    )
+
+    val sharedIngresos = IngresosListState(
+        shared = true,
+        today = today,
+        campaigns = listOf(campaign),
+        selected = CampaignChoice.Stored(campaign),
+        rows = listOf(IngresoRowState(sharedIngreso)),
+        ingresosCents = sharedIngreso.amountCents,
+    )
+
     private fun gasto(id: String, landId: String, amountCents: Long, categoryId: String): Gasto = Gasto(
         id = id,
         campaignId = campaign.id,
-        landId = landId,
+        shares = listOf(LandShare(landId, amountCents)),
+        split = SplitMode.EQUAL,
         date = CuadernoDate(2026, 4, 2),
         categoryId = categoryId,
         description = null,

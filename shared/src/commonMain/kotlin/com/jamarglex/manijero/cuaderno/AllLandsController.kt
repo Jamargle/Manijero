@@ -10,8 +10,7 @@ import com.jamarglex.manijero.lands.Land
  *
  * It reads the cuaderno once per entry, once per retry, once per campaña choice and once per
  * explicit [refresh], and writes nothing at all: the whole picture is read-only. The figures come
- * from [campaignTotals], the rows from [campaignBreakdown] and the general share from
- * [generalGastosCents], so no screen sums a record itself.
+ * from [campaignTotals] and the rows from [campaignBreakdown], so no screen sums a record itself.
  *
  * [activeLands] and [removedLands] are the land store's two lists, supplied by the caller when the
  * card or the detail opens; the breakdown always lists every active land and a removed land only
@@ -63,7 +62,7 @@ internal class AllLandsController(
     }
 
     /**
-     * Re-reads the store with the last land lists and campaña choice, so a general-gasto write made
+     * Re-reads the store with the last land lists and campaña choice, so a record written
      * elsewhere is reflected without the caller having to know which lands were loaded.
      */
     fun refresh() {
@@ -80,7 +79,6 @@ internal class AllLandsController(
                 totals = CuadernoTotals(),
                 breakdown = emptyList(),
                 categories = CategoryTotals(),
-                generalCents = null,
                 comparison = null,
             )
             return
@@ -97,7 +95,6 @@ internal class AllLandsController(
                 ?: emptyList(),
             categories = campaignId?.let { campaignCategoryTotals(snapshot, it) }
                 ?: CategoryTotals(),
-            generalCents = campaignId?.let { generalGastosCents(snapshot, it) },
             comparison = viewed?.let {
                 campaignComparison(snapshot, it, state.today, state.comparisonMode)
             },
@@ -113,8 +110,8 @@ internal class AllLandsController(
 
     /**
      * Keeps the campaña the caller named when it is still stored, and otherwise falls back to the
-     * one advised for today, exactly like the gasto list and the land summary. This screen records
-     * only general gastos, which the general form creates, so it never offers a campaña to create.
+     * one advised for today, exactly like the gasto list and the land summary. It never offers a
+     * campaña to create; the forms opened from here do.
      */
     private fun resolveSelected(
         selected: CampaignChoice?,

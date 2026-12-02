@@ -2,14 +2,16 @@ package com.jamarglex.manijero.cuaderno
 
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 
 /**
  * The cuaderno part of one portable backup file: every campaña, the custom categories, gastos,
  * entregas, and ingresos in their stored order.
  *
  * This is the **external** contract of the cuaderno, deliberately separate from the private
- * `cuaderno-store-v2` codec: the private store may change shape without breaking files people keep.
+ * `cuaderno-store-v3` codec: the private store may change shape without breaking files people keep.
  * It holds no chat history, request log, device identifier, or service data, and no derived figure —
  * every total is computed from these values again on each read.
  *
@@ -37,13 +39,13 @@ data class CuadernoBackup(
         )
 
     /**
-     * The ids of every land this section's records name, general gastos excluded. A restore uses it
+     * The ids of every land this section's records name. A restore uses it
      * so a land the file mentions only in a record still counts as mentioned.
      */
     fun landIds(): Set<String> = buildSet {
-        gastos.forEach { gasto -> gasto.landId?.takeIf { it.isNotBlank() }?.let(::add) }
+        gastos.forEach { gasto -> gasto.shares.forEach { add(it.landId) } }
         entregas.forEach { add(it.landId) }
-        ingresos.forEach { add(it.landId) }
+        ingresos.forEach { ingreso -> ingreso.shares.forEach { add(it.landId) } }
     }
 
     /**
@@ -86,28 +88,9 @@ data class CuadernoBackup(
         val gastos = mutableListOf<Gasto>()
         for (portable in this.gastos) {
             val gasto = runCatching {
-                Gasto(
-                    id = portable.id,
-                    campaignId = portable.campaignId,
-                    landId = portable.landId,
-                    date = requireNotNull(CuadernoDate.parse(portable.date)),
-                    categoryId = portable.categoryId,
-                    description = portable.description,
-                    amountCents = portable.amountCents,
-                    productLines = portable.productLines.map { line ->
-                        ProductLine(
-                            name = line.name,
-                            quantityMilli = line.quantityMilli,
-                            unit = line.unit,
-                            pricePerUnitCents = line.pricePerUnitCents,
-                        )
-                    },
-                    jornales = portable.jornales?.let { jornal ->
-                        Jornales(
-                            personDaysMilli = jornal.personDaysMilli,
-                            pricePerJornalCents = jornal.pricePerJornalCents,
-                        )
-                    },
+                portable.toGasto(
+                    shares = portable.shares.map { LandShare(it.landId, it.cents, it.trees) },
+                    split = SplitMode.valueOf(portable.split),
                 )
             }.getOrNull() ?: return null
             if (!ids.add(gasto.id)) return null
@@ -139,7 +122,8 @@ data class CuadernoBackup(
                 Ingreso(
                     id = portable.id,
                     campaignId = portable.campaignId,
-                    landId = portable.landId,
+                    shares = portable.shares.map { LandShare(it.landId, it.cents, it.trees) },
+                    split = SplitMode.valueOf(portable.split),
                     date = requireNotNull(CuadernoDate.parse(portable.date)),
                     categoryId = portable.categoryId,
                     amountCents = portable.amountCents,
@@ -172,31 +156,7 @@ data class CuadernoBackup(
                 )
             },
             categories = snapshot.categories.map { PortableCategory(it.id, it.name) },
-            gastos = snapshot.gastos.map { gasto ->
-                PortableGasto(
-                    id = gasto.id,
-                    campaignId = gasto.campaignId,
-                    landId = gasto.landId,
-                    date = gasto.date.toIsoString(),
-                    categoryId = gasto.categoryId,
-                    description = gasto.description,
-                    amountCents = gasto.amountCents,
-                    productLines = gasto.productLines.map { line ->
-                        PortableProductLine(
-                            name = line.name,
-                            quantityMilli = line.quantityMilli,
-                            unit = line.unit,
-                            pricePerUnitCents = line.pricePerUnitCents,
-                        )
-                    },
-                    jornales = gasto.jornales?.let { jornal ->
-                        PortableJornales(
-                            personDaysMilli = jornal.personDaysMilli,
-                            pricePerJornalCents = jornal.pricePerJornalCents,
-                        )
-                    },
-                )
-            },
+            gastos = snapshot.gastos.map { it.toPortable() },
             entregas = snapshot.entregas.map { entrega ->
                 PortableEntrega(
                     id = entrega.id,
@@ -212,7 +172,8 @@ data class CuadernoBackup(
                 PortableIngreso(
                     id = ingreso.id,
                     campaignId = ingreso.campaignId,
-                    landId = ingreso.landId,
+                    shares = ingreso.shares.map { PortableShare(it.landId, it.cents, it.trees) },
+                    split = ingreso.split.name,
                     date = ingreso.date.toIsoString(),
                     categoryId = ingreso.categoryId,
                     amountCents = ingreso.amountCents,
@@ -262,12 +223,21 @@ data class PortableCategory(
     val name: String,
 )
 
-/** One expenditure in the portable file; [landId] absent means a general gasto. */
+/** One land's stored part of a portable record. [trees] is present only for a split by trees. */
+@Serializable
+data class PortableShare(
+    val landId: String,
+    val cents: Long,
+    val trees: Int? = null,
+)
+
+/** One expenditure in the portable file: the lands it applies to, each with its stored part. */
 @Serializable
 data class PortableGasto(
     val id: String,
     val campaignId: String,
-    val landId: String? = null,
+    val shares: List<PortableShare>,
+    val split: String,
     val date: String,
     val categoryId: String,
     val description: String? = null,
@@ -304,9 +274,46 @@ data class PortableEntrega(
     val origin: String,
 )
 
-/** One amount of money received in the portable file. */
+/** One amount of money received in the portable file, for one or several lands. */
 @Serializable
 data class PortableIngreso(
+    val id: String,
+    val campaignId: String,
+    val shares: List<PortableShare>,
+    val split: String,
+    val date: String,
+    val amountCents: Long,
+    val categoryId: String = DEFAULT_INGRESO_CATEGORY_ID,
+)
+
+/** The shape of a portable cuaderno section, one per file version. */
+internal enum class CuadernoBackupShape {
+    /** `version: 2`: a `landId` per gasto and ingreso (absent for a general gasto), no ingreso category. */
+    NO_INGRESO_CATEGORY,
+
+    /** `version: 3`: a `landId` per gasto and ingreso, an ingreso category on every ingreso. */
+    ONE_LAND,
+
+    /** `version: 4`: `shares` and `split` per gasto and ingreso. */
+    SHARES,
+}
+
+/** A `version: 2` or `3` gasto, read only so it can be handed on in the current shape. */
+@Serializable
+private data class LegacyPortableGasto(
+    val id: String,
+    val campaignId: String,
+    val landId: String? = null,
+    val date: String,
+    val categoryId: String,
+    val description: String? = null,
+    val amountCents: Long? = null,
+    val productLines: List<PortableProductLine> = emptyList(),
+    val jornales: PortableJornales? = null,
+)
+
+@Serializable
+private data class LegacyPortableIngreso(
     val id: String,
     val campaignId: String,
     val landId: String,
@@ -315,13 +322,23 @@ data class PortableIngreso(
     val categoryId: String = DEFAULT_INGRESO_CATEGORY_ID,
 )
 
+@Serializable
+private data class LegacyCuadernoBackup(
+    val campaigns: List<PortableCampaign> = emptyList(),
+    val categories: List<PortableCategory> = emptyList(),
+    val gastos: List<LegacyPortableGasto> = emptyList(),
+    val entregas: List<PortableEntrega> = emptyList(),
+    val ingresos: List<LegacyPortableIngreso> = emptyList(),
+)
+
 /**
  * The strict reader of the portable cuaderno section.
  *
  * A file this reader accepts holds no unknown key, no missing required key, no wrong value type, and
  * nothing this device could not store; anything else is `null`, never a partly read aggregate. Only
  * the section's own bytes are read here, so the land file stays the one envelope and this seam never
- * inspects a land.
+ * inspects a land: the older shapes are migrated with the [ShareLand]s the file's own land lists
+ * give, and what is returned is always the current shape, so nothing downstream sees an old record.
  */
 internal object CuadernoBackupFormat {
     private val sectionKeys = setOf("campaigns", "categories", "gastos", "entregas", "ingresos")
@@ -334,24 +351,127 @@ internal object CuadernoBackupFormat {
     }
 
     /**
-     * The portable cuaderno [element] holds, or `null` when it is not exactly one: an unknown key, a
-     * missing one of the five lists, or any wrong value type refuses the whole section.
+     * The portable cuaderno [element] holds, in the current shape, or `null` when it is not exactly
+     * one of [shape]: an unknown key, a missing one of the five lists, a record in another shape, or
+     * any wrong value type refuses the whole section. An older shape is migrated with [lands]: a
+     * general gasto is split equally over the lands [migrateGeneralShares] picks, and dropped only
+     * when the file has no land at all.
      */
-    fun fromJson(element: JsonElement, withIngresoCategory: Boolean = true): CuadernoBackup? {
-        val root = element as? kotlinx.serialization.json.JsonObject ?: return null
+    fun fromJson(element: JsonElement, shape: CuadernoBackupShape, lands: List<ShareLand>): CuadernoBackup? {
+        val root = element as? JsonObject ?: return null
         if (root.keys != sectionKeys) return null
-        // `version: 3` writes the category on every ingreso; `version: 2` never had the key, so one
-        // that appears (or goes missing) is a file of neither shape.
-        val ingresos = root["ingresos"] as? kotlinx.serialization.json.JsonArray ?: return null
-        val allCarry = ingresos.all { (it as? kotlinx.serialization.json.JsonObject)?.containsKey("categoryId") == true }
-        val noneCarry = ingresos.none { (it as? kotlinx.serialization.json.JsonObject)?.containsKey("categoryId") == true }
-        if (withIngresoCategory && !allCarry) return null
-        if (!withIngresoCategory && !noneCarry) return null
-        return runCatching {
-            strictJson.decodeFromJsonElement(CuadernoBackup.serializer(), element)
-        }.getOrNull()
+        val ingresos = root["ingresos"] as? JsonArray ?: return null
+        val gastos = root["gastos"] as? JsonArray ?: return null
+        // `version: 2` never had the ingreso category; later versions write it on every ingreso, so a
+        // file that mixes the two is of neither shape.
+        val allCarry = ingresos.all { (it as? JsonObject)?.containsKey("categoryId") == true }
+        val noneCarry = ingresos.none { (it as? JsonObject)?.containsKey("categoryId") == true }
+        if (shape == CuadernoBackupShape.NO_INGRESO_CATEGORY && !noneCarry) return null
+        if (shape != CuadernoBackupShape.NO_INGRESO_CATEGORY && !allCarry) return null
+        // Shares and split are all-or-nothing across both lists: a file mixing the old and the new
+        // record shape is damaged.
+        val records = (gastos + ingresos).map { it as? JsonObject ?: return null }
+        val withShares = records.count { it.containsKey("shares") || it.containsKey("split") }
+        val withLand = records.count { it.containsKey("landId") }
+        if (shape == CuadernoBackupShape.SHARES) {
+            if (withShares != records.size || withLand != 0) return null
+            return runCatching {
+                strictJson.decodeFromJsonElement(CuadernoBackup.serializer(), element)
+            }.getOrNull()
+        }
+        if (withShares != 0) return null
+        val legacy = runCatching {
+            strictJson.decodeFromJsonElement(LegacyCuadernoBackup.serializer(), element)
+        }.getOrNull() ?: return null
+        return migrate(legacy, lands)
+    }
+
+    private fun migrate(legacy: LegacyCuadernoBackup, lands: List<ShareLand>): CuadernoBackup? {
+        val gastos = mutableListOf<PortableGasto>()
+        for (old in legacy.gastos) {
+            // The one-land constructor computes the total, so an out-of-range part refuses the file.
+            val single = runCatching {
+                Gasto(
+                    id = old.id,
+                    campaignId = old.campaignId,
+                    landId = old.landId ?: "general",
+                    date = requireNotNull(CuadernoDate.parse(old.date)),
+                    categoryId = old.categoryId,
+                    description = old.description,
+                    amountCents = old.amountCents,
+                    productLines = old.productLines.map { it.toProductLine() },
+                    jornales = old.jornales?.toJornales(),
+                )
+            }.getOrNull() ?: return null
+            val shares = if (old.landId == null) {
+                migrateGeneralShares(single.totalCents, single.date, lands) ?: continue
+            } else {
+                single.shares
+            }
+            gastos += single.copy(shares = shares).toPortable()
+        }
+        val ingresos = legacy.ingresos.map { old ->
+            PortableIngreso(
+                id = old.id,
+                campaignId = old.campaignId,
+                shares = listOf(PortableShare(old.landId, old.amountCents)),
+                split = SplitMode.EQUAL.name,
+                date = old.date,
+                amountCents = old.amountCents,
+                categoryId = old.categoryId,
+            )
+        }
+        return CuadernoBackup(legacy.campaigns, legacy.categories, gastos, legacy.entregas, ingresos)
     }
 }
+
+/** The stored gasto this portable one holds, with [shares] already computed. */
+private fun PortableGasto.toGasto(shares: List<LandShare>, split: SplitMode): Gasto = Gasto(
+    id = id,
+    campaignId = campaignId,
+    shares = shares,
+    split = split,
+    date = requireNotNull(CuadernoDate.parse(date)),
+    categoryId = categoryId,
+    description = description,
+    amountCents = amountCents,
+    productLines = productLines.map { it.toProductLine() },
+    jornales = jornales?.toJornales(),
+)
+
+private fun PortableProductLine.toProductLine(): ProductLine = ProductLine(
+    name = name,
+    quantityMilli = quantityMilli,
+    unit = unit,
+    pricePerUnitCents = pricePerUnitCents,
+)
+
+private fun PortableJornales.toJornales(): Jornales = Jornales(personDaysMilli, pricePerJornalCents)
+
+private fun Gasto.toPortable(): PortableGasto = PortableGasto(
+    id = id,
+    campaignId = campaignId,
+    shares = shares.map { PortableShare(it.landId, it.cents, it.trees) },
+    split = split.name,
+    date = date.toIsoString(),
+    categoryId = categoryId,
+    description = description,
+    amountCents = amountCents,
+    productLines = productLines.map { line ->
+        PortableProductLine(
+            name = line.name,
+            quantityMilli = line.quantityMilli,
+            unit = line.unit,
+            pricePerUnitCents = line.pricePerUnitCents,
+        )
+    },
+    jornales = jornales?.let { jornal ->
+        PortableJornales(
+            personDaysMilli = jornal.personDaysMilli,
+            pricePerJornalCents = jornal.pricePerJornalCents,
+        )
+    },
+)
 
 private fun overlaps(first: Campaña, second: Campaña): Boolean =
     first.start <= second.end && second.start <= first.end

@@ -2,6 +2,8 @@ package com.jamarglex.manijero.lands
 
 import com.jamarglex.manijero.cuaderno.CuadernoBackup
 import com.jamarglex.manijero.cuaderno.CuadernoBackupFormat
+import com.jamarglex.manijero.cuaderno.CuadernoBackupShape
+import com.jamarglex.manijero.cuaderno.toShareLands
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -60,12 +62,12 @@ sealed interface LandBackupDecodeResult {
  * the lands **and** the whole cuaderno.
  *
  * This is the **external** contract, deliberately separate from the private `land-store-v2` and
- * `cuaderno-store-v2` codecs: the private stores may change shape without breaking files people keep.
+ * `cuaderno-store-v3` codecs: the private stores may change shape without breaking files people keep.
  *
  * ```json
  * {
  *   "format": "manijero-land-backup",
- *   "version": 3,
+ *   "version": 4,
  *   "checksum": "fnv1a64:<hex over lands>",
  *   "lands": { "active": [ … ], "removed": [ … ] },
  *   "cuaderno": { "campaigns": [ … ], "categories": [ … ], "gastos": [ … ], … },
@@ -90,8 +92,11 @@ sealed interface LandBackupDecodeResult {
 object LandBackupFormat {
     const val FORMAT: String = "manijero-land-backup"
 
-    /** The version this app writes, holding both the lands and the cuaderno. */
-    const val VERSION: Int = 3
+    /** The version this app writes: lands and a cuaderno whose gastos and ingresos carry shares. */
+    const val VERSION: Int = 4
+
+    /** The version whose gastos and ingresos name one `landId` each (a general gasto has none); still read. */
+    const val ONE_LAND_VERSION: Int = 3
 
     /** The version that held lands and a cuaderno whose ingresos carry no category; still read. */
     const val NO_INGRESO_CATEGORY_VERSION: Int = 2
@@ -173,13 +178,20 @@ object LandBackupFormat {
         }
         val version = (header["version"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
             ?: return invalid(LandBackupProblem.DAMAGED)
-        if (version != VERSION && version != NO_INGRESO_CATEGORY_VERSION && version != LANDS_ONLY_VERSION) {
+        if (version !in setOf(VERSION, ONE_LAND_VERSION, NO_INGRESO_CATEGORY_VERSION, LANDS_ONLY_VERSION)) {
             return invalid(LandBackupProblem.UNSUPPORTED_VERSION)
         }
         return if (version == LANDS_ONLY_VERSION) {
             decodeLandsOnly(element)
         } else {
-            decodeBoth(element, withIngresoCategory = version == VERSION)
+            decodeBoth(
+                element,
+                when (version) {
+                    VERSION -> CuadernoBackupShape.SHARES
+                    ONE_LAND_VERSION -> CuadernoBackupShape.ONE_LAND
+                    else -> CuadernoBackupShape.NO_INGRESO_CATEGORY
+                },
+            )
         }
     }
 
@@ -194,7 +206,7 @@ object LandBackupFormat {
         return LandBackupDecodeResult.Valid(snapshot, cuaderno = null)
     }
 
-    private fun decodeBoth(element: JsonElement, withIngresoCategory: Boolean): LandBackupDecodeResult {
+    private fun decodeBoth(element: JsonElement, shape: CuadernoBackupShape): LandBackupDecodeResult {
         val file = runCatching {
             strictJson.decodeFromJsonElement(PortableLandBackupFile.serializer(), element)
         }.getOrNull() ?: return invalid(LandBackupProblem.DAMAGED)
@@ -206,11 +218,14 @@ object LandBackupFormat {
         if (cuadernoChecksum != cuadernoChecksumOf(cuadernoElement)) {
             return invalid(LandBackupProblem.DAMAGED)
         }
-        val cuaderno = CuadernoBackupFormat.fromJson(cuadernoElement, withIngresoCategory)
-            ?: return invalid(LandBackupProblem.INVALID_CONTENT)
-        if (cuaderno.toSnapshotOrNull() == null) return invalid(LandBackupProblem.INVALID_CONTENT)
         val snapshot = file.lands.toSnapshotOrNull() ?: return invalid(LandBackupProblem.INVALID_CONTENT)
         if (!hasUniqueIds(snapshot)) return invalid(LandBackupProblem.INVALID_CONTENT)
+        // The file's own lands migrate an older cuaderno, so the section is read after them.
+        val fileLands = snapshot.active.toShareLands(active = true) +
+            snapshot.removed.map { it.land }.toShareLands(active = false)
+        val cuaderno = CuadernoBackupFormat.fromJson(cuadernoElement, shape, fileLands)
+            ?: return invalid(LandBackupProblem.INVALID_CONTENT)
+        if (cuaderno.toSnapshotOrNull() == null) return invalid(LandBackupProblem.INVALID_CONTENT)
         return LandBackupDecodeResult.Valid(snapshot, cuaderno)
     }
 

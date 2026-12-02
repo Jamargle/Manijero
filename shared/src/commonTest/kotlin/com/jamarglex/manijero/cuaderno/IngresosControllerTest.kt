@@ -24,6 +24,7 @@ class IngresosControllerTest {
         onSaved: () -> Unit = {},
     ): IngresosController = IngresosController(
         repository = repository,
+        landsProvider = { testLands() },
         clock = { today },
         scope = this,
         onSaved = onSaved,
@@ -75,7 +76,7 @@ class IngresosControllerTest {
 
         assertEquals(
             listOf(CuadernoDate(2027, 2, 3), CuadernoDate(2027, 1, 20)),
-            controller.listState.rows.map { it.date },
+            controller.listState.rows.map { it.ingreso.date },
         )
         assertEquals(170_000L, controller.listState.ingresosCents)
         assertEquals(IngresosApiState.READY, controller.listState.apiState)

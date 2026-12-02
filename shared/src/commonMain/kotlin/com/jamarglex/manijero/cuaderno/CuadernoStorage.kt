@@ -10,7 +10,7 @@ package com.jamarglex.manijero.cuaderno
 const val MAX_AUTOMATIC_CUADERNO_SNAPSHOTS: Int = 3
 
 /**
- * The primary cuaderno aggregate: one encoded `cuaderno-store-v2` value.
+ * The primary cuaderno aggregate: one encoded `cuaderno-store-v3` value.
  *
  * Implementations are local storage only. A write that the device refuses must throw instead of
  * returning, so no caller can report a save that did not happen.
@@ -75,12 +75,12 @@ class CuadernoStoreUnreadableException :
     Exception("The local cuaderno store and its automatic copies are unreadable")
 
 /**
- * One automatic copy: integrity metadata plus one complete `cuaderno-store-v2` aggregate.
+ * One automatic copy: integrity metadata plus one complete `cuaderno-store-v3` aggregate (or an older one a read migrates).
  *
  * ```text
  * manijero-cuaderno-snapshot-1
  * checksum=<FNV-1a 64 of everything after this line>
- * cuaderno-store-v2
+ * cuaderno-store-v3
  * campaigns
  * …
  * ```
@@ -101,8 +101,14 @@ internal object CuadernoSnapshotFormat {
         append(store)
     }
 
-    /** The fully valid aggregate this copy holds, or `null` when the copy is damaged anywhere. */
-    fun unwrap(value: String?): CuadernoSnapshot? {
+    /**
+     * The fully valid aggregate this copy holds, or `null` when the copy is damaged anywhere. A copy
+     * in an older version is migrated with [migrationLands], whose failure is not caught here.
+     */
+    fun unwrap(
+        value: String?,
+        migrationLands: () -> List<ShareLand> = { emptyList() },
+    ): CuadernoSnapshot? {
         if (value.isNullOrEmpty()) return null
         val lines = value.lineSequence().toList()
         if (lines.size < 3) return null
@@ -111,7 +117,7 @@ internal object CuadernoSnapshotFormat {
         if (!declared.startsWith(CHECKSUM_PREFIX)) return null
         val store = lines.drop(2).joinToString("\n")
         if (declared.removePrefix(CHECKSUM_PREFIX) != checksum(store)) return null
-        return CuadernoStoreFormat.decode(store, requireEveryRecord = true)
+        return CuadernoStoreFormat.decode(store, requireEveryRecord = true, migrationLands = migrationLands)
     }
 
     private fun checksum(value: String): String = fnv1a64Hex(value)

@@ -19,7 +19,7 @@ class IngresosStateTest {
     }
 
     private fun form(): IngresoFormState = IngresoFormState.newFor(
-        landId = "land-1",
+        picker = singleLandPicker(),
         landName = "El Llano",
         today = today,
         campaigns = listOf(campaign()),
@@ -106,7 +106,7 @@ class IngresosStateTest {
         val draft = filled(amount = "500,50").toDraft("c-9")
 
         assertEquals("c-9", draft.campaignId)
-        assertEquals("land-1", draft.landId)
+        assertEquals(listOf("land-1"), draft.lands.map { it.landId })
         assertEquals(CuadernoDate(2027, 1, 20), draft.date)
         assertEquals("500,50", draft.amount)
         assertEquals(
@@ -134,6 +134,7 @@ class IngresosStateTest {
 
         val state = IngresoFormState.fromIngreso(
             ingreso = ingreso,
+            picker = singleLandPicker(),
             landName = "El Llano",
             today = today,
             campaigns = listOf(campaign()),

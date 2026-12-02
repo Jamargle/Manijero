@@ -9,6 +9,7 @@ import com.jamarglex.manijero.cuaderno.CuadernoStoreFormat
 import com.jamarglex.manijero.cuaderno.PortableCampaign
 import com.jamarglex.manijero.cuaderno.PortableCategory
 import com.jamarglex.manijero.cuaderno.PortableGasto
+import com.jamarglex.manijero.cuaderno.PortableShare
 import com.jamarglex.manijero.cuaderno.PortableIngreso
 import com.jamarglex.manijero.cuaderno.campaignId
 import com.jamarglex.manijero.cuaderno.entregaDraft
@@ -83,7 +84,7 @@ class LandBackupRestoreTest {
     }
 
     @Test
-    fun `an export with a cuaderno writes version 3 with both stores`() = runTest {
+    fun `an export with a cuaderno writes version 4 with both stores`() = runTest {
         val repository = LandRepository(RecordingStore(), idGenerator = ids())
         repository.create(LandDraft("Los Olivos", "El Llano"), 1)
         val cuadernoStorage = MemoryCuadernoStorage()
@@ -102,7 +103,7 @@ class LandBackupRestoreTest {
         assertEquals(LandBackupNotice.EXPORTED, controller.state.notice)
         assertEquals("manijero-copia.json", files.savedName)
         val text = assertNotNull(files.saved)
-        assertEquals(3, Json.parseToJsonElement(text).jsonObject.getValue("version").jsonPrimitive.int)
+        assertEquals(4, Json.parseToJsonElement(text).jsonObject.getValue("version").jsonPrimitive.int)
         val valid = assertIs<LandBackupDecodeResult.Valid>(LandBackupFormat.decode(text))
         assertEquals(repository.snapshot(), valid.snapshot)
         assertEquals(CuadernoBackup.of(cuaderno.snapshot()), valid.cuaderno)
@@ -359,7 +360,7 @@ class LandBackupRestoreTest {
         advanceUntilIdle()
 
         assertEquals(LandBackupNotice.RESTORED, controller.state.notice)
-        assertTrue(cuaderno.snapshot().ingresos.any { it.landId == deleted.id }, "the file's record is visible")
+        assertTrue(cuaderno.snapshot().ingresos.any { it.landIds == listOf(deleted.id) }, "the file's record is visible")
         assertTrue(lands.list().none { it.id == deleted.id }, "the land itself stays purged in the land store")
         assertNull(cuadernoStorage.purgeMarker, "the restored id is no longer hidden")
     }
@@ -574,13 +575,14 @@ private fun fileCuaderno(landId: String = "b-1") = CuadernoBackup(
         PortableGasto(
             id = "gasto-file",
             campaignId = "campaign-file",
-            landId = landId,
+            shares = listOf(PortableShare(landId, 12_000)),
+            split = "EQUAL",
             date = "2025-04-02",
             categoryId = "cat-file",
             amountCents = 12_000,
         ),
     ),
-    ingresos = listOf(PortableIngreso("ingreso-file", "campaign-file", landId, "2026-01-20", 50_000)),
+    ingresos = listOf(PortableIngreso("ingreso-file", "campaign-file", listOf(PortableShare(landId, 50_000)), "EQUAL", "2026-01-20", 50_000)),
 )
 
 private fun backupLand(id: String, name: String) = Land(

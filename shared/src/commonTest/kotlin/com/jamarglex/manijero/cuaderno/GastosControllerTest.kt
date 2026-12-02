@@ -28,6 +28,7 @@ class GastosControllerTest {
         repository = repository,
         clock = { today },
         scope = this,
+        landsProvider = { testLands() },
         onSaved = onSaved,
         onChanged = onChanged,
     )
@@ -103,19 +104,6 @@ class GastosControllerTest {
     }
 
     @Test
-    fun the_general_gastos_list_follows_the_same_date_order() = runTest {
-        val repository = testCuadernoRepository(MemoryCuadernoStorage())
-        repository.createCampaign(campaignDraft("2026/2027"))
-        val campaignId = repository.campaignId()
-        listOf("1,00", "2,00").forEach { repository.createGasto(gastoDraft(campaignId, landId = null, amount = it)) }
-        val controller = controller(repository)
-
-        controller.openGeneral()
-
-        assertEquals(listOf(200L, 100L), controller.listState.rows.map { it.gasto.totalCents })
-    }
-
-    @Test
     fun selectingAnotherCampaignRerendersThatCampaignWithoutWriting() = runTest {
         val storage = MemoryCuadernoStorage()
         val repository = testCuadernoRepository(storage)
@@ -182,7 +170,7 @@ class GastosControllerTest {
         assertEquals(25_050L, stored.amountCents)
         assertEquals(CuadernoDate(2026, 4, 2), stored.date)
         assertEquals(campaignId, stored.campaignId)
-        assertEquals("land-1", stored.landId)
+        assertEquals("land-1", stored.onlyLandId)
         assertEquals(GastosNotice.SAVED, controller.listState.notice)
         assertEquals(1, saved)
         assertNull(controller.formState)
@@ -574,138 +562,6 @@ class GastosControllerTest {
         assertEquals(1, controller.listState.rows.size)
     }
 
-    @Test
-    fun the_general_list_shows_only_gastos_with_no_land() = runTest {
-        val storage = MemoryCuadernoStorage()
-        val repository = testCuadernoRepository(storage)
-        repository.createCampaign(campaignDraft("2026/2027"))
-        val campaignId = repository.campaignId()
-        repository.createGasto(gastoDraft(campaignId, landId = "land-1", amount = "10,00"))
-        repository.createGasto(gastoDraft(campaignId, landId = null, amount = "30,00"))
-        val writes = storage.primaryWrites
-        val controller = controller(repository)
-
-        controller.openGeneral()
-
-        assertTrue(controller.listState.general)
-        assertNull(controller.listState.landId)
-        assertNull(controller.listState.landName)
-        assertEquals(listOf(3_000L), controller.listState.rows.map { it.gasto.totalCents })
-        assertEquals(3_000L, controller.listState.totalCents)
-        assertEquals(writes, storage.primaryWrites, "opening reads only")
-
-        controller.open("land-1", "El Llano")
-
-        assertFalse(controller.listState.general)
-        assertEquals(listOf(1_000L), controller.listState.rows.map { it.gasto.totalCents })
-    }
-
-    @Test
-    fun a_general_gasto_saved_from_the_general_list_keeps_no_land_and_never_reaches_a_land_list() = runTest {
-        val repository = testCuadernoRepository(MemoryCuadernoStorage())
-        repository.createCampaign(campaignDraft("2026/2027"))
-        val campaignId = repository.campaignId()
-        var changed = 0
-        val controller = controller(repository, onChanged = { changed++ })
-
-        controller.openGeneral()
-        controller.onAction(GastosAction.StartAdd)
-        assertEquals(null, form(controller).landId)
-        assertEquals(null, form(controller).landName)
-        controller.onFormAction(GastoFormAction.DayChanged("2"))
-        controller.onFormAction(GastoFormAction.MonthChanged("4"))
-        controller.onFormAction(GastoFormAction.YearChanged("2026"))
-        controller.onFormAction(
-            GastoFormAction.CategorySelected(
-                GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
-            ),
-        )
-        controller.onFormAction(GastoFormAction.AmountChanged("250,50"))
-        controller.onFormAction(GastoFormAction.Save)
-        advanceUntilIdle()
-
-        val stored = repository.snapshot().gastos.single()
-        assertNull(stored.landId)
-        assertEquals(campaignId, stored.campaignId)
-        assertEquals(25_050L, stored.amountCents)
-        assertEquals(GastosNotice.SAVED, controller.listState.notice)
-        assertEquals(listOf(25_050L), controller.listState.rows.map { it.gasto.totalCents })
-        assertEquals(1, changed, "every confirmed write refreshes the all-lands overview")
-
-        controller.open("land-1", "El Llano")
-        advanceUntilIdle()
-
-        assertTrue(controller.listState.rows.isEmpty(), "a general gasto belongs to no land")
-        assertNull(controller.listState.totalCents)
-    }
-
-    @Test
-    fun a_land_gasto_is_invisible_in_the_general_list_and_neither_list_opens_the_other() = runTest {
-        val repository = testCuadernoRepository(MemoryCuadernoStorage())
-        repository.createCampaign(campaignDraft("2026/2027"))
-        val campaignId = repository.campaignId()
-        repository.createGasto(gastoDraft(campaignId, landId = "land-1", amount = "10,00"))
-        repository.createGasto(gastoDraft(campaignId, landId = null, amount = "30,00"))
-        val snapshot = repository.snapshot()
-        val landGasto = snapshot.gastos.first { it.landId == "land-1" }
-        val generalGasto = snapshot.gastos.first { it.landId == null }
-        val controller = controller(repository)
-
-        controller.openGeneral()
-        controller.onAction(GastosAction.StartEdit(landGasto.id))
-
-        assertNull(controller.formState, "a general list never opens a land's gasto")
-        assertEquals(listOf(generalGasto.id), controller.listState.rows.map { it.gasto.id })
-
-        controller.open("land-1", "El Llano")
-        controller.onAction(GastosAction.StartEdit(generalGasto.id))
-
-        assertNull(controller.formState, "a land list never opens a general gasto")
-        assertEquals(listOf(landGasto.id), controller.listState.rows.map { it.gasto.id })
-    }
-
-    @Test
-    fun editing_a_general_gasto_keeps_it_general() = runTest {
-        val repository = testCuadernoRepository(MemoryCuadernoStorage())
-        repository.createCampaign(campaignDraft("2026/2027"))
-        repository.createGasto(gastoDraft(repository.campaignId(), landId = null, amount = "30,00"))
-        val edited = repository.snapshot().gastos.single()
-        var changed = 0
-        val controller = controller(repository, onChanged = { changed++ })
-
-        controller.openGeneral()
-        controller.onAction(GastosAction.StartEdit(edited.id))
-        assertEquals(null, form(controller).landId)
-        controller.onFormAction(GastoFormAction.AmountChanged("45,00"))
-        controller.onFormAction(GastoFormAction.Save)
-        advanceUntilIdle()
-
-        val stored = repository.snapshot().gastos.single()
-        assertEquals(edited.id, stored.id)
-        assertNull(stored.landId)
-        assertEquals(4_500L, stored.amountCents)
-        assertEquals(GastosNotice.CHANGED, controller.listState.notice)
-        assertEquals(1, changed)
-    }
-
-    @Test
-    fun opening_the_general_list_uses_the_campaign_the_caller_was_viewing() = runTest {
-        val repository = testCuadernoRepository(MemoryCuadernoStorage())
-        repository.createCampaign(campaignDraft("2026/2027"))
-        val current = repository.campaignId()
-        repository.createCampaign(campaignDraft("2025/2026"))
-        val previous = repository.campaignId("2025/2026")
-        repository.createGasto(gastoDraft(current, landId = null, amount = "30,00"))
-        repository.createGasto(gastoDraft(previous, landId = null, amount = "10,00"))
-        val previousCampaign = repository.snapshot().campaigns.first { it.id == previous }
-        val controller = controller(repository)
-
-        controller.openGeneral(CampaignChoice.Stored(previousCampaign))
-
-        assertEquals(CampaignChoice.Stored(previousCampaign), controller.listState.selected)
-        assertEquals("2025/2026", controller.listState.campaignLabel)
-        assertEquals(listOf(1_000L), controller.listState.rows.map { it.gasto.totalCents })
-    }
 }
 
 /**

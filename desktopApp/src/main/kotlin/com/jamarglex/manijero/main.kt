@@ -68,7 +68,11 @@ private fun runApp(environment: DesktopEnvironment) = application {
         LandRepository(FileLandStorage(landStorePath(environment.dataFolder)))
     }
     val cuadernoRepository = remember {
-        CuadernoRepository(FileCuadernoStorage(cuadernoStorePath(environment.dataFolder)))
+        // An older cuaderno store is migrated with the land store's lands, read only when needed.
+        CuadernoRepository(
+            storage = FileCuadernoStorage(cuadernoStorePath(environment.dataFolder)),
+            landsForMigration = { landRepository.snapshot() },
+        )
     }
     // The computer's local day, used only by the `Campañas` dates.
     val cuadernoClock = remember { DesktopCuadernoClock() }

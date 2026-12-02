@@ -5,6 +5,12 @@ import com.jamarglex.manijero.cuaderno.CampaignChoice
 import com.jamarglex.manijero.cuaderno.Campaña
 import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.Gasto
+import com.jamarglex.manijero.cuaderno.IngresoFormState
+import com.jamarglex.manijero.cuaderno.LandShare
+import com.jamarglex.manijero.cuaderno.SplitMode
+import com.jamarglex.manijero.cuaderno.LandPickerState
+import com.jamarglex.manijero.cuaderno.PickerLand
+import com.jamarglex.manijero.cuaderno.singleLandPicker
 import com.jamarglex.manijero.cuaderno.GastoCategory
 import com.jamarglex.manijero.cuaderno.GastoCategoryChoice
 import com.jamarglex.manijero.cuaderno.GastoFormState
@@ -87,7 +93,7 @@ internal object GastosScreenshotFixtures {
     }
 
     val form: GastoFormState = GastoFormState.newFor(
-        landId = "land-1",
+        picker = singleLandPicker(),
         landName = "El Llano",
         today = today,
         campaigns = listOf(campaign),
@@ -101,4 +107,77 @@ internal object GastosScreenshotFixtures {
         description = "Aceite para el tractor",
         amount = "250,50",
     )
+
+    private val twoLands = listOf(
+        PickerLand("land-1", "El Llano", 100, null),
+        PickerLand("land-2", "La Loma", 300, null),
+    )
+
+    /** The gasto form opened from the all-lands entry: both lands ticked, split by trees, preview on. */
+    val sharedForm: GastoFormState = GastoFormState.newFor(
+        picker = LandPickerState.forLand(twoLands, "land-1").toggle("land-2").withSplit(SplitMode.TREES),
+        landName = null,
+        today = today,
+        campaigns = listOf(campaign),
+        categories = emptyList(),
+        selected = CampaignChoice.Stored(campaign),
+    ).copy(
+        day = "2",
+        month = "4",
+        year = "2026",
+        category = GastoCategoryChoice.BuiltIn(BUILT_IN_GASTO_CATEGORIES[0]),
+        amount = "100,00",
+    )
+
+    /** The dinero recibido form with a missing-trees refusal showing for `La Loma`. */
+    val sharedIngresoForm: IngresoFormState = IngresoFormState.newFor(
+        picker = LandPickerState.forLand(
+            listOf(PickerLand("land-1", "El Llano", 100, null), PickerLand("land-2", "La Loma", null, null)),
+            "land-1",
+        ).toggle("land-2").withSplit(SplitMode.TREES),
+        landName = null,
+        today = today,
+        campaigns = listOf(campaign),
+        selected = CampaignChoice.Stored(campaign),
+    ).copy(day = "20", month = "1", year = "2027", amount = "500,00", showProblems = true)
+
+    /** One land's list with an ordinary gasto and a shared one, which shows the land's share and `General`. */
+    val sharedList: GastosListState = run {
+        val shared = Gasto(
+            id = "g-shared",
+            campaignId = campaign.id,
+            shares = listOf(LandShare("land-1", 5_001), LandShare("land-2", 5_000)),
+            split = SplitMode.EQUAL,
+            date = CuadernoDate(2026, 5, 4),
+            categoryId = "abonos",
+            description = "Seguro del tractor",
+            amountCents = 10_001,
+            productLines = emptyList(),
+            jornales = null,
+        )
+        val own = Gasto(
+            id = "g-own",
+            campaignId = campaign.id,
+            landId = "land-1",
+            date = CuadernoDate(2026, 4, 2),
+            categoryId = "recoleccion",
+            description = "Aceite y filtro",
+            amountCents = 25_050,
+            productLines = emptyList(),
+            jornales = null,
+        )
+        val rows = listOf(
+            GastoRowState(shared, "Abonos", amountCents = 5_001),
+            GastoRowState(own, "Recolección"),
+        )
+        GastosListState(
+            landId = "land-1",
+            landName = "El Llano",
+            today = today,
+            campaigns = listOf(campaign),
+            selected = CampaignChoice.Stored(campaign),
+            rows = rows,
+            totalCents = rows.sumOf { it.amountCents },
+        )
+    }
 }

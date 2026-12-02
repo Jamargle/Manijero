@@ -69,19 +69,19 @@ A **cuaderno** is the local record of what a land cost and produced in one **cam
 | Entity | Fields | Rules |
 |---|---|---|
 | Campaña | ID, label (`2025/2026`) fixed when created, start and end date, adjusted flag derived from the March defaults | Default March to February; every selector starts on the campaña containing today, else the newest stored by label, else today's March draft, which is created only by the first record saved into it; only its dates are adjustable, in Ajustes; an ended campaña stays readable |
-| Gasto | ID, land ID or **general**, campaña, date, category, description, optional direct amount, product lines (name, quantity, unit, price per unit), jornales and price per jornal | Built-in categories (Recolección, Riegos, Fitosanitarios, Abonos, Poda, Combustible, Otros) plus the person's own; the total is the direct amount plus the derived lines and jornales, never invented |
+| Gasto | ID, one or more **land shares** (land ID, céntimos, tree count used) and a split (equal or by trees), campaña, date, category, description, optional direct amount, product lines (name, quantity, unit, price per unit), jornales and price per jornal | Built-in categories (Recolección, Riegos, Fitosanitarios, Abonos, Poda, Combustible, Otros) plus the person's own; the total is the direct amount plus the derived lines and jornales, never invented |
 | Entrega | ID, land ID, campaña, date, vuelo or suelo, weight in kg, rendimiento (optional) | Litros de aceite = kg × rendimiento; a missing rendimiento stays `Prueba pendiente` and Total stays `Sin datos`, never zero and never an estimate |
 | Ingreso | ID, land ID, campaña, date, category, amount | One of seven built-in income categories (default `Venta de aceituna`; custom categories are expense-only). Recorded on its own, several per campaña are ordinary, and never computed from entregas |
 | Totals | Derived per land and per campaña, never stored | Gastos, ingresos, and **rentabilidad = ingresos − gastos**, a cash difference for one land and one campaña, never net of taxes, aid, or unpaid invoices and never derived from litres; each shown with its own label and an explicit "estimado" note, and an absent side stays `Sin datos` |
 
 Money, weight, and percentages are stored as whole units (céntimos, gramos, tenths of a percent) so repeated totals never drift; comma or dot entry is accepted and rounded like the land surface. Any record can be edited or deleted in any campaña, and totals are recomputed from the records rather than stored. Gastos are entered per land from the cuaderno block on `Mis terrenos` → `Gastos`, categories are global to the cuaderno, and the viewed campaña is screen state that is never stored.
 
-A land can be removed and restored with its cuaderno intact. **Permanent deletion deletes that land's records with it**, after a confirmation that counts the expenses, entregas, and ingresos that will go. General expenses belong to no land, so they survive every land deletion. A gasto with no land is a **general expense** of the campaña and counts only in the all-lands totals: `Mis terrenos` shows them for the viewed campaña, and its `Por terreno` breakdown (active lands, removed lands' records, unknown ids as `Otros terrenos`, general expenses last) always adds up to that total.
+A land can be removed and restored with its cuaderno intact. **Permanent deletion deletes that land's records with it**, after a confirmation that counts the expenses, entregas, and ingresos that will go. A record of several lands is a **shared record**: each land counts its stored share, the all-lands totals count it once in full, and a permanent deletion re-splits its amount among the other lands (a record left with no land goes). No record can have no land. The `Por terreno` breakdown (active lands, removed lands' records, unknown ids as `Otros terrenos`) always adds up to the all-lands total.
 
 ```text
 Local user 1 ── 0..* Land 1 ── 0..* Gasto / Entrega / Ingreso
 Campaña 1 ── 0..* Gasto / Entrega / Ingreso
-General Gasto ── belongs to no Land
+Shared Gasto / Ingreso ── 2..* Land (a stored share each)
 Gross totals: ingresos, gastos · Rentabilidad = ingresos − gastos (estimate)
 ```
 

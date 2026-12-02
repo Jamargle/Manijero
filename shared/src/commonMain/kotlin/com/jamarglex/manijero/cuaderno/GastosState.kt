@@ -222,9 +222,13 @@ internal data class GastoFormValidation(
     val jornalesRequired: Boolean,
     val missingAmount: Boolean,
     val totalCents: Long?,
+    val landProblem: LandPickerProblem? = null,
+    /** The total the land split previews: set only while every amount field is valid. */
+    val previewCents: Long? = null,
 ) {
     val isValid: Boolean
         get() = date != null &&
+            landProblem == null &&
             !categoryMissing &&
             categoryProblem == null &&
             descriptionProblem == null &&
@@ -244,7 +248,8 @@ internal data class GastoFormValidation(
  * is the March campaña a valid save may create. No clock is read and no store is touched here.
  */
 internal data class GastoFormState(
-    val landId: String?,
+    val picker: LandPickerState,
+    /** The land's name when the form was opened from one land's screen, for the intro sentence. */
     val landName: String?,
     val today: CuadernoDate,
     val campaigns: List<Campaña> = emptyList(),
@@ -307,6 +312,10 @@ internal data class GastoFormState(
         } else {
             null
         }
+        val amountsValid = amountProblem == null &&
+            products.all { it.isBlank || (it.line != null && !it.problems.hasAny) } &&
+            (jornalesValidation == null ||
+                (jornalesValidation.jornales != null && !jornalesValidation.problems.hasAny))
         val componentTotals = buildList {
             amountCents?.let(::add)
             products.mapNotNullTo(this) { it.line?.totalCents }
@@ -326,6 +335,8 @@ internal data class GastoFormState(
             jornalesRequired = jornalesEnabled,
             missingAmount = missingAmount,
             totalCents = componentTotals.takeIf { it.isNotEmpty() }?.sum(),
+            landProblem = picker.problem(),
+            previewCents = componentTotals.takeIf { amountsValid && it.isNotEmpty() }?.sum(),
         )
     }
 
@@ -339,7 +350,8 @@ internal data class GastoFormState(
             campaignId = campaignId,
             date = requireNotNull(valid.date) { "A valid gasto needs its date" },
             categoryId = categoryId,
-            landId = landId,
+            lands = picker.targets(),
+            split = picker.effectiveSplit,
             description = description.trim().ifEmpty { null },
             amount = amount.trim().ifEmpty { null },
             productLines = valid.products.filterNot { it.isBlank }.map { product ->
@@ -360,18 +372,18 @@ internal data class GastoFormState(
 
     companion object {
         /**
-         * A new form for [landId], with the shared March campaña offered for creation. A `null`
-         * [landId] is a general gasto: the shared form with no land named anywhere.
+         * A new form with the shared March campaña offered for creation. [picker] carries the
+         * entry's ticks; [landName] names the land when the form was opened from one land's screen.
          */
         fun newFor(
-            landId: String?,
+            picker: LandPickerState,
             landName: String?,
             today: CuadernoDate,
             campaigns: List<Campaña>,
             categories: List<GastoCategory>,
             selected: CampaignChoice?,
         ): GastoFormState = GastoFormState(
-            landId = landId,
+            picker = picker,
             landName = landName,
             today = today,
             campaigns = campaigns,
@@ -385,11 +397,12 @@ internal data class GastoFormState(
         )
 
         /**
-         * Every stored value prefilled exactly, so an edit changes only what the person changes. A
-         * general gasto keeps its `null` land, so the edit can never attach it to a land.
+         * Every stored value prefilled exactly, so an edit changes only what the person changes: all
+         * its lands ticked (one that is no longer active included) and its split chosen.
          */
         fun fromGasto(
             gasto: Gasto,
+            picker: LandPickerState,
             landName: String?,
             today: CuadernoDate,
             campaigns: List<Campaña>,
@@ -397,7 +410,7 @@ internal data class GastoFormState(
         ): GastoFormState {
             val campaign = campaigns.firstOrNull { it.id == gasto.campaignId }
             return GastoFormState(
-                landId = gasto.landId,
+                picker = picker,
                 landName = landName,
                 today = today,
                 campaigns = campaigns,
@@ -452,6 +465,8 @@ internal sealed interface GastoFormAction {
     data object ToggleJornales : GastoFormAction
     data class JornalesDaysChanged(val value: String) : GastoFormAction
     data class JornalesPriceChanged(val value: String) : GastoFormAction
+    data class LandToggled(val landId: String) : GastoFormAction
+    data class SplitChosen(val mode: SplitMode) : GastoFormAction
     data object Save : GastoFormAction
     data object SaveCategoryName : GastoFormAction
 }
@@ -476,16 +491,31 @@ internal fun GastoFormState.reduce(action: GastoFormAction): GastoFormState = wh
         day = action.value,
         showProblems = false,
         storageFailed = false,
-    )
+    ).withDateTicks()
+
 
     is GastoFormAction.MonthChanged -> copy(
         month = action.value,
         showProblems = false,
         storageFailed = false,
-    )
+    ).withDateTicks()
+
 
     is GastoFormAction.YearChanged -> copy(
         year = action.value,
+        showProblems = false,
+        storageFailed = false,
+    ).withDateTicks()
+
+
+    is GastoFormAction.LandToggled -> copy(
+        picker = picker.toggle(action.landId),
+        showProblems = false,
+        storageFailed = false,
+    )
+
+    is GastoFormAction.SplitChosen -> copy(
+        picker = picker.withSplit(action.mode),
         showProblems = false,
         storageFailed = false,
     )
@@ -615,6 +645,12 @@ internal fun GastoFormState.reduce(action: GastoFormAction): GastoFormState = wh
     )
 }
 
+/** Re-applies the date ticks for the typed date while no checkbox was touched. */
+private fun GastoFormState.withDateTicks(): GastoFormState {
+    val date = (parseRecordDate(day, month, year) as? ParsedRecordDate.Valid)?.date
+    return copy(picker = picker.withDate(date))
+}
+
 private fun GastoFormState.productChanged(
     index: Int,
     transform: (ProductLineFormState) -> ProductLineFormState,
@@ -731,8 +767,12 @@ internal fun campaignCreationChoice(today: CuadernoDate): CampaignChoice.New {
     )
 }
 
-/** One list row: the stored gasto and the category name the person reads, or `null` if unknown. */
-internal data class GastoRowState(val gasto: Gasto, val categoryLabel: String?)
+/**
+ * One list row: the stored gasto and the category name the person reads, or `null` if unknown.
+ * [amountCents] is what this list counts for the row: the viewed land's share on a land's list, the
+ * full amount on the shared list.
+ */
+internal data class GastoRowState(val gasto: Gasto, val categoryLabel: String?, val amountCents: Long = gasto.totalCents)
 
 /**
  * Pure state for the `Gastos` list: the land, the viewed campaña, its rows newest first, the
@@ -742,8 +782,8 @@ internal data class GastoRowState(val gasto: Gasto, val categoryLabel: String?)
 internal data class GastosListState(
     val landId: String? = null,
     val landName: String? = null,
-    /** `true` for the general list: rows are exactly the gastos with no land (`landId == null`). */
-    val general: Boolean = false,
+    /** `true` for the all-lands list: rows are exactly the gastos of two or more lands, in full. */
+    val shared: Boolean = false,
     val today: CuadernoDate,
     val campaigns: List<Campaña> = emptyList(),
     val categories: List<GastoCategory> = emptyList(),

@@ -19,7 +19,7 @@ class GastosStateTest {
         categories: List<GastoCategory> = emptyList(),
         selected: CampaignChoice? = CampaignChoice.Stored(campaign()),
     ) = GastoFormState.newFor(
-        landId = "land-1",
+        picker = singleLandPicker(),
         landName = "El Llano",
         today = today,
         campaigns = campaigns,
@@ -141,6 +141,7 @@ class GastosStateTest {
         )
         val edit = GastoFormState.fromGasto(
             gasto = gasto,
+            picker = singleLandPicker(),
             landName = "El Llano",
             today = today,
             campaigns = listOf(campaign()),

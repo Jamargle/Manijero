@@ -57,6 +57,7 @@ class GastosScreenInteractionTest {
 
     private fun controller(repository: CuadernoRepository): GastosController = GastosController(
         repository = repository,
+        landsProvider = { testLands() },
         clock = clock,
         scope = CoroutineScope(Dispatchers.Unconfined),
     )

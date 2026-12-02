@@ -12,8 +12,6 @@ import manijero.shared.generated.resources.entregas_title
 import manijero.shared.generated.resources.gastos_add_title
 import manijero.shared.generated.resources.gastos_edit_title
 import manijero.shared.generated.resources.gastos_title
-import manijero.shared.generated.resources.general_gastos_add_title
-import manijero.shared.generated.resources.general_gastos_edit_title
 import manijero.shared.generated.resources.ingresos_add_title
 import manijero.shared.generated.resources.ingresos_edit_title
 import manijero.shared.generated.resources.ingresos_title
@@ -87,11 +85,17 @@ internal enum class AppDestination {
     /** The all-lands `Cuaderno` detail, opened from the card at the top of `Mis terrenos`. */
     AllLandsDetail,
 
-    /** The `Añadir un gasto general` form under the all-lands detail: a gasto with no land. */
-    AddGeneralGasto,
+    /** The gasto form opened from the all-lands section or detail: lands ticked by the record's date. */
+    AddSharedGasto,
 
-    /** The `Cambiar el gasto general` form under the all-lands detail. */
-    EditGeneralGasto,
+    /** The `Cambiar el gasto` form of a gasto of several lands, opened from the all-lands detail. */
+    EditSharedGasto,
+
+    /** The dinero recibido form opened from the all-lands section or detail. */
+    AddSharedIngreso,
+
+    /** The `Cambiar el dinero recibido` form of an ingreso of several lands, from the detail. */
+    EditSharedIngreso,
 
     /** The `Ajustes` tab: links to `Ayuda` and to `Copia en un archivo`. */
     Settings,
@@ -169,8 +173,10 @@ internal fun tabForDestination(destination: AppDestination, fallback: AppSection
         AppDestination.AddGasto,
         AppDestination.EditGasto,
         AppDestination.AllLandsDetail,
-        AppDestination.AddGeneralGasto,
-        AppDestination.EditGeneralGasto,
+        AppDestination.AddSharedGasto,
+        AppDestination.EditSharedGasto,
+        AppDestination.AddSharedIngreso,
+        AppDestination.EditSharedIngreso,
         -> AppSection.Cuaderno
 
         AppDestination.Settings,
@@ -233,8 +239,10 @@ internal fun screenTitleResource(destination: AppDestination): StringResource? =
     AppDestination.AddGasto -> Res.string.gastos_add_title
     AppDestination.EditGasto -> Res.string.gastos_edit_title
     AppDestination.AllLandsDetail -> Res.string.all_lands_title
-    AppDestination.AddGeneralGasto -> Res.string.general_gastos_add_title
-    AppDestination.EditGeneralGasto -> Res.string.general_gastos_edit_title
+    AppDestination.AddSharedGasto -> Res.string.gastos_add_title
+    AppDestination.EditSharedGasto -> Res.string.gastos_edit_title
+    AppDestination.AddSharedIngreso -> Res.string.ingresos_add_title
+    AppDestination.EditSharedIngreso -> Res.string.ingresos_edit_title
     AppDestination.Privacy -> Res.string.privacy_title
     AppDestination.Coverage -> Res.string.coverage_title
     AppDestination.Connection -> Res.string.connection_title
@@ -268,6 +276,7 @@ internal fun backTarget(
     privacyReturn: AppDestination,
     coverageReturn: AppDestination = AppDestination.Settings,
     cuadernoAvailable: Boolean = true,
+    sharedFormReturn: AppDestination = AppDestination.AllLandsDetail,
 ): AppDestination? = when (destination) {
     AppDestination.Chat -> null
     AppDestination.CuadernoHome -> null
@@ -295,9 +304,11 @@ internal fun backTarget(
     AppDestination.AddGasto,
     AppDestination.EditGasto,
     -> AppDestination.Gastos
-    AppDestination.AddGeneralGasto,
-    AppDestination.EditGeneralGasto,
-    -> AppDestination.AllLandsDetail
+    AppDestination.AddSharedGasto,
+    AppDestination.EditSharedGasto,
+    AppDestination.AddSharedIngreso,
+    AppDestination.EditSharedIngreso,
+    -> sharedFormReturn
     AppDestination.LandBackup -> AppDestination.Settings
     AppDestination.Campaigns -> AppDestination.Settings
     AppDestination.PermanentlyDeleteLand -> AppDestination.RemovedLands

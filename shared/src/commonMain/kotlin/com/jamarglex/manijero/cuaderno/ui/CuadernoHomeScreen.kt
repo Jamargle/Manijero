@@ -59,6 +59,8 @@ internal fun CuadernoHomeScreen(
     onRetryLands: () -> Unit,
     modifier: Modifier = Modifier,
     onToggleSection: (CuadernoSection) -> Unit = {},
+    onAddSharedGasto: () -> Unit = {},
+    onAddSharedIngreso: () -> Unit = {},
 ) {
     val focusIndex = cuadernoFocusIndex(state.lands, state.focusLandId)
     val requester = remember(state.focusLandId) { BringIntoViewRequester() }
@@ -113,7 +115,14 @@ internal fun CuadernoHomeScreen(
                     onToggle = { onToggleSection(CuadernoSection.ALL_LANDS) },
                 )
                 if (allLandsOpen) {
-                    AllLandsCard(state = allLands, onOpen = onOpenAllLands)
+                    // The add buttons need an active land to tick and a readable store (this branch).
+                    val canAdd = state.lands.isNotEmpty() && !state.landsFailed
+                    AllLandsCard(
+                        state = allLands,
+                        onOpen = onOpenAllLands,
+                        onAddGasto = onAddSharedGasto.takeIf { canAdd },
+                        onAddIngreso = onAddSharedIngreso.takeIf { canAdd },
+                    )
                 }
             }
             if (entries.isNotEmpty()) {

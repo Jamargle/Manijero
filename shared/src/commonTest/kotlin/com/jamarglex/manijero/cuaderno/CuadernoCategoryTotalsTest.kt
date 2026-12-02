@@ -14,7 +14,10 @@ class CuadernoCategoryTotalsTest {
         cents: Long,
         landId: String? = "land-1",
         campaignId: String = campaign.id,
-    ) = Gasto(id, campaignId, landId, CuadernoDate(2026, 4, 1), category, null, cents, emptyList(), null)
+    ) = Gasto(
+        id, campaignId, landId?.let { listOf(LandShare(it, cents)) } ?: sharedLandShares(cents), SplitMode.EQUAL,
+        CuadernoDate(2026, 4, 1), category, null, cents, emptyList(), null,
+    )
 
     private fun ingreso(
         id: String,
@@ -46,14 +49,18 @@ class CuadernoCategoryTotalsTest {
         val categories = landCategoryTotals(snapshot, campaign.id, "land-1")
         val totals = landTotals(snapshot, campaign.id, "land-1")
 
-        assertEquals(listOf(CategoryTotal("abonos", "Abonos", 1_500)), categories.gastos)
+        assertEquals(
+            listOf(CategoryTotal("seguros", "Seguros", 4_000), CategoryTotal("abonos", "Abonos", 1_500)),
+            categories.gastos,
+            "the land holds its own gastos and its share of the shared one",
+        )
         assertEquals(listOf(CategoryTotal("venta_aceite", "Venta de aceite", 5_000)), categories.ingresos)
         assertEquals(totals.gastosCents, categories.gastos.sumOf { it.cents })
         assertEquals(totals.ingresosCents, categories.ingresos.sumOf { it.cents })
     }
 
     @Test
-    fun all_lands_include_general_removed_and_unknown_lands_and_match_the_campaign_totals() {
+    fun all_lands_include_shared_removed_and_unknown_lands_and_match_the_campaign_totals() {
         val categories = campaignCategoryTotals(snapshot, campaign.id)
         val totals = campaignTotals(snapshot, campaign.id)
 

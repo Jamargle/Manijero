@@ -31,8 +31,7 @@ data class AllLandsCardState(
 
 /**
  * Pure state for the all-lands `Cuaderno` detail: the campaña choice, the all-lands totals
- * [campaignTotals] derives, the per-land breakdown [campaignBreakdown] derives, and the general
- * gastos share [generalGastosCents] derives. Nothing here reads the store or a clock.
+ * [campaignTotals] derives and the per-land breakdown [campaignBreakdown] derives. Nothing here reads the store or a clock.
  *
  * While [apiState] is [AllLandsApiState.UNREADABLE] nothing was read, so [cardState] is `null` and
  * the screen shows the read failure and its retry alone, with no figure and no `Sin datos`.
@@ -44,7 +43,6 @@ internal data class AllLandsState(
     val totals: CuadernoTotals = CuadernoTotals(),
     val breakdown: List<BreakdownRow> = emptyList(),
     val categories: CategoryTotals = CategoryTotals(),
-    val generalCents: Long? = null,
     val comparisonMode: ComparisonMode? = null,
     val comparison: CampaignComparison? = null,
     val apiState: AllLandsApiState = AllLandsApiState.READY,

@@ -20,29 +20,32 @@ data class CategoryTotals(
     val ingresos: List<CategoryTotal> = emptyList(),
 )
 
-/** One land's categories in one campaña: same filter as [landTotals] (no general gastos). */
+/** One land's categories in one campaña: same filter and shares as [landTotals]. */
 fun landCategoryTotals(
     snapshot: CuadernoSnapshot,
     campaignId: String,
     landId: String,
 ): CategoryTotals = categoryTotals(
     snapshot = snapshot,
-    gastos = snapshot.gastos.filter { it.campaignId == campaignId && it.landId == landId },
-    ingresos = snapshot.ingresos.filter { it.campaignId == campaignId && it.landId == landId },
+    gastos = snapshot.gastos.filter { it.campaignId == campaignId && it.includes(landId) },
+    ingresos = snapshot.ingresos.filter { it.campaignId == campaignId && it.includes(landId) },
+    amountOf = { it.shareOf(landId) },
 )
 
-/** The campaña's categories for all lands: same filter as [campaignTotals] (general included). */
+/** The campaña's categories for all lands: same filter as [campaignTotals], each record once in full. */
 fun campaignCategoryTotals(snapshot: CuadernoSnapshot, campaignId: String): CategoryTotals =
     categoryTotals(
         snapshot = snapshot,
         gastos = snapshot.gastos.filter { it.campaignId == campaignId },
         ingresos = snapshot.ingresos.filter { it.campaignId == campaignId },
+        amountOf = { it.totalCents },
     )
 
 private fun categoryTotals(
     snapshot: CuadernoSnapshot,
     gastos: List<Gasto>,
     ingresos: List<Ingreso>,
+    amountOf: (SharedRecord) -> Long,
 ): CategoryTotals {
     val customNames = snapshot.categories.associate { it.id to it.name }
     val gastoOrder = BUILT_IN_GASTO_CATEGORIES.map { it.id }
@@ -53,13 +56,13 @@ private fun categoryTotals(
         gastos = gastos
             .groupBy { it.categoryId }
             .map { (id, rows) ->
-                CategoryTotal(id, gastoLabels[id] ?: customNames[id], rows.sumOf { it.totalCents })
+                CategoryTotal(id, gastoLabels[id] ?: customNames[id], rows.sumOf(amountOf))
             }
             .sortedWith(categoryComparator(gastoOrder)),
         ingresos = ingresos
             .groupBy { it.categoryId }
             .map { (id, rows) ->
-                CategoryTotal(id, ingresoLabels[id], rows.sumOf { it.amountCents })
+                CategoryTotal(id, ingresoLabels[id], rows.sumOf(amountOf))
             }
             .sortedWith(categoryComparator(ingresoOrder)),
     )

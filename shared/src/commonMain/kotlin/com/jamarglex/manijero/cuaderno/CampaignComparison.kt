@@ -71,12 +71,12 @@ fun landComparison(
     viewed = viewed,
     today = today,
     requested = requested,
-    inScope = { landId == it },
+    inScope = { it.includes(landId) },
     totalsOf = { cut, id -> landTotals(cut, id, landId) },
     categoriesOf = { cut, id -> landCategoryTotals(cut, id, landId) },
 )
 
-/** The all-lands comparison (general gastos included), or `null` when nothing earlier exists. */
+/** The all-lands comparison (every record once, at its full amount), or `null` when nothing earlier exists. */
 fun campaignComparison(
     snapshot: CuadernoSnapshot,
     viewed: Campaña,
@@ -97,13 +97,13 @@ private fun comparison(
     viewed: Campaña,
     today: CuadernoDate,
     requested: ComparisonMode?,
-    inScope: (landId: String?) -> Boolean,
+    inScope: (SharedRecord) -> Boolean,
     totalsOf: (CuadernoSnapshot, String) -> CuadernoTotals,
     categoriesOf: (CuadernoSnapshot, String) -> CategoryTotals,
 ): CampaignComparison? {
     val earlier = previousCampaign(snapshot.campaigns, viewed) ?: return null
-    val hasRecords = snapshot.gastos.any { it.campaignId == earlier.id && inScope(it.landId) } ||
-        snapshot.ingresos.any { it.campaignId == earlier.id && inScope(it.landId) }
+    val hasRecords = snapshot.gastos.any { it.campaignId == earlier.id && inScope(it) } ||
+        snapshot.ingresos.any { it.campaignId == earlier.id && inScope(it) }
     if (!hasRecords) return null
     val offered = offeredModes(viewed, today)
     val mode = requested?.takeIf { it in offered } ?: defaultMode(viewed, today)

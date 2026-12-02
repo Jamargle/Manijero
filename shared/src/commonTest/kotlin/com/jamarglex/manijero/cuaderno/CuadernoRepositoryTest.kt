@@ -37,7 +37,7 @@ class CuadernoRepositoryTest {
         )
         assertEquals(
             CuadernoWriteResult.Done,
-            repository.createGasto(gastoDraft(campaignId, landId = null, amount = "40,00")),
+            repository.createGasto(sharedGastoDraft(campaignId, amount = "40,00")),
         )
         assertEquals(CuadernoWriteResult.Done, repository.createEntrega(entregaDraft(campaignId)))
         assertEquals(
@@ -85,9 +85,9 @@ class CuadernoRepositoryTest {
 
         val after = repository.snapshot().gastos
         assertEquals(before.map { it.id }, after.map { it.id }, "the stored order and ids do not move")
-        assertEquals("land-2", after[1].landId)
+        assertEquals("land-2", after[1].onlyLandId)
         assertEquals(9_999, after[1].amountCents)
-        assertEquals(listOf("land-1", "land-2"), after.map { it.landId })
+        assertEquals(listOf("land-1", "land-2"), after.map { it.onlyLandId })
     }
 
     @Test
@@ -177,7 +177,7 @@ class CuadernoRepositoryTest {
             { repository.createCategory(CategoryDraft("poda")) },
             {
                 repository.createGasto(
-                    GastoDraft(campaignId, CuadernoDate(2026, 4, 1), "abonos", landId = null),
+                    GastoDraft(campaignId, CuadernoDate(2026, 4, 1), "abonos", lands = emptyList()),
                 )
             },
             {
