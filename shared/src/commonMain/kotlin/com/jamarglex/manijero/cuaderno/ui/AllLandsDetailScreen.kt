@@ -52,8 +52,6 @@ import manijero.shared.generated.resources.all_lands_general_total
 import manijero.shared.generated.resources.all_lands_land_empty
 import manijero.shared.generated.resources.all_lands_land_removed
 import manijero.shared.generated.resources.all_lands_open
-import manijero.shared.generated.resources.all_lands_scope
-import manijero.shared.generated.resources.all_lands_title
 import manijero.shared.generated.resources.all_lands_unknown_land
 import manijero.shared.generated.resources.campaigns_read_failed
 import manijero.shared.generated.resources.campaigns_retry
@@ -66,9 +64,9 @@ import manijero.shared.generated.resources.cuaderno_rentabilidad_note
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The read-only all-lands card on `Mis terrenos`: the `Cuaderno de todos tus terrenos` heading, the
- * shared campaña selector, the three figures of every land together, the empty-campaña sentence when
- * there is one, and `Ver el desglose por terreno` as its own 48 dp button.
+ * The body of the all-lands section on the Cuaderno tab: the three figures of every land together,
+ * the empty-campaña sentence when there is one, and `Ver el desglose por terreno` as its own 48 dp
+ * button. The section header, the campaña selector and its scope line are the screen's.
  *
  * The card is never clickable: only the button navigates. An absent side reads `Sin datos`, never
  * `0 €`, and the empty sentence names the campaña only when the store holds one, so a store with no
@@ -78,47 +76,24 @@ import org.jetbrains.compose.resources.stringResource
 internal fun AllLandsCard(
     state: AllLandsCardState,
     onOpen: () -> Unit,
-    onSelectCampaign: (CampaignChoice) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-    ) {
-        val campaignLabel = state.campaignLabel
-        ManijeroSectionHeader(
-            title = stringResource(Res.string.all_lands_title),
-            heading = true,
-        )
-        CampaignSelector(
-            campaigns = state.campaigns,
-            today = state.today,
-            selected = state.selected,
-            onSelect = onSelectCampaign,
-        )
-        ManijeroCard(tone = ManijeroCardTone.Tonal) {
-            state.campaignLabel?.let { label ->
-                Text(
-                    text = stringResource(Res.string.all_lands_scope, label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            CuadernoTotalsFigures(state.totals)
-            if (state.isEmpty && campaignLabel != null) {
-                ManijeroCallout(
-                    text = stringResource(Res.string.all_lands_empty, campaignLabel),
-                    tone = ManijeroCalloutTone.Info,
-                )
-            }
-            TextButton(
-                onClick = onOpen,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = ManijeroLayout.MinTouchTarget),
-            ) {
-                Text(stringResource(Res.string.all_lands_open))
-            }
+    val campaignLabel = state.campaignLabel
+    ManijeroCard(tone = ManijeroCardTone.Tonal, modifier = modifier.fillMaxWidth()) {
+        CuadernoTotalsFigures(state.totals)
+        if (state.isEmpty && campaignLabel != null) {
+            ManijeroCallout(
+                text = stringResource(Res.string.all_lands_empty, campaignLabel),
+                tone = ManijeroCalloutTone.Info,
+            )
+        }
+        TextButton(
+            onClick = onOpen,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ManijeroLayout.MinTouchTarget),
+        ) {
+            Text(stringResource(Res.string.all_lands_open))
         }
     }
 }
@@ -489,7 +464,7 @@ private fun previewDetail(
 @Composable
 private fun AllLandsCardLightPreview() {
     ManijeroTheme(darkTheme = false) {
-        AllLandsCard(state = previewCard(), onOpen = {}, onSelectCampaign = {})
+        AllLandsCard(state = previewCard(), onOpen = {})
     }
 }
 
@@ -497,7 +472,7 @@ private fun AllLandsCardLightPreview() {
 @Composable
 private fun AllLandsCardEmptyPreview() {
     ManijeroTheme(darkTheme = false) {
-        AllLandsCard(state = previewCard(totals = CuadernoTotals()), onOpen = {}, onSelectCampaign = {})
+        AllLandsCard(state = previewCard(totals = CuadernoTotals()), onOpen = {})
     }
 }
 
@@ -508,7 +483,6 @@ private fun AllLandsCardNoCampaignPreview() {
         AllLandsCard(
             state = previewCard(totals = CuadernoTotals(), campaigns = emptyList(), selected = null),
             onOpen = {},
-            onSelectCampaign = {},
         )
     }
 }
@@ -517,7 +491,7 @@ private fun AllLandsCardNoCampaignPreview() {
 @Composable
 private fun AllLandsCardLargeTextPreview() {
     ManijeroTheme(darkTheme = false) {
-        AllLandsCard(state = previewCard(), onOpen = {}, onSelectCampaign = {})
+        AllLandsCard(state = previewCard(), onOpen = {})
     }
 }
 

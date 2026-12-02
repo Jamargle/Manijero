@@ -255,6 +255,7 @@ class ResumenScreenInteractionTest {
                     App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
                 }
 
+                onNodeWithText("Cuadernos por terreno").performClick()
                 onNodeWithContentDescription("Resumen de El Llano").performScrollTo().performClick()
                 onNodeWithText("Aquí ves lo que has gastado y lo que has ingresado en El Llano.")
                     .assertExists()
@@ -324,6 +325,7 @@ class ResumenScreenInteractionTest {
                     App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
                 }
 
+                onNodeWithText("Cuadernos por terreno").performClick()
                 onNodeWithContentDescription("Resumen de El Llano")
                     .assertHeightIsAtLeast(48.dp)
                     .performClick()
@@ -337,7 +339,8 @@ class ResumenScreenInteractionTest {
 
                 onNodeWithContentDescription("Volver").performClick()
 
-                onNodeWithText("Cuaderno de campaña").assertExists()
+                onNodeWithText("Apunta la aceituna entregada, el dinero recibido y los gastos de cada terreno.")
+                    .assertExists()
                 onNodeWithContentDescription("Resumen de El Llano").assertExists()
             } finally {
                 directory.toFile().deleteRecursively()

@@ -37,6 +37,7 @@ Durable MUST/MUST NOT rules for the local cuaderno aggregate, its stored units a
 
 ## Cuaderno screens
 
+- **MUST**: every gasto, ingreso and entrega list MUST show the newest date first and, on the same date, the most recently entered first (the reverse of stored order: creating appends, editing keeps the slot); no creation timestamp is added. Reason: [`cuaderno_screens_tidy`](../specs/cuaderno_screens_tidy.md).
 - **MUST**: a record MUST read as saved only after the repository returns `Done` and the store has been reread; a refused or thrown write MUST keep every typed value, show its fixed plain-Spanish message, and show no success notice. Reason: [`land_expenses`](../specs/land_expenses.md).
 - **MUST**: `Cambiar` MUST keep the same record id and update in place, and `Quitar` MUST have no undo and be written only after the in-row confirmation. Reason: [`land_expenses`](../specs/land_expenses.md).
 - **MUST NOT**: a category MUST NOT be created on opening, reading, or a refused save. It is written only with an otherwise valid record's save, and it is never deleted; a rename keeps every record pointing at its id. Reason: [`land_expenses`](../specs/land_expenses.md).

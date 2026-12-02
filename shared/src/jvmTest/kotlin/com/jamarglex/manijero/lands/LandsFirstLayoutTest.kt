@@ -5,7 +5,10 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.test.ComposeUiTest
 import androidx.compose.ui.test.ExperimentalTestApi
+import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.getBoundsInRoot
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -13,6 +16,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.App
 import com.jamarglex.manijero.theme.ManijeroTheme
 import kotlin.test.Test
@@ -77,6 +81,72 @@ class LandsFirstLayoutTest {
                 runDesktopComposeUiTest(width = 360, height = 800) {
                     lastControlClearsTheFloatingAction(count, scale)
                 }
+            }
+        }
+    }
+
+    private fun ComposeUiTest.showList(state: LandListState, fontScale: Float = 1f) {
+        setContent {
+            CompositionLocalProvider(LocalDensity provides Density(1f, fontScale)) {
+                ManijeroTheme(darkTheme = false) {
+                    LandListScreen(
+                        state = state,
+                        onAddLand = {}, onEditLand = {}, onRemoveLand = {}, onRetry = {}, onQueryChange = {},
+                        onOpenRemovedLands = {}, onOpenCuaderno = {}, onAskAboutLand = {},
+                    )
+                }
+            }
+        }
+        waitForIdle()
+    }
+
+    @Test
+    fun theRemovedLandsLinkFollowsTheLastCardAndClearsTheFloatingActionAtOneAndTwoTimesText() {
+        for (scale in listOf(1f, 2f)) {
+            runDesktopComposeUiTest(width = 360, height = 800) {
+                showList(LandListState(lands = lands(3)), scale)
+                onNode(hasScrollAction()).performSemanticsAction(SemanticsActions.ScrollBy) { it(0f, 100_000f) }
+                waitForIdle()
+                val last = onNodeWithContentDescription("Cuaderno de Terreno 3").getBoundsInRoot()
+                val link = onNodeWithText("Terrenos eliminados").assertHeightIsAtLeast(48.dp).getBoundsInRoot()
+                val action = onNodeWithContentDescription("Añadir terreno").getBoundsInRoot()
+                assertTrue(last.bottom <= link.top, "link ${link.top} must follow the last card ${last.bottom}")
+                assertTrue(link.bottom <= action.top, "link ${link.bottom} must clear the action ${action.top}")
+            }
+        }
+    }
+
+    @Test
+    fun theRemovedLandsLinkIsNotFilteredAndSitsAfterTheNoResultsPanelAndTheFailure() =
+        runDesktopComposeUiTest(width = 360, height = 800) {
+            showList(LandListState(lands = lands(2), query = "zzzz"))
+            onNodeWithText("Terrenos eliminados").assertExists()
+            val clear = onNodeWithText("Borrar la búsqueda", substring = true).getBoundsInRoot()
+            assertTrue(clear.bottom <= onNodeWithText("Terrenos eliminados").getBoundsInRoot().top)
+        }
+
+    @Test
+    fun theRemovedLandsLinkStaysAfterReintentarWhenTheReadFailed() =
+        runDesktopComposeUiTest(width = 360, height = 800) {
+            showList(LandListState(loadFailed = true))
+            val retry = onNodeWithText("Reintentar").getBoundsInRoot()
+            val link = onNodeWithText("Terrenos eliminados").getBoundsInRoot()
+            assertTrue(retry.bottom <= link.top)
+        }
+
+    @Test
+    fun noMisTerrenosHeadingIsDrawnAndTheDescriptionComesFirst() {
+        val states = listOf(
+            LandListState(lands = lands(2)),
+            LandListState(lands = lands(2), query = "zzzz"),
+            LandListState(),
+            LandListState(loadFailed = true),
+        )
+        for (state in states) {
+            runDesktopComposeUiTest(width = 360, height = 800) {
+                showList(state)
+                onAllNodesWithText("Mis terrenos").assertCountEquals(0)
+                onNodeWithText("Estos son los terrenos guardados en este dispositivo.").assertIsDisplayed()
             }
         }
     }

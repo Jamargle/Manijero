@@ -281,7 +281,7 @@ internal class IngresosController(
             today = listState.today,
             campaigns = snapshot.campaigns,
             selected = resolved,
-            rows = matching.sortedByDescending { it.date },
+            rows = matching.newestFirst { it.date },
             ingresosCents = campaignId?.let {
                 landTotals(snapshot, it, listState.landId).ingresosCents
             },

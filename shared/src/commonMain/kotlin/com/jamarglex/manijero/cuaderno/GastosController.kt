@@ -395,7 +395,7 @@ internal class GastosController(
                     gasto.campaignId == campaignId &&
                         if (listState.general) gasto.landId == null else gasto.landId == listState.landId
                 }
-                .sortedByDescending { it.date }
+                .newestFirst { it.date }
                 .map { gasto ->
                     GastoRowState(gasto, categoryLabel(gasto.categoryId, snapshot.categories))
                 }

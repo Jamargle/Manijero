@@ -53,7 +53,6 @@ import manijero.shared.generated.resources.add_land_unknown
 import manijero.shared.generated.resources.add_land_water_dryland
 import manijero.shared.generated.resources.add_land_water_irrigated
 import manijero.shared.generated.resources.add_land_water_mixed
-import manijero.shared.generated.resources.chat_home_lands
 import manijero.shared.generated.resources.cuaderno_entry_description
 import manijero.shared.generated.resources.cuaderno_link
 import manijero.shared.generated.resources.edit_land_saved
@@ -164,11 +163,6 @@ fun LandListScreen(
             val showAddAction = !state.loadFailed
             ManijeroScreen {
                     Text(
-                        text = stringResource(Res.string.chat_home_lands),
-                        style = MaterialTheme.typography.headlineMedium,
-                        color = MaterialTheme.colorScheme.onBackground,
-                    )
-                    Text(
                         text = stringResource(Res.string.land_list_description),
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -185,17 +179,6 @@ fun LandListScreen(
                                 }
                             },
                         )
-                    }
-
-                    // The removed-lands link stays above the land summary and is not filtered by
-                    // the land search.
-                    if (onOpenRemovedLands != null) {
-                        TextButton(
-                            onClick = onOpenRemovedLands,
-                            modifier = Modifier.fillMaxWidth(),
-                        ) {
-                            Text(stringResource(Res.string.land_list_removed_link))
-                        }
                     }
 
                     val confirmationResource = when (confirmation) {
@@ -246,6 +229,19 @@ fun LandListScreen(
                             onOpenCuaderno = onOpenCuaderno,
                             onAskAboutLand = onAskAboutLand,
                         )
+                    }
+
+                    // The removed-lands link follows the last land card (or the failure, empty or
+                    // no-results content) and is not filtered by the land search.
+                    if (onOpenRemovedLands != null) {
+                        TextButton(
+                            onClick = onOpenRemovedLands,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .heightIn(min = ManijeroLayout.MinTouchTarget),
+                        ) {
+                            Text(stringResource(Res.string.land_list_removed_link))
+                        }
                     }
 
                     // Keeps the last row clear of the floating action.

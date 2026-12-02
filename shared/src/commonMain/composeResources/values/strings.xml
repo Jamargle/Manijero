@@ -3,7 +3,6 @@
     <string name="nav_assistant">Asistente</string>
     <string name="nav_lands">Mis terrenos</string>
     <string name="nav_cuaderno">Cuaderno</string>
-    <string name="cuaderno_home_title">Cuaderno de campaña</string>
     <string name="cuaderno_home_description">Apunta la aceituna entregada, el dinero recibido y los gastos de cada terreno.</string>
     <string name="cuaderno_home_lands_title">Cuadernos por terreno</string>
     <string name="cuaderno_home_no_lands">Todavía no hay terrenos. Cuando añadas uno en Mis terrenos, aparecerá aquí con su cuaderno.</string>
@@ -370,6 +369,8 @@
     <string name="resumen_empty_no_campaign">Todavía no hay apuntes de este terreno.</string>
     <string name="resumen_missing_ingresos">Todavía no has apuntado dinero recibido de este terreno en esta campaña.</string>
     <string name="resumen_missing_gastos">Todavía no has apuntado gastos de este terreno en esta campaña.</string>
+    <string name="cuaderno_section_open">Abierta</string>
+    <string name="cuaderno_section_closed">Cerrada</string>
     <string name="all_lands_title">Cuaderno de todos tus terrenos</string>
     <string name="all_lands_scope">Campaña %1$s</string>
     <string name="all_lands_open">Ver el desglose por terreno</string>
@@ -444,7 +445,6 @@
     <string name="chat_home_retention_switch">Ayúdanos a mejorar: guardar tus preguntas y respuestas</string>
     <string name="chat_home_retention_active">Tus preguntas se guardan temporalmente</string>
     <string name="chat_home_retention_link">Qué se guarda con «Ayúdanos a mejorar»</string>
-    <string name="chat_home_lands">Mis terrenos</string>
     <string name="chat_speaker_you">Tú</string>
     <string name="chat_speaker_assistant">Asistente</string>
     <string name="chat_answer_state_abstained">Sin respuesta segura</string>

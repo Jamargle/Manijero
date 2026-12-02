@@ -81,6 +81,41 @@ class GastosControllerTest {
     }
 
     @Test
+    fun gastos_on_the_same_date_list_the_most_recently_entered_first_and_an_edit_keeps_its_place() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val campaignId = repository.campaignId()
+        listOf("1,00", "2,00", "3,00").forEach { repository.createGasto(gastoDraft(campaignId, amount = it)) }
+        repository.createGasto(
+            GastoDraft(campaignId, CuadernoDate(2026, 12, 1), "abonos", "land-1", amount = "4,00"),
+        )
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        assertEquals(listOf(400L, 300L, 200L, 100L), controller.listState.rows.map { it.gasto.totalCents })
+
+        val oldest = repository.snapshot().gastos.first()
+        repository.updateGasto(oldest.id, gastoDraft(campaignId, amount = "9,00"))
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        assertEquals(listOf(400L, 300L, 200L, 900L), controller.listState.rows.map { it.gasto.totalCents })
+    }
+
+    @Test
+    fun the_general_gastos_list_follows_the_same_date_order() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(campaignDraft("2026/2027"))
+        val campaignId = repository.campaignId()
+        listOf("1,00", "2,00").forEach { repository.createGasto(gastoDraft(campaignId, landId = null, amount = it)) }
+        val controller = controller(repository)
+
+        controller.openGeneral()
+
+        assertEquals(listOf(200L, 100L), controller.listState.rows.map { it.gasto.totalCents })
+    }
+
+    @Test
     fun selectingAnotherCampaignRerendersThatCampaignWithoutWriting() = runTest {
         val storage = MemoryCuadernoStorage()
         val repository = testCuadernoRepository(storage)

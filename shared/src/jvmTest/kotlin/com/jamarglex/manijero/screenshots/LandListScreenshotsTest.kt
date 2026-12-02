@@ -202,4 +202,23 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                 )
             }
         }
+
+    /** Two lands at 360 dp and 2x text, tall enough to show `Terrenos eliminados` after the last card. */
+    @Test
+    fun landListLargeText() =
+        capture(name = "land_list_large_text", width = PHONE_WIDTH, height = 1800, fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                LandListScreen(
+                    state = ScreenshotFixtures.twoLands.let { it.copy(lands = it.lands.take(1)) },
+                    onAddLand = {},
+                    onEditLand = {},
+                    onRemoveLand = {},
+                    onRetry = {},
+                    onQueryChange = {},
+                    onOpenRemovedLands = {},
+                    onOpenCuaderno = {},
+                    onAskAboutLand = {},
+                )
+            }
+        }
 }

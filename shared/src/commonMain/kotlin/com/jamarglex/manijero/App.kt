@@ -40,8 +40,10 @@ import com.jamarglex.manijero.cuaderno.AllLandsController
 import com.jamarglex.manijero.cuaderno.AllLandsApiState
 import com.jamarglex.manijero.cuaderno.CuadernoClock
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.CuadernoFolds
 import com.jamarglex.manijero.cuaderno.CuadernoHomeLand
 import com.jamarglex.manijero.cuaderno.CuadernoHomeState
+import com.jamarglex.manijero.cuaderno.CuadernoSection
 import com.jamarglex.manijero.cuaderno.EntregaFormAction
 import com.jamarglex.manijero.cuaderno.EntregasAction
 import com.jamarglex.manijero.cuaderno.EntregasController
@@ -218,6 +220,9 @@ fun App(
     // opens with it and reports a new choice back. In memory only, never `rememberSaveable`, never
     // stored, so a restart starts again from the campaña advised for today.
     var viewedCampaign by remember { mutableStateOf<CampaignChoice?>(null) }
+    // Open or closed state of the two Cuaderno sections on a phone. Session-only, like
+    // `viewedCampaign`: never `rememberSaveable`, never stored.
+    var cuadernoFolds by remember { mutableStateOf(CuadernoFolds()) }
     // The land the `Resumen` route was opened for. The route reads the store once for exactly it.
     var resumenLand by remember { mutableStateOf<Land?>(null) }
     var addLandState by remember { mutableStateOf(AddLandState()) }
@@ -717,6 +722,7 @@ fun App(
                         allLands = if (landListState.loadFailed) null else allLands?.state?.cardState,
                         cuadernoUnreadable = allLands?.state?.apiState == AllLandsApiState.UNREADABLE,
                         focusLandId = focusLandId,
+                        folds = cuadernoFolds,
                     ),
                     entries = buildList {
                         if (profitability != null) add(CuadernoEntry.RESUMEN)
@@ -757,6 +763,7 @@ fun App(
                     },
                     onFocusHandled = { focusLandId = null },
                     onRetryLands = readLands,
+                    onToggleSection = { section -> cuadernoFolds = cuadernoFolds.toggled(section) },
                 )
 
                 AppDestination.LandList -> LandListScreen(
@@ -790,6 +797,7 @@ fun App(
                     },
                     onOpenCuaderno = { land ->
                         focusLandId = land.id
+                        cuadernoFolds = cuadernoFolds.opened(CuadernoSection.PER_LAND)
                         previousSection = AppSection.Cuaderno
                         destination = AppDestination.CuadernoHome
                     },

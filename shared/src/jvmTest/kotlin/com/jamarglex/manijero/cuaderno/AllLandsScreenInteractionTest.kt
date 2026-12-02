@@ -117,12 +117,13 @@ class AllLandsScreenInteractionTest {
             var opened = 0
             setContent {
                 ManijeroTheme(darkTheme = false) {
-                    AllLandsCard(state = card(), onOpen = { opened++ }, onSelectCampaign = {})
+                    AllLandsCard(state = card(), onOpen = { opened++ })
                 }
             }
 
-            onNodeWithText("Cuaderno de todos tus terrenos").assertHasNoClickAction()
-            onNodeWithText("Campaña 2026/2027").assertExists()
+            // The heading, selector and scope line are the Cuaderno screen's, not the card's.
+            onAllNodesWithText("Cuaderno de todos tus terrenos").assertCountEquals(0)
+            onAllNodesWithText("Campaña 2026/2027").assertCountEquals(0)
             onNode(
                 hasText("Gastos: 3 450,00 €") and
                     hasText("Ingresos: 4 650,00 €") and
@@ -150,7 +151,6 @@ class AllLandsScreenInteractionTest {
                             totals = CuadernoTotals(),
                         ),
                         onOpen = { opened++ },
-                        onSelectCampaign = {},
                     )
                 }
             }
@@ -160,7 +160,6 @@ class AllLandsScreenInteractionTest {
                     hasText("Ingresos: Sin datos") and
                     hasText("Rentabilidad estimada: Sin datos"),
             ).assertExists()
-            onNodeWithText("Todavía no hay campañas.").assertExists()
             // A store with no campaña names none: no `Campaña …` scope and no empty sentence that
             // would promise apuntes in a campaña that does not exist.
             onAllNodesWithText("Campaña", substring = true).assertCountEquals(0)
@@ -178,7 +177,7 @@ class AllLandsScreenInteractionTest {
         runDesktopComposeUiTest(width = 900, height = 1000) {
             setContent {
                 ManijeroTheme(darkTheme = false) {
-                    AllLandsCard(state = card(CuadernoTotals()), onOpen = {}, onSelectCampaign = {})
+                    AllLandsCard(state = card(CuadernoTotals()), onOpen = {})
                 }
             }
 
@@ -495,6 +494,7 @@ class AllLandsScreenInteractionTest {
                         hasText("Rentabilidad estimada: 450,00 €"),
                 ).assertExists()
 
+                onNodeWithText("Cuadernos por terreno").performClick()
                 onNodeWithContentDescription("Resumen de El Llano").performScrollTo().performClick()
 
                 onNodeWithText("2025/2026").assertExists()

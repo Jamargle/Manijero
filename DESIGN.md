@@ -182,7 +182,7 @@ contract.
 
 ### Icon set
 
-- Eighteen outline glyphs (`ic_arrow_up` and `ic_arrow_down`, decorative arrows for the campaña comparison sentence, added 2026-12-01; `ic_settings`, a gear for the `Ajustes` tab, and `ic_more`, three dots
+- Eighteen outline glyphs (`ic_arrow_up` and `ic_arrow_down`, decorative arrows for the campaña comparison sentence, added 2026-12-01, and the open/closed mark of a Cuaderno section header; `ic_settings`, a gear for the `Ajustes` tab, and `ic_more`, three dots
   for the top bar menu, both added 2026-11-08). `ic_edit`, `ic_delete` and `ic_chevron_down` were removed as unused (no screen draws them; add one back with the feature that needs it). A screen needing another glyph extends the inventory in its own feature
   instead of drawing a path inline.
 - Geometry: 24 dp on a 24×24 viewport, 2 dp stroke, round caps and joins, no fill, content inside the
@@ -457,7 +457,10 @@ decisions and the acceptance scenarios.
   `lands_list_lands_first`: the line reads `2 terrenos · 1,5 ha anotadas (en 1 de 2) · 85 olivos
   anotados (en 1 de 2)` and wraps at large text; the ask is a full-width, 48 dp text button with the
   chat icon after the land's details and before `Editar`, named `Preguntar sobre <nombre>`, and sends
-  nothing. The floating action's end clearance is measured, so it holds at 2× text.
+  nothing. The floating action's end clearance is measured, so it holds at 2× text. Adopted by
+  `cuaderno_screens_tidy`: no `Mis terrenos` heading is drawn (the tab names the screen), the first line
+  is the description, and `Terrenos eliminados` is a full-width 48 dp text button after the last land
+  card, never filtered by the search.
 - **Cuaderno charts.** These charts appear only on the existing read-only `Resumen` of a land and on
   the all-lands detail, under the figures card, in this order: `Gastos e ingresos`, `Gastos por
   categoría`, `Ingresos por categoría`. Every chart is a list of horizontal bars, never a pie or donut:
@@ -489,7 +492,12 @@ decisions and the acceptance scenarios.
 - **Cuaderno:** the `Cuaderno` launch tab shows the all-lands summary and one non-clickable card per
   active land in `Mis terrenos` order, with its four named record buttons. A land row in `Mis terrenos`
   has one `Cuaderno` link that opens that tab with the land in view. The tab is absent without a
-  cuaderno store. `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
+  cuaderno store. Order (`cuaderno_screens_tidy`, no `Cuaderno de campaña` heading): description, campaña
+  selector with its `Campaña …` scope line, the all-lands section, the per-land section. Below
+  `WideWindowBreakpoint` each section header is a full-width 48 dp button (title, `ic_arrow_up` open /
+  `ic_arrow_down` closed, heading semantics, state `Abierta` / `Cerrada`); the all-lands section starts
+  open and the per-land one closed, the choice lives in memory for the session only, and the `Cuaderno`
+  link from a land opens the per-land section. Wide windows never fold and draw plain headings. `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
   `Todavía no ha empezado`, the `Del 1/3/2026 al 28/2/2027` line, `Fechas cambiadas` when its dates
   differ from the March default, and a counted line for its records dated outside the range; only the
   dates are editable and the label is read-only. The shared campaña selector preselects the campaña

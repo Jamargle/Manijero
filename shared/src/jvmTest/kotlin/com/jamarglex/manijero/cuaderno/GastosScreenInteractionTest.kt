@@ -87,6 +87,7 @@ class GastosScreenInteractionTest {
                     App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
                 }
 
+                onNodeWithText("Cuadernos por terreno").performClick()
                 onNodeWithContentDescription("Gastos de El Llano")
                     .assertHeightIsAtLeast(48.dp)
                     .performClick()
@@ -97,7 +98,8 @@ class GastosScreenInteractionTest {
 
                 onNodeWithContentDescription("Volver").performClick()
 
-                onNodeWithText("Cuaderno de campaña").assertExists()
+                onNodeWithText("Apunta la aceituna entregada, el dinero recibido y los gastos de cada terreno.")
+                    .assertExists()
                 onNodeWithContentDescription("Gastos de El Llano").assertExists()
             } finally {
                 directory.toFile().deleteRecursively()
