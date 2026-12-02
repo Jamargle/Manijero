@@ -19,6 +19,11 @@ import com.jamarglex.manijero.cuaderno.CampaignLabel
 import com.jamarglex.manijero.cuaderno.CampaignRangeError
 import com.jamarglex.manijero.cuaderno.CampaignState
 import com.jamarglex.manijero.cuaderno.CampaignsAction
+import com.jamarglex.manijero.cuaderno.NewCampaignLabelProblem
+import com.jamarglex.manijero.cuaderno.ParsedNewCampaignYear
+import com.jamarglex.manijero.cuaderno.parseNewCampaignYear
+import com.jamarglex.manijero.design.ManijeroMeasureField
+import androidx.compose.ui.text.input.KeyboardType
 import com.jamarglex.manijero.cuaderno.CampaignsApiState
 import com.jamarglex.manijero.cuaderno.CampaignsNotice
 import com.jamarglex.manijero.cuaderno.CampaignsState
@@ -36,6 +41,14 @@ import com.jamarglex.manijero.theme.ManijeroLayout
 import com.jamarglex.manijero.theme.ManijeroSpacing
 import com.jamarglex.manijero.theme.ManijeroTheme
 import manijero.shared.generated.resources.Res
+import manijero.shared.generated.resources.campaign_add_action
+import manijero.shared.generated.resources.campaign_add_error_taken
+import manijero.shared.generated.resources.campaign_add_failed
+import manijero.shared.generated.resources.campaign_add_intro
+import manijero.shared.generated.resources.campaign_add_label_line
+import manijero.shared.generated.resources.campaign_add_saved
+import manijero.shared.generated.resources.campaign_add_title
+import manijero.shared.generated.resources.campaign_add_year
 import manijero.shared.generated.resources.campaign_dates_adjusted
 import manijero.shared.generated.resources.campaign_dates_line
 import manijero.shared.generated.resources.campaign_edit_action
@@ -46,6 +59,7 @@ import manijero.shared.generated.resources.campaign_edit_save
 import manijero.shared.generated.resources.campaign_edit_saved
 import manijero.shared.generated.resources.campaign_edit_start
 import manijero.shared.generated.resources.campaign_error_order
+import manijero.shared.generated.resources.campaign_error_year
 import manijero.shared.generated.resources.campaign_error_overlap
 import manijero.shared.generated.resources.campaign_records_outside_many
 import manijero.shared.generated.resources.campaign_records_outside_one
@@ -64,8 +78,8 @@ import org.jetbrains.compose.resources.stringResource
  * for the selected campaña's dates.
  *
  * It renders [state] and reports every interaction through [onAction]; the store, the clock, and the
- * writes live in `CampaignsController`. There is no create action: the first campaña is created when
- * the first record is saved. The route title is the top bar's one heading, so the content adds none.
+ * writes live in `CampaignsController`. A campaña can also be added here through one explicit `Guardar`; opening or
+ * changing a field writes nothing. The route title is the top bar's one heading, so the content adds none.
  */
 @Composable
 internal fun CampaignsScreen(
@@ -93,14 +107,28 @@ internal fun CampaignsScreen(
                 },
             )
 
-            CampaignsApiState.READY -> if (state.campaigns.isEmpty()) {
+            CampaignsApiState.READY -> {
+                if (state.adding) {
+                    NewCampaignCard(state = state, onAction = onAction)
+                } else if (state.editingId == null) {
+                    Button(
+                        onClick = { onAction(CampaignsAction.StartAdd) },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = ManijeroLayout.MinTouchTarget),
+                    ) {
+                        Text(stringResource(Res.string.campaign_add_action))
+                    }
+                }
+                if (state.campaigns.isEmpty()) {
                 ManijeroCallout(
                     text = stringResource(Res.string.campaigns_empty),
                     tone = ManijeroCalloutTone.Info,
                 )
-            } else {
-                storedChoicesNewestFirst(state.campaigns).forEach { stored ->
-                    CampaignCard(state = state, campaign = stored.campaign, onAction = onAction)
+                } else {
+                    storedChoicesNewestFirst(state.campaigns).forEach { stored ->
+                        CampaignCard(state = state, campaign = stored.campaign, onAction = onAction)
+                    }
                 }
             }
         }
@@ -119,6 +147,59 @@ private fun CampaignsNoticeCallout(notice: CampaignsNotice) {
             text = stringResource(Res.string.campaign_edit_failed),
             tone = ManijeroCalloutTone.Danger,
         )
+
+        CampaignsNotice.ADDED -> ManijeroCallout(
+            text = stringResource(Res.string.campaign_add_saved),
+            tone = ManijeroCalloutTone.Confirmation,
+        )
+
+        CampaignsNotice.ADD_FAILED -> ManijeroCallout(
+            text = stringResource(Res.string.campaign_add_failed),
+            tone = ManijeroCalloutTone.Danger,
+        )
+    }
+}
+
+/** The add form: the typed first year, the derived label line, and the shared date editor. */
+@Composable
+private fun NewCampaignCard(
+    state: CampaignsState,
+    onAction: (CampaignsAction) -> Unit,
+) {
+    ManijeroCard(tone = ManijeroCardTone.Outlined) {
+        Text(
+            text = stringResource(Res.string.campaign_add_title),
+            style = MaterialTheme.typography.titleLarge,
+            color = MaterialTheme.colorScheme.onSurface,
+            modifier = Modifier.semantics { heading() },
+        )
+        Text(
+            text = stringResource(Res.string.campaign_add_intro),
+            style = MaterialTheme.typography.bodyLarge,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        val yearError = when (state.labelProblem) {
+            NewCampaignLabelProblem.TAKEN -> stringResource(Res.string.campaign_add_error_taken)
+            NewCampaignLabelProblem.YEAR -> stringResource(Res.string.campaign_error_year)
+            null -> null
+        }
+        ManijeroMeasureField(
+            value = state.newYear,
+            onValueChange = { onAction(CampaignsAction.NewYearChanged(it)) },
+            label = stringResource(Res.string.campaign_add_year),
+            modifier = Modifier.fillMaxWidth(),
+            errorText = yearError,
+            keyboardType = KeyboardType.Number,
+        )
+        val typed = parseNewCampaignYear(state.newYear, emptyList())
+        if (typed is ParsedNewCampaignYear.Label) {
+            Text(
+                text = stringResource(Res.string.campaign_add_label_line, typed.label.text),
+                style = MaterialTheme.typography.titleMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+        }
+        CampaignDatesEditor(state = state, onAction = onAction)
     }
 }
 
@@ -178,7 +259,7 @@ private fun CampaignCard(
 
         if (state.editingId == campaign.id) {
             CampaignDatesEditor(state = state, onAction = onAction)
-        } else if (state.editingId == null) {
+        } else if (state.editingId == null && !state.adding) {
             Button(
                 onClick = { onAction(CampaignsAction.StartEdit(campaign.id)) },
                 modifier = Modifier
@@ -409,6 +490,39 @@ private fun CampaignsEditorErrorsPreview() {
         )
     }
 }
+
+@Preview(name = "Campañas — nueva campaña")
+@Composable
+private fun CampaignsAddFormPreview() {
+    ManijeroTheme(darkTheme = false) {
+        CampaignsScreen(state = previewAddState(), onAction = {})
+    }
+}
+
+@Preview(name = "Campañas — nueva campaña, año repetido, texto grande", widthDp = 360, fontScale = 2f)
+@Composable
+private fun CampaignsAddFormLargeTextPreview() {
+    ManijeroTheme(darkTheme = false) {
+        CampaignsScreen(
+            state = previewAddState().copy(
+                newYear = "2026",
+                labelProblem = NewCampaignLabelProblem.TAKEN,
+            ),
+            onAction = {},
+        )
+    }
+}
+
+private fun previewAddState(): CampaignsState = previewReadyState().copy(
+    adding = true,
+    newYear = "2028",
+    startDay = "1",
+    startMonth = "3",
+    startYear = "2028",
+    endDay = "28",
+    endMonth = "2",
+    endYear = "2029",
+)
 
 @Preview(name = "Campañas — fechas guardadas")
 @Composable

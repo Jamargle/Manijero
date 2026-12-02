@@ -500,7 +500,7 @@ decisions and the acceptance scenarios.
   link from a land opens the per-land section if it was folded. Wide windows never fold and draw plain headings. `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
   `Todavía no ha empezado`, the `Del 1/3/2026 al 28/2/2027` line, `Fechas cambiadas` when its dates
   differ from the March default, and a counted line for its records dated outside the range; only the
-  dates are editable and the label is read-only. The shared campaña selector preselects the campaña
+  dates are editable and the label is read-only. `Añadir una campaña` (full width, 48 dp, absent while an editor is open or the store could not be read) opens a `Nueva campaña` card with a numeric `Primer año de la campaña`, the derived `Campaña 2027/2028` line and the March-to-February dates prefilled and editable; a campaña also comes from this explicit `Guardar`, and a stored label or an overlapping range is refused with its field message and the typed values kept. The shared campaña selector preselects the campaña
   advised for today (the one containing today, else the newest stored by label, else today's March
   draft), lists every stored campaña newest first with the same label, state and date line,
   shows `Se creará al guardar` only where a record can create it, and keeps the choice in screen

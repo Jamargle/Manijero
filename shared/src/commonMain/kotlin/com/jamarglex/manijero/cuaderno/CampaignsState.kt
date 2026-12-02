@@ -10,6 +10,8 @@ enum class CampaignsApiState {
 enum class CampaignsNotice {
     SAVED,
     SAVE_FAILED,
+    ADDED,
+    ADD_FAILED,
 }
 
 /** Why a typed range cannot be saved even though both dates are real. */
@@ -46,6 +48,9 @@ data class CampaignsState(
     val endProblem: CampaignDateProblem? = null,
     val rangeError: CampaignRangeError? = null,
     val notice: CampaignsNotice? = null,
+    val adding: Boolean = false,
+    val newYear: String = "",
+    val labelProblem: NewCampaignLabelProblem? = null,
 ) {
     /** The campaña the editor is changing, or `null` when no editor is open. */
     val editingCampaign: Campaña?
@@ -70,6 +75,12 @@ sealed interface CampaignsAction {
     data class EndMonthChanged(val value: String) : CampaignsAction
     data class EndYearChanged(val value: String) : CampaignsAction
 
+    /** Open the add form with the suggested first year and its March dates prefilled. */
+    data object StartAdd : CampaignsAction
+
+    /** The typed first year of the new campaña changed. */
+    data class NewYearChanged(val value: String) : CampaignsAction
+
     /** Validate the typed range and, when it fits, save exactly the editing campaña's dates. */
     data object Save : CampaignsAction
 }
@@ -84,9 +95,45 @@ fun CampaignsState.reduce(action: CampaignsAction): CampaignsState = when (actio
     CampaignsAction.Save,
     -> this
 
+    CampaignsAction.StartAdd -> {
+        val year = if (apiState == CampaignsApiState.READY && editingId == null && !adding) {
+            suggestedNewCampaignYear(campaigns, today)
+        } else {
+            null
+        }
+        if (year == null) {
+            this
+        } else {
+            withDefaultDates(CampaignLabel(year)).copy(
+                adding = true,
+                newYear = year.toString(),
+                labelProblem = null,
+                startProblem = null,
+                endProblem = null,
+                rangeError = null,
+                notice = null,
+            )
+        }
+    }
+
+    is CampaignsAction.NewYearChanged -> if (!adding) {
+        this
+    } else {
+        val parsed = parseNewCampaignYear(action.value, campaigns)
+        val base = if (parsed is ParsedNewCampaignYear.Label) withDefaultDates(parsed.label) else this
+        base.copy(
+            newYear = action.value,
+            labelProblem = null,
+            startProblem = if (parsed is ParsedNewCampaignYear.Label) null else startProblem,
+            endProblem = if (parsed is ParsedNewCampaignYear.Label) null else endProblem,
+            rangeError = null,
+            notice = null,
+        )
+    }
+
     is CampaignsAction.StartEdit -> {
         val campaign = campaigns.firstOrNull { it.id == action.campaignId }
-        if (campaign == null) {
+        if (campaign == null || adding) {
             this
         } else {
             copy(
@@ -107,6 +154,9 @@ fun CampaignsState.reduce(action: CampaignsAction): CampaignsState = when (actio
 
     CampaignsAction.CancelEdit -> copy(
         editingId = null,
+        adding = false,
+        newYear = "",
+        labelProblem = null,
         startDay = "",
         startMonth = "",
         startYear = "",
@@ -161,6 +211,15 @@ fun CampaignsState.reduce(action: CampaignsAction): CampaignsState = when (actio
         notice = null,
     )
 }
+
+private fun CampaignsState.withDefaultDates(label: CampaignLabel): CampaignsState = copy(
+    startDay = label.defaultStart.day.toString(),
+    startMonth = label.defaultStart.month.toString(),
+    startYear = label.defaultStart.year.toString(),
+    endDay = label.defaultEnd.day.toString(),
+    endMonth = label.defaultEnd.month.toString(),
+    endYear = label.defaultEnd.year.toString(),
+)
 
 /**
  * How many stored records of [campaign] carry a date outside its stored range. Counting only reads:

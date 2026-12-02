@@ -30,7 +30,7 @@ Durable MUST/MUST NOT rules for the local cuaderno aggregate, its stored units a
 
 ## Campaña dates and creation
 
-- **MUST**: a campaña's dates MUST be adjustable only in `Ajustes`, and only a record saved into that campaña's range MAY create it. Opening, reading, retrying, changing a field, or the device day changing MUST NOT create a campaña or write anything; the label is fixed when the campaña is created. Reason: [`cuaderno_campaign`](../specs/cuaderno_campaign.md) keeps an empty store empty and makes every empty campaña the result of a failed record write.
+- **MUST**: a campaña's dates MUST be adjustable only in `Ajustes`, and a campaña MAY be created only by a record saved into its range or by the explicit `Guardar` of `Añadir una campaña` in `Ajustes → Campañas`. Opening, reading, retrying, changing a field, cancelling, or the device day changing MUST NOT create a campaña or write anything; the label is fixed once the campaña is created. Reason: [`cuaderno_campaign`](../specs/cuaderno_campaign.md) keeps an empty store empty, and [`cuaderno_add_campaign`](../specs/cuaderno_add_campaign.md) adds the explicit save by the 2026-12-02 owner decision.
 - **MUST NOT**: a date change MUST NOT move, re-date, hide, or delete a record. Records dated outside the stored range MUST be counted and shown in `Ajustes`, never corrected automatically.
 - **MUST**: a range whose end is not after its start, or that overlaps another campaña, MUST be refused with its plain message, the typed values kept, and no write. Adjacent ranges are allowed.
 - **MUST NOT**: commonMain MUST NOT read a clock. Every date-dependent campaña rule takes `today` as a parameter, supplied by the host `CuadernoClock`. Reason: [`cuaderno_campaign`](../specs/cuaderno_campaign.md).

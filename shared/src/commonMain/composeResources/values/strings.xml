@@ -153,7 +153,15 @@
     <string name="land_backup_restore_failed">No se han podido sustituir los terrenos. Siguen los que tenías. Puedes intentarlo otra vez.</string>
 
     <string name="campaigns_intro">Cada campaña va de marzo a febrero. Puedes cambiar sus fechas cuando quieras.</string>
-    <string name="campaigns_empty">Todavía no hay campañas. La primera se crea al guardar el primer gasto, entrega o ingreso.</string>
+    <string name="campaigns_empty">Todavía no hay campañas. Añade una aquí o se creará al guardar el primer gasto, entrega o ingreso.</string>
+    <string name="campaign_add_action">Añadir una campaña</string>
+    <string name="campaign_add_title">Nueva campaña</string>
+    <string name="campaign_add_intro">Escribe el año en que empieza la campaña. Las fechas se rellenan solas y puedes cambiarlas.</string>
+    <string name="campaign_add_year">Primer año de la campaña</string>
+    <string name="campaign_add_label_line">Campaña %1$s</string>
+    <string name="campaign_add_error_taken">Esa campaña ya existe. Elige otro año.</string>
+    <string name="campaign_add_saved">Campaña añadida.</string>
+    <string name="campaign_add_failed">No se ha podido guardar la campaña. Inténtalo otra vez.</string>
     <string name="campaigns_read_failed">No se ha podido abrir el cuaderno. Inténtalo otra vez.</string>
     <string name="campaigns_retry">Reintentar</string>
     <string name="campaign_state_running">En curso</string>
