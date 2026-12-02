@@ -87,7 +87,6 @@ class GastosScreenInteractionTest {
                     App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
                 }
 
-                onNodeWithText("Cuadernos por terreno").performClick()
                 onNodeWithContentDescription("Gastos de El Llano")
                     .assertHeightIsAtLeast(48.dp)
                     .performClick()

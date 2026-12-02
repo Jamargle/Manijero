@@ -68,7 +68,7 @@ class LandBackupFlowInteractionTest {
                 }
 
                 onNodeWithText("Cuaderno de todos tus terrenos").assertExists()
-                onNodeWithText("Cuadernos por terreno").assertExists().performClick()
+                onNodeWithText("Cuadernos por terreno").assertExists()
                 onNodeWithText("Cuaderno de este terreno").assertExists()
                 onNodeWithContentDescription("Resumen de Mi finca actual").assertExists()
 

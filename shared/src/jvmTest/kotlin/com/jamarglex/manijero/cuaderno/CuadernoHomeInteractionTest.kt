@@ -108,6 +108,7 @@ class CuadernoHomeInteractionTest {
                         state = CuadernoHomeState(
                             lands = listOf(CuadernoHomeLand("land-1", "El Llano")),
                             focusLandId = "removed-land",
+                            folds = CuadernoFolds(perLandOpen = false),
                         ),
                         entries = entries,
                         onAllLandsAction = {}, onOpenAllLands = {},
@@ -116,7 +117,7 @@ class CuadernoHomeInteractionTest {
                     )
                 }
             }
-            // An unknown id opens nothing: on a phone the per-land section stays closed.
+            // An unknown id opens nothing: a closed per-land section stays closed.
             onNodeWithText("Cuadernos por terreno").assertExists()
             onNodeWithText("El Llano").assertDoesNotExist()
             assertEquals(1, handled)
@@ -154,7 +155,7 @@ class CuadernoHomeInteractionTest {
     }
 
     @Test
-    fun aPhoneReadsInOneOrderWithoutTheOldHeadingAndFoldsOnlyThePerLandSection() =
+    fun aPhoneReadsInOneOrderWithoutTheOldHeadingAndStartsWithBothSectionsOpen() =
         runDesktopComposeUiTest(width = 400, height = 1400) {
             setContent { Home(CuadernoHomeState(lands = listOf(llano), allLands = card)) }
 
@@ -168,8 +169,8 @@ class CuadernoHomeInteractionTest {
             ).map { onNodeWithText(it).getBoundsInRoot().top }
             assertEquals(tops.sorted(), tops)
             onNode(stateIs("Cuaderno de todos tus terrenos", "Abierta")).assertHeightIsAtLeast(48.dp)
-            onNode(stateIs("Cuadernos por terreno", "Cerrada")).assertHeightIsAtLeast(48.dp)
-            onNodeWithText("El Llano").assertDoesNotExist()
+            onNode(stateIs("Cuadernos por terreno", "Abierta")).assertHeightIsAtLeast(48.dp)
+            onNodeWithText("El Llano").assertExists()
         }
 
     @Test
@@ -183,17 +184,20 @@ class CuadernoHomeInteractionTest {
                 )
             }
 
-            onNodeWithText("Cuadernos por terreno").performClick()
             onNode(stateIs("Cuadernos por terreno", "Abierta")).assertExists()
             onNode(stateIs("Cuaderno de todos tus terrenos", "Abierta")).assertExists()
             onNodeWithText("El Llano").assertExists()
+
+            onNodeWithText("Cuadernos por terreno").performClick()
+            onNode(stateIs("Cuadernos por terreno", "Cerrada")).assertExists()
+            onNode(stateIs("Cuaderno de todos tus terrenos", "Abierta")).assertExists()
+            onNodeWithText("El Llano").assertDoesNotExist()
 
             onNodeWithText("Cuaderno de todos tus terrenos").performClick()
             onNode(stateIs("Cuaderno de todos tus terrenos", "Cerrada")).assertExists()
             onNodeWithText("Ver el desglose por terreno").assertDoesNotExist()
             // The selector and scope line stay visible while the section is folded.
             onNodeWithText("Campaña 2026/2027").assertExists()
-            onNodeWithText("El Llano").assertExists()
         }
 
     @Test
@@ -220,7 +224,14 @@ class CuadernoHomeInteractionTest {
     fun aKnownLandFocusOpensTheClosedPerLandSectionOnTheFirstFrame() =
         runDesktopComposeUiTest(width = 400, height = 1400) {
             setContent {
-                Home(CuadernoHomeState(lands = listOf(llano), allLands = card, focusLandId = "land-1"))
+                Home(
+                    CuadernoHomeState(
+                        lands = listOf(llano),
+                        allLands = card,
+                        focusLandId = "land-1",
+                        folds = CuadernoFolds(perLandOpen = false),
+                    ),
+                )
             }
             onNodeWithText("El Llano").assertExists()
         }

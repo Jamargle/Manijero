@@ -1,5 +1,6 @@
 package com.jamarglex.manijero.cuaderno
 
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -32,6 +33,32 @@ class CuadernoRestoreTest {
             "the state before the restore stays recoverable on this device",
         )
         assertNull(storage.purgeMarker, "a clean restore clears its marker")
+    }
+
+    @Test
+    fun `export then restore keeps the stored order of same-date records so newest-first survives`() {
+        val source = testCuadernoRepository(MemoryCuadernoStorage())
+        source.createCampaign(marchDraft())
+        val campaignId = source.campaignId()
+        // Same date, deliberately entered out of any alphabetical or amount order.
+        listOf("30,00", "10,00", "20,00").forEach { source.createGasto(gastoDraft(campaignId, amount = it)) }
+        listOf("300", "100", "200").forEach { source.createEntrega(entregaDraft(campaignId, weightKilos = it)) }
+        listOf("30,00", "10,00", "20,00").forEach { source.createIngreso(ingresoDraft(campaignId, amount = it)) }
+        val exported = source.snapshot()
+
+        val text = Json { encodeDefaults = true; explicitNulls = false }
+            .encodeToString(CuadernoBackup.serializer(), CuadernoBackup.of(exported))
+        val decoded = Json.decodeFromString(CuadernoBackup.serializer(), text)
+        val target = testCuadernoRepository(MemoryCuadernoStorage())
+        assertEquals(CuadernoReplaceResult.Replaced, target.replaceAll(assertNotNull(decoded.toSnapshotOrNull()), emptySet()))
+        val restored = target.snapshot()
+
+        assertEquals(exported.gastos.map { it.id }, restored.gastos.map { it.id })
+        assertEquals(exported.entregas.map { it.id }, restored.entregas.map { it.id })
+        assertEquals(exported.ingresos.map { it.id }, restored.ingresos.map { it.id })
+        assertEquals(listOf(2_000L, 1_000L, 3_000L), restored.gastos.newestFirst { it.date }.map { it.totalCents })
+        assertEquals(listOf(200_000L, 100_000L, 300_000L), restored.entregas.newestFirst { it.date }.map { it.weightGrams })
+        assertEquals(listOf(2_000L, 1_000L, 3_000L), restored.ingresos.newestFirst { it.date }.map { it.amountCents })
     }
 
     @Test

@@ -16,3 +16,10 @@
 ## Limits
 
 - Fold state is in memory for the session only, by design.
+
+## Re-validation after owner-requested repair
+
+- Verdict: accept (final; no owner walkthrough).
+- Repair: on phones both Cuaderno sections stay foldable but both start open (brief decision 5, spec and DESIGN.md updated); new `CuadernoRestoreTest` case proves backup encode/decode/replaceAll keeps stored record order, including same-date records.
+- `./scripts/init.sh --feature cuaderno_screens_tidy`: passed. `./scripts/init.sh --fast`: passed (10 offline checks).
+- `--verify` not rerun: the diff only touches shared/ Cuaderno fold logic and tests, which the focused tier covers.

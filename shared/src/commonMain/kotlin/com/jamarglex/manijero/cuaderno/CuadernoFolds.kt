@@ -4,12 +4,11 @@ package com.jamarglex.manijero.cuaderno
 internal enum class CuadernoSection { ALL_LANDS, PER_LAND }
 
 /**
- * Open or closed state of the Cuaderno sections on a phone. The all-lands section starts open and
- * the per-land one closed; wide windows never fold, so [isOpen] ignores the stored state there.
+ * Open or closed state of the Cuaderno sections on a phone. Both sections start open; wide windows never fold, so [isOpen] ignores the stored state there.
  */
 internal data class CuadernoFolds(
     val allLandsOpen: Boolean = true,
-    val perLandOpen: Boolean = false,
+    val perLandOpen: Boolean = true,
 ) {
     fun isOpen(section: CuadernoSection, wide: Boolean): Boolean = wide || when (section) {
         CuadernoSection.ALL_LANDS -> allLandsOpen

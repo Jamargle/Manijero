@@ -494,7 +494,6 @@ class AllLandsScreenInteractionTest {
                         hasText("Rentabilidad estimada: 450,00 €"),
                 ).assertExists()
 
-                onNodeWithText("Cuadernos por terreno").performClick()
                 onNodeWithContentDescription("Resumen de El Llano").performScrollTo().performClick()
 
                 onNodeWithText("2025/2026").assertExists()

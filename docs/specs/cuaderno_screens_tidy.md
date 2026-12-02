@@ -3,13 +3,13 @@
 ## Source metadata
 
 - `id`: `cuaderno_screens_tidy` · `area`: `cuaderno` · `depends_on`: `lands_list_lands_first`, `cuaderno_home_tab`, `cuaderno_campaign_comparison` (all accepted) · `status` at planning: `not_started`
-- User-visible behavior: `Mis terrenos` loses its big heading and shows `Terrenos eliminados` after the last land card. `Cuaderno` loses its `Cuaderno de campaña` heading and reads top to bottom: campaña selector with its scope line, the all-lands section, the per-land section; on a phone the two sections fold. Every gasto, ingreso and entrega list is in one stated date order.
+- User-visible behavior: `Mis terrenos` loses its big heading and shows `Terrenos eliminados` after the last land card. `Cuaderno` loses its `Cuaderno de campaña` heading and reads top to bottom: campaña selector with its scope line, the all-lands section, the per-land section; on a phone the two sections fold and both start open. Every gasto, ingreso and entrega list is in one stated date order.
 - Verification: focused shared tests for the list order on every list, the fold model, the Cuaderno home folds and the removed-link position; screenshot captures of both screens at 360 dp 2× text and wide; both host compiles. Commands are in Focused verification.
 - Notes — source: the owner-approved brief [`docs/design/cuaderno-refinements/cuaderno_screens_tidy.brief.md`](../design/cuaderno-refinements/cuaderno_screens_tidy.brief.md); its "Owner decisions (2026-12-02)" are final and are not reopened. **No owner walkthrough: validator accept is final.** The add actions on the all-lands section are `cuaderno_shared_records`'s, the add-campaña action is `cuaderno_add_campaign`'s.
 
 ## Goal
 
-Make the two busiest screens quieter and easier to scan: no heading that repeats the tab, the controls in the order a person uses them, the long per-land list out of the way on a phone, and every record list in the order a person expects.
+Make the two busiest screens quieter and easier to scan: no heading that repeats the tab, the controls in the order a person uses them, the long per-land list foldable on a phone, and every record list in the order a person expects.
 
 ## Non-goals
 
@@ -43,7 +43,7 @@ Given the cuaderno cannot be read · Then the selector, scope line, figures and 
 
 ### 5. On a phone both sections fold
 
-Given the content width is below `WideWindowBreakpoint` · Then each of the two section headers is a button at least 48 dp tall, full width, with the section title, a decorative arrow (`ic_arrow_up` when open, `ic_arrow_down` when closed), heading semantics, and a state description `Abierta` or `Cerrada` read by screen readers · And on first show the all-lands section is open and the per-land section is closed · When the person taps a header · Then that section opens or closes and its state description changes; the other section is untouched · And the choice survives going to a record screen, `Resumen` or the all-lands detail and back, and switching tabs and back, while the app stays open; a restart returns to the defaults.
+Given the content width is below `WideWindowBreakpoint` · Then each of the two section headers is a button at least 48 dp tall, full width, with the section title, a decorative arrow (`ic_arrow_up` when open, `ic_arrow_down` when closed), heading semantics, and a state description `Abierta` or `Cerrada` read by screen readers · And on first show both sections are open · When the person taps a header · Then that section opens or closes and its state description changes; the other section is untouched · And the choice survives going to a record screen, `Resumen` or the all-lands detail and back, and switching tabs and back, while the app stays open; a restart returns to the defaults.
 
 ### 6. On wide windows nothing folds
 
@@ -51,7 +51,7 @@ Given the content width is at or above `WideWindowBreakpoint` · Then both secti
 
 ### 7. A land focus request opens the per-land section
 
-Given a phone width, the per-land section closed, and `Mis terrenos`' `Cuaderno` link for land X (`focusLandId`) · When `Cuaderno` opens · Then the per-land section is open (and stays open afterwards) and land X's card is brought into view as accepted · Given the id names a land that is no longer listed · Then nothing opens or scrolls because of it (the accepted no-op).
+Given a phone width, the per-land section folded by the person, and `Mis terrenos`' `Cuaderno` link for land X (`focusLandId`) · When `Cuaderno` opens · Then the per-land section is open (and stays open afterwards) and land X's card is brought into view as accepted · Given the id names a land that is no longer listed · Then nothing opens or scrolls because of it (the accepted no-op).
 
 ### 8. One date order on every record list
 
@@ -63,7 +63,7 @@ Given 360 dp at 2× text · Then the section headers, selector, scope line and t
 
 ## Technical approach
 
-- **Fold model (pure).** New `cuaderno/CuadernoFolds.kt`: `enum class CuadernoSection { ALL_LANDS, PER_LAND }`; `data class CuadernoFolds(allLandsOpen = true, perLandOpen = false)` with `isOpen(section, wide)` (always true when `wide`), `toggled(section)` and `opened(section)`. `CuadernoHomeState` gains `folds: CuadernoFolds = CuadernoFolds()`.
+- **Fold model (pure).** New `cuaderno/CuadernoFolds.kt`: `enum class CuadernoSection { ALL_LANDS, PER_LAND }`; `data class CuadernoFolds(allLandsOpen = true, perLandOpen = true)` with `isOpen(section, wide)` (always true when `wide`), `toggled(section)` and `opened(section)`. `CuadernoHomeState` gains `folds: CuadernoFolds = CuadernoFolds()`.
 - **State holder.** `App.kt` keeps `var cuadernoFolds by remember { mutableStateOf(CuadernoFolds()) }` next to `viewedCampaign` (in memory, never `rememberSaveable`, never stored) and passes it with an `onToggleSection` callback; the `Cuaderno` link handler that sets `focusLandId` also sets `cuadernoFolds = cuadernoFolds.opened(PER_LAND)`. `CuadernoHomeScreen` additionally renders the per-land section open whenever `focusLandId` resolves to a listed land, so the first frame already contains the card to bring into view.
 - **Cuaderno screen.** `CuadernoHomeScreen` reads the content width from a `BoxWithConstraints` (as `LandListScreen`/`screenHorizontalPadding` do) and compares it with `WideWindowBreakpoint`. Drop the heading `Text`. Render `CampaignSelector` and the `all_lands_scope` line directly from `AllLandsCardState` (campaigns, today, selected, campaignLabel). `AllLandsCard` loses its heading, selector, scope line and `onSelectCampaign`, becoming the section body (figures, empty note, `Ver el desglose por terreno`); the section header is the new `cuaderno/ui/CuadernoSectionHeader.kt` (title, open, foldable, onToggle) used for both sections: a `clickable(role = Button)` row with `stateDescription` and `heading()` when foldable, `ManijeroSectionHeader` as today when not. A closed section composes no body.
 - **Mis terrenos.** In `LandListScreen`, delete the heading `Text`; move the existing removed-link block from above the confirmation to after the `when` that renders the failed/empty/populated content and before the end-clearance `Spacer`. The measured `endClearance` already keeps the last control above the floating action.
@@ -84,7 +84,7 @@ UI involved: yes. Rules: [DESIGN.md](../../DESIGN.md) "Direction B" (Mis terreno
 
 ## Durable documentation impact (required)
 
-- `DESIGN.md`: update — "Mis terrenos" bullet (no big heading, `Terrenos eliminados` after the last card); "Cuaderno" bullet (order: description, selector and scope, all-lands section, per-land section; phone fold defaults, 48 dp button headers announcing `Abierta`/`Cerrada`, session-only state, wide never folds, focus opens per-land); "Icon set" notes the two arrows also mark an open/closed section.
+- `DESIGN.md`: update — "Mis terrenos" bullet (no big heading, `Terrenos eliminados` after the last card); "Cuaderno" bullet (order: description, selector and scope, all-lands section, per-land section; phone fold defaults (both open), 48 dp button headers announcing `Abierta`/`Cerrada`, session-only state, wide never folds, focus opens per-land); "Icon set" notes the two arrows also mark an open/closed section.
 - `docs/constraints/cuaderno.md`: update — one MUST: every gasto, ingreso and entrega list MUST show the newest date first and, on the same date, the most recently entered first (reverse of stored order); no creation timestamp is added.
 - `docs/screenshot-regression.md` and the golden count in `docs/progress/known-limitations.md`: update — new captures and re-recorded frames per host.
 - `ARCHITECTURE.md`, `AGENTS.md`, `CONSTRAINTS.md`, `CONTEXT.md`, `docs/domain-model.md`, `docs/owner-guide/`, `docs/risks-and-open-questions.md`: not needed — no boundary, workflow, index row, term, owner command or risk changes. The accepted `docs/specs/cuaderno_home_tab.md` is history and is not edited.

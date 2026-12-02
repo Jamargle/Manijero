@@ -35,9 +35,11 @@ class CuadernoFoldNavigationTest {
                     App(landRepository = lands, cuadernoRepository = cuaderno, cuadernoClock = clock)
                 }
 
+                onNode(stateIs("Cuadernos por terreno", "Abierta")).assertExists()
+                onNode(stateIs("Cuaderno de todos tus terrenos", "Abierta")).assertExists()
+                onNodeWithText("Cuadernos por terreno").performClick()
                 onNode(stateIs("Cuadernos por terreno", "Cerrada")).assertExists()
                 onNodeWithText("Cuadernos por terreno").performClick()
-                onNode(stateIs("Cuadernos por terreno", "Abierta")).assertExists()
 
                 onNodeWithContentDescription("Gastos de El Llano").performClick()
                 onNodeWithContentDescription("Volver").performClick()

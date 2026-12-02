@@ -7,21 +7,21 @@ import kotlin.test.assertTrue
 
 class CuadernoFoldsTest {
     @Test
-    fun a_phone_starts_with_all_lands_open_and_per_land_closed() {
+    fun a_phone_starts_with_both_sections_open() {
         val folds = CuadernoFolds()
         assertTrue(folds.isOpen(CuadernoSection.ALL_LANDS, wide = false))
-        assertFalse(folds.isOpen(CuadernoSection.PER_LAND, wide = false))
+        assertTrue(folds.isOpen(CuadernoSection.PER_LAND, wide = false))
     }
 
     @Test
     fun toggling_one_section_leaves_the_other_untouched() {
         val toggled = CuadernoFolds().toggled(CuadernoSection.PER_LAND)
-        assertTrue(toggled.perLandOpen)
+        assertFalse(toggled.perLandOpen)
         assertTrue(toggled.allLandsOpen)
         val again = toggled.toggled(CuadernoSection.ALL_LANDS)
         assertFalse(again.allLandsOpen)
-        assertTrue(again.perLandOpen)
-        assertEquals(CuadernoFolds(allLandsOpen = true, perLandOpen = true), again.toggled(CuadernoSection.ALL_LANDS))
+        assertFalse(again.perLandOpen)
+        assertEquals(CuadernoFolds(allLandsOpen = true, perLandOpen = false), again.toggled(CuadernoSection.ALL_LANDS))
     }
 
     @Test

@@ -18,8 +18,8 @@
 4. `Cuaderno` order: the campaña selector and its scope line first (out of the all-lands card, still
    driving the all-lands figures), then the all-lands section (`Cuaderno de todos tus terrenos`
    figures and `Ver el desglose por terreno`), then the per-land section.
-5. On phone width (below `WideWindowBreakpoint`) both sections fold: the all-lands section starts
-   **open**, the per-land section starts **folded**. Each header is a 48 dp button that announces
+5. On phone width (below `WideWindowBreakpoint`) both sections fold and **both start open**
+   (owner revision 2026-12-02; it replaced "per-land starts folded"). Each header is a 48 dp button that announces
    open/closed to screen readers. The fold state survives navigation while the app is open. On wide
    windows nothing folds. A focus request for a land (`focusLandId`) opens the per-land section first.
 6. Sort order: the owner saw an order that looked wrong but could not say where. Audit every record

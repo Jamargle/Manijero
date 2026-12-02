@@ -495,9 +495,9 @@ decisions and the acceptance scenarios.
   cuaderno store. Order (`cuaderno_screens_tidy`, no `Cuaderno de campaña` heading): description, campaña
   selector with its `Campaña …` scope line, the all-lands section, the per-land section. Below
   `WideWindowBreakpoint` each section header is a full-width 48 dp button (title, `ic_arrow_up` open /
-  `ic_arrow_down` closed, heading semantics, state `Abierta` / `Cerrada`); the all-lands section starts
-  open and the per-land one closed, the choice lives in memory for the session only, and the `Cuaderno`
-  link from a land opens the per-land section. Wide windows never fold and draw plain headings. `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
+  `ic_arrow_down` closed, heading semantics, state `Abierta` / `Cerrada`); both sections start
+  open, the choice lives in memory for the session only, and the `Cuaderno`
+  link from a land opens the per-land section if it was folded. Wide windows never fold and draw plain headings. `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
   `Todavía no ha empezado`, the `Del 1/3/2026 al 28/2/2027` line, `Fechas cambiadas` when its dates
   differ from the March default, and a counted line for its records dated outside the range; only the
   dates are editable and the label is read-only. The shared campaña selector preselects the campaña

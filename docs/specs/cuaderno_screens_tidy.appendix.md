@@ -73,6 +73,12 @@
 - Audit: one sorting site per list (the three controllers); all now use `newestFirst`. Backup restore: `CuadernoStoreFormat` decoding rejects out-of-order sections and no backup or restore code sorts records, so restore keeps stored order.
 - Goldens recorded with `:shared:recordDesktopScreenshots` / `recordAndroidScreenshots` and opened: new `land_list_large_text`, `cuaderno_home_both_open_large_text` (both hosts); re-recorded every `land_list_*`, `cuaderno_home_light`, `cuaderno_home_large_text`, `app_shell_lands_*` (4). Files on disk 82 Desktop / 73 Android (`docs/screenshot-regression.md`).
 
+2026-12-02 repair (owner decision 5 revised: both sections start open on phones; backup order pinned).
+- `CuadernoFolds` default `perLandOpen = true`; tests updated, and the taps on `Cuadernos por terreno` removed from Gastos, Entregas, Resumen, AllLands and backup-flow interaction tests.
+- New `CuadernoRestoreTest` case `export then restore keeps the stored order of same-date records…`: backup section encode, decode, `replaceAll`, then gastos, entregas and ingresos keep stored order and `newestFirst` gives the tie-break.
+- Goldens: re-recorded both hosts, no PNG changed (the 2x 360 dp frames are filled by the all-lands section either way). Files on disk 82 Desktop / 73 Android; `known-limitations.md` updated to 155 (82 + 73).
+- `./scripts/init.sh --feature cuaderno_screens_tidy` and `--fast`: see the final run below.
+
 ## Validator checklist
 
 - [ ] Scope matches the contract; non-goals respected (no totals, store, backup or `AllLands*` controller/state change).
