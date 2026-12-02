@@ -15,7 +15,7 @@ Durable MUST/MUST NOT rules for land editing, fields, storage, automatic copies,
 - **MUST**: every stored land MUST have a trimmed non-blank zone of at most 80 characters, both on
   create and on edit; clearing it MUST block the save. Reason: `land_measurement_fields` made the
   zone the second required identity field.
-- **MUST**: the current land store MUST have one canonical versioned format (`land-store-v2`: active
+- **MUST**: the current land store MUST have one canonical versioned format (`land-store-v3`: active
   and removed sections in one aggregate) and one current decoder. The recovery transition MUST migrate
   existing valid `land-store-v1` records exactly once, preserving every decoded record as active;
   after migration, the old format is input only and MUST NOT become a second ongoing write/read path.

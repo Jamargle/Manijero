@@ -227,7 +227,8 @@ private fun CampaignsState.withDefaultDates(label: CampaignLabel): CampaignsStat
  */
 fun recordsOutsideRange(snapshot: CuadernoSnapshot, campaign: Campaña): Int {
     fun outside(date: CuadernoDate): Boolean = date < campaign.start || date > campaign.end
-    return snapshot.gastos.count { it.campaignId == campaign.id && outside(it.date) } +
+    // A spread gasto never counts: its date is the purchase day, not a part's day.
+    return snapshot.gastos.count { it.spread == null && it.campaignId == campaign.id && outside(it.date) } +
         snapshot.entregas.count { it.campaignId == campaign.id && outside(it.date) } +
         snapshot.ingresos.count { it.campaignId == campaign.id && outside(it.date) }
 }

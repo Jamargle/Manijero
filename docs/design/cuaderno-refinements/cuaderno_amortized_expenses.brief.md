@@ -60,3 +60,35 @@ question; it is not decided in the spec.
 
 - No residual value, no depreciation methods other than equal parts, no tax treatment.
 - Ingresos and entregas are never spread.
+
+## Owner answers to the open questions (2026-12-02)
+
+Every `OPEN Qn` in the spec is decided as follows; treat it as `DECIDED Qn`.
+
+- Q1: (b) the form's campaña selector, defaulting to the date's campaña, which may be created on save if not stored.
+- Q2: (a) inclusive edge days.
+- Q3: (a) a land already removed at install uses its stored removal date.
+- Q4: (a) a part row shows, and sorts by, its campaña's first day.
+- Q5: (a) `Terminar` lives in the edit form, with the end date, saved with `Guardar`.
+- Q6: (a) keep `parte k de N`, add a line saying it includes the remaining parts; `Cambiar` can clear the ending.
+- Q7: (b) refuse when any part would be 0,00 €: `El importe es demasiado pequeño para repartirlo en tantas campañas.`
+- Q8: (a) a part with no present land is listed in `Gastos sin terreno`.
+- Q9: the proposed copy table is approved as written.
+- Q10: (a) a spread gasto never counts in the `Ajustes → Campañas` outside-range warning.
+- Q11: (a) refuse an end date in a missing campaña or a gap (`spread_end_date_error`).
+
+## Owner answers after implementation (2026-12-03)
+
+- E1. `Terminar` with an end date in the last campaña is recorded as ended in that last part, with
+  the ended note on its row.
+- E2. The ending stays tied to the campaña of the end date. Changing the number of campañas or the
+  first campaña keeps it there (its part number may change, e.g. part 4 becomes part 3).
+- E3. If after such a change the ending campaña is no longer one of the gasto's campañas, `Guardar`
+  is refused: `La campaña en la que terminó ya no forma parte de este gasto. Quita el final o cambia los datos.`
+- E4. When editing a gasto that has an ending, the form shows `Terminado en la campaña %1$s.`
+  above the `Terminar` date field.
+- E5. A ticked land the land store does not know is never present: its part goes to the other
+  present ticked lands, or to `sin terreno` when none is present.
+- E6. Removing a gasto that is both spread and shared shows one note:
+  `Se quitará de todas sus campañas y de todos sus terrenos.`
+- E7. Part rows (description, else category, as the first text) and `Incluye las partes que faltaban.` are approved as built.

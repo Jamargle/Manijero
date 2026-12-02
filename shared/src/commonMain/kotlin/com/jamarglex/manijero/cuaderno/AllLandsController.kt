@@ -103,7 +103,7 @@ internal class AllLandsController(
     }
 
     private fun readSnapshot(): CuadernoSnapshot? = try {
-        repository.snapshot()
+        repository.effectiveSnapshot()
     } catch (_: Exception) {
         null
     }

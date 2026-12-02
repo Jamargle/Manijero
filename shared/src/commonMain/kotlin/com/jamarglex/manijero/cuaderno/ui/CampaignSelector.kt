@@ -44,6 +44,8 @@ internal fun CampaignSelector(
     modifier: Modifier = Modifier,
     selected: CampaignChoice? = null,
     includeNew: CampaignChoice.New? = null,
+    /** A label for the dropdown other than the shared one, e.g. the first campaña of a spread. */
+    label: String? = null,
 ) {
     val creation = includeNew?.takeIf { candidate -> campaigns.none { it.label == candidate.label } }
     val choices: List<CampaignChoice> = listOfNotNull(creation) + storedChoicesNewestFirst(campaigns)
@@ -75,7 +77,7 @@ internal fun CampaignSelector(
     val newSuffix = stringResource(Res.string.campaign_selector_new)
     val optionTexts = choices.map { choice -> choice.optionText(newSuffix) }
     ManijeroDropdownField(
-        label = stringResource(Res.string.campaign_selector_label),
+        label = label ?: stringResource(Res.string.campaign_selector_label),
         options = optionTexts,
         selected = effective.optionText(newSuffix),
         onSelect = { text ->

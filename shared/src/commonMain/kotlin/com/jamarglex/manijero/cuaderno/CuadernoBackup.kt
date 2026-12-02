@@ -244,6 +244,15 @@ data class PortableGasto(
     val amountCents: Long? = null,
     val productLines: List<PortableProductLine> = emptyList(),
     val jornales: PortableJornales? = null,
+    /** Present only for a gasto spread over several campañas (`version: 5`); omitted otherwise. */
+    val spread: PortableSpread? = null,
+)
+
+/** How a portable gasto is spread: [count] campañas, and [endedCampaign] (a label) when `Terminar` moved the rest. */
+@Serializable
+data class PortableSpread(
+    val count: Int,
+    val endedCampaign: String? = null,
 )
 
 /** One product line of a portable gasto. */
@@ -294,8 +303,11 @@ internal enum class CuadernoBackupShape {
     /** `version: 3`: a `landId` per gasto and ingreso, an ingreso category on every ingreso. */
     ONE_LAND,
 
-    /** `version: 4`: `shares` and `split` per gasto and ingreso. */
+    /** `version: 4`: `shares` and `split` per gasto and ingreso, no spread. */
     SHARES,
+
+    /** `version: 5`: as [SHARES], and a gasto may carry `spread`. */
+    SPREAD,
 }
 
 /** A `version: 2` or `3` gasto, read only so it can be handed on in the current shape. */
@@ -373,8 +385,11 @@ internal object CuadernoBackupFormat {
         val records = (gastos + ingresos).map { it as? JsonObject ?: return null }
         val withShares = records.count { it.containsKey("shares") || it.containsKey("split") }
         val withLand = records.count { it.containsKey("landId") }
-        if (shape == CuadernoBackupShape.SHARES) {
+        if (shape == CuadernoBackupShape.SHARES || shape == CuadernoBackupShape.SPREAD) {
             if (withShares != records.size || withLand != 0) return null
+            // `spread` belongs to `version: 5` only; an older file that carries it mixes the shapes.
+            val anySpread = gastos.any { (it as? JsonObject)?.containsKey("spread") == true }
+            if (shape == CuadernoBackupShape.SHARES && anySpread) return null
             return runCatching {
                 strictJson.decodeFromJsonElement(CuadernoBackup.serializer(), element)
             }.getOrNull()
@@ -437,6 +452,7 @@ private fun PortableGasto.toGasto(shares: List<LandShare>, split: SplitMode): Ga
     amountCents = amountCents,
     productLines = productLines.map { it.toProductLine() },
     jornales = jornales?.toJornales(),
+    spread = spread?.let { SpreadPlan(it.count, it.endedCampaign) },
 )
 
 private fun PortableProductLine.toProductLine(): ProductLine = ProductLine(
@@ -471,6 +487,7 @@ private fun Gasto.toPortable(): PortableGasto = PortableGasto(
             pricePerJornalCents = jornal.pricePerJornalCents,
         )
     },
+    spread = spread?.let { PortableSpread(it.count, it.endedCampaign) },
 )
 
 private fun overlaps(first: Campaña, second: Campaña): Boolean =

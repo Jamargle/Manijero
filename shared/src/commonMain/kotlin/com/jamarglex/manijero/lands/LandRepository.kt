@@ -23,7 +23,8 @@ interface LandStorage {
  * The store holds the current aggregate format written by [LandStoreFormat]. An existing
  * `land-store-v1` snapshot is read once as migration input: every decoded record becomes an active land
  * and the aggregate is written back before that read returns it, so the old shape never becomes a
- * second ongoing read or write path. A refused migration write propagates, so the person sees a failed
+ * second ongoing read or write path. A `land-store-v2` aggregate (no removal history) reads with an
+ * empty history, is kept as a same-device copy, and is written back as `v3` the same way. A refused migration write propagates, so the person sees a failed
  * read and the old store stays untouched instead of being silently replaced.
  *
  * [automaticSnapshots] keeps bounded same-device copies of the aggregate ([LandSnapshotStorage]). A
@@ -128,15 +129,17 @@ class LandRepository(
      * Returns exactly the removed record [id] to the **end** of the active list with every stored field
      * unchanged. The other active and removed lands keep their order.
      */
-    fun restore(id: String): LandLifecycleResult {
+    fun restore(id: String, now: Long = nowEpochMillis()): LandLifecycleResult {
         val snapshot = readSnapshot()
         val index = snapshot.removed.indexOfFirst { it.land.id == id }
         if (index < 0) return LandLifecycleResult.Missing
-        val land = snapshot.removed[index].land
+        val removed = snapshot.removed[index]
+        val land = removed.land
         return writeTransition(
             snapshot.copy(
                 active = snapshot.active + land,
                 removed = snapshot.removed.filterIndexed { position, _ -> position != index },
+                absences = snapshot.absences + LandAbsence(id, removed.removedAtEpochMillis, now),
             ),
             land,
         )
@@ -161,6 +164,7 @@ class LandRepository(
             writePurgeMarker(purged)
             val updated = snapshot.copy(
                 removed = snapshot.removed.filterIndexed { position, _ -> position != index },
+                absences = snapshot.absences.filterNot { it.landId == id },
             )
             storage.write(LandStoreFormat.encode(updated))
             recordAutomaticCopy(updated)
@@ -237,13 +241,30 @@ class LandRepository(
         }
         val purged = purgedIds()
         val decoded = LandStoreFormat.decode(stored)
-        if (decoded != null) return decoded.withoutIds(purged)
+        if (decoded != null) {
+            val filtered = decoded.withoutIds(purged)
+            if (LandStoreFormat.isLegacyAggregate(stored)) persistMigration(requireNotNull(stored), filtered)
+            return filtered
+        }
         if (stored == null) {
             // No primary store yet: a first run, not a damaged one. A copy left behind by an earlier
             // install is still recovered below before this is accepted as empty.
             return restoreFromAutomaticCopies(purged) ?: LandSnapshot()
         }
         return restoreFromAutomaticCopies(purged) ?: throw LandStoreUnreadableException()
+    }
+
+    /**
+     * Writes the migrated `land-store-v3` aggregate after keeping the old store as a same-device
+     * automatic copy. A refused copy or write propagates, so the caller reports a failed read and the
+     * old store stays the primary one.
+     */
+    private fun persistMigration(oldStore: String, migrated: LandSnapshot) {
+        automaticSnapshots?.let { copies ->
+            val kept = LandSnapshotFormat.wrap(oldStore)
+            if (copies.readSnapshots().firstOrNull() != kept) copies.writeSnapshot(kept)
+        }
+        writeSnapshot(migrated)
     }
 
     /**
@@ -328,6 +349,7 @@ private fun LandSnapshot.withoutIds(ids: Set<String>): LandSnapshot =
         copy(
             active = active.filterNot { land -> land.id in ids },
             removed = removed.filterNot { removed -> removed.land.id in ids },
+            absences = absences.filterNot { absence -> absence.landId in ids },
         )
     }
 

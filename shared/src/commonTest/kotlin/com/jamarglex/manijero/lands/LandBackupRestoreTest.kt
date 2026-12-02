@@ -84,7 +84,7 @@ class LandBackupRestoreTest {
     }
 
     @Test
-    fun `an export with a cuaderno writes version 4 with both stores`() = runTest {
+    fun `an export with a cuaderno writes version 5 with both stores`() = runTest {
         val repository = LandRepository(RecordingStore(), idGenerator = ids())
         repository.create(LandDraft("Los Olivos", "El Llano"), 1)
         val cuadernoStorage = MemoryCuadernoStorage()
@@ -103,7 +103,7 @@ class LandBackupRestoreTest {
         assertEquals(LandBackupNotice.EXPORTED, controller.state.notice)
         assertEquals("manijero-copia.json", files.savedName)
         val text = assertNotNull(files.saved)
-        assertEquals(4, Json.parseToJsonElement(text).jsonObject.getValue("version").jsonPrimitive.int)
+        assertEquals(5, Json.parseToJsonElement(text).jsonObject.getValue("version").jsonPrimitive.int)
         val valid = assertIs<LandBackupDecodeResult.Valid>(LandBackupFormat.decode(text))
         assertEquals(repository.snapshot(), valid.snapshot)
         assertEquals(CuadernoBackup.of(cuaderno.snapshot()), valid.cuaderno)

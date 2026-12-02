@@ -65,12 +65,12 @@ class LandStoreUnreadableException :
     Exception("The local land store and its automatic copies are unreadable")
 
 /**
- * One automatic copy: integrity metadata plus one complete `land-store-v2` aggregate.
+ * One automatic copy: integrity metadata plus one complete `land-store-v3` aggregate (or an older one a read migrates).
  *
  * ```text
  * manijero-land-snapshot-1
  * checksum=<FNV-1a 64 of everything after this line>
- * land-store-v2
+ * land-store-v3
  * active
  * …
  * removed

@@ -135,14 +135,20 @@ internal class GastosController(
             refresh(selected = listState.selected, notice = null)
             return
         }
+        val effective = readEffective() ?: run {
+            refresh(selected = listState.selected, notice = null)
+            return
+        }
+        // The form edits the stored gasto, never a part: `snapshot` is raw, `effective` only decides
+        // whether the row is still on the list being shown.
         val gasto = snapshot.gastos.firstOrNull { it.id == gastoId } ?: run {
-            listState = buildListState(snapshot, listState.selected, listState.notice)
+            listState = buildListState(effective, listState.selected, listState.notice)
             return
         }
         // The row must belong to the list being shown: it includes the viewed land, or has two or
         // more lands on the all-lands list. A stale row can therefore never open someone else's form.
-        if (!gasto.belongsTo(listState)) {
-            listState = buildListState(snapshot, listState.selected, listState.notice)
+        if (effective.gastos.none { it.id == gastoId && it.belongsTo(listState) }) {
+            listState = buildListState(effective, listState.selected, listState.notice)
             return
         }
         val lands = landsProvider() ?: run {
@@ -317,7 +323,7 @@ internal class GastosController(
                 formState = working.copy(showProblems = true, storageFailed = true)
                 return@launch
             }
-            val fresh = readSnapshot()
+            val fresh = readEffective()
             if (fresh == null) {
                 formState = working.copy(showProblems = true, storageFailed = true)
                 return@launch
@@ -372,21 +378,30 @@ internal class GastosController(
                 categoryFailed = false,
                 showProblems = false,
             )
-            if (fresh != null) {
+            val effective = readEffective()
+            if (effective != null) {
                 // Rows were resolved against the old names, so the list is rebuilt from the rename.
-                listState = buildListState(fresh, listState.selected, listState.notice)
+                listState = buildListState(effective, listState.selected, listState.notice)
             }
         }
     }
 
+    /** The stored records, the only ones a form or a write may start from. */
     private fun readSnapshot(): CuadernoSnapshot? = try {
         repository.snapshot()
     } catch (_: Exception) {
         null
     }
 
+    /** The records with every spread gasto as its yearly parts, for rows and totals only. */
+    private fun readEffective(): CuadernoSnapshot? = try {
+        repository.effectiveSnapshot()
+    } catch (_: Exception) {
+        null
+    }
+
     private fun refresh(selected: CampaignChoice?, notice: GastosNotice?) {
-        val snapshot = readSnapshot()
+        val snapshot = readEffective()
         listState = if (snapshot == null || landsProvider() == null) {
             listState.copy(
                 apiState = GastosApiState.UNREADABLE,

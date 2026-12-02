@@ -83,7 +83,7 @@ class CuadernoBackupSharesTest {
         val valid = assertIs<LandBackupDecodeResult.Valid>(decoded(text))
 
         assertEquals(snapshot, valid.cuaderno?.toSnapshotOrNull())
-        assertEquals(4, Json.parseToJsonElement(text).jsonObject.getValue("version").jsonPrimitive.content.toInt())
+        assertEquals(5, Json.parseToJsonElement(text).jsonObject.getValue("version").jsonPrimitive.content.toInt())
         assertEquals(
             listOf(SplitMode.EQUAL, SplitMode.TREES),
             valid.cuaderno?.toSnapshotOrNull()?.gastos?.map { it.split },

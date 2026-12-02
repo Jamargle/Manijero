@@ -101,7 +101,7 @@ class LandBackupFormatTest {
     @Test
     fun `another format version is refused before its contents are read`() {
         val lands = LandBackupFormat.portable(sampleSnapshot())
-        assertProblem(LandBackupProblem.UNSUPPORTED_VERSION, LandBackupFormat.encodeFile(lands, version = 5))
+        assertProblem(LandBackupProblem.UNSUPPORTED_VERSION, LandBackupFormat.encodeFile(lands, version = 6))
         assertProblem(LandBackupProblem.UNSUPPORTED_VERSION, LandBackupFormat.encodeFile(lands, version = 0))
         assertProblem(
             LandBackupProblem.DAMAGED,
@@ -151,14 +151,14 @@ class LandBackupFormatTest {
     }
 
     @Test
-    fun `the version 4 file holds both sections and a checksum for each`() {
+    fun `the version 5 file holds both sections and a checksum for each`() {
         val root = Json.parseToJsonElement(v2File()).jsonObject
 
         assertEquals(
             setOf("format", "version", "checksum", "lands", "cuaderno", "cuadernoChecksum"),
             root.keys,
         )
-        assertEquals(4, root.getValue("version").jsonPrimitive.int)
+        assertEquals(5, root.getValue("version").jsonPrimitive.int)
         assertEquals(
             setOf("campaigns", "categories", "gastos", "entregas", "ingresos"),
             root.getValue("cuaderno").jsonObject.keys,
@@ -193,7 +193,7 @@ class LandBackupFormatTest {
     fun `the size cap and the suggested name are the portable file's`() {
         assertEquals(8 * 1024 * 1024, MAX_BACKUP_BYTES)
         assertEquals("manijero-copia.json", LAND_BACKUP_SUGGESTED_FILE_NAME)
-        assertTrue(LandBackupFormat.VERSION == 4 && LandBackupFormat.ONE_LAND_VERSION == 3 && LandBackupFormat.NO_INGRESO_CATEGORY_VERSION == 2 && LandBackupFormat.LANDS_ONLY_VERSION == 1)
+        assertTrue(LandBackupFormat.VERSION == 5 && LandBackupFormat.SHARES_VERSION == 4 && LandBackupFormat.ONE_LAND_VERSION == 3 && LandBackupFormat.NO_INGRESO_CATEGORY_VERSION == 2 && LandBackupFormat.LANDS_ONLY_VERSION == 1)
     }
 
     @Test

@@ -61,13 +61,13 @@ sealed interface LandBackupDecodeResult {
  * The portable backup: one plaintext JSON file that Android and Desktop both write and read, holding
  * the lands **and** the whole cuaderno.
  *
- * This is the **external** contract, deliberately separate from the private `land-store-v2` and
- * `cuaderno-store-v3` codecs: the private stores may change shape without breaking files people keep.
+ * This is the **external** contract, deliberately separate from the private `land-store-v3` and
+ * `cuaderno-store-v4` codecs: the private stores may change shape without breaking files people keep.
  *
  * ```json
  * {
  *   "format": "manijero-land-backup",
- *   "version": 4,
+ *   "version": 5,
  *   "checksum": "fnv1a64:<hex over lands>",
  *   "lands": { "active": [ … ], "removed": [ … ] },
  *   "cuaderno": { "campaigns": [ … ], "categories": [ … ], "gastos": [ … ], … },
@@ -92,8 +92,11 @@ sealed interface LandBackupDecodeResult {
 object LandBackupFormat {
     const val FORMAT: String = "manijero-land-backup"
 
-    /** The version this app writes: lands and a cuaderno whose gastos and ingresos carry shares. */
-    const val VERSION: Int = 4
+    /** The version this app writes: as [SHARES_VERSION], plus spread gastos and the land removal history. */
+    const val VERSION: Int = 5
+
+    /** The version whose gastos and ingresos carry shares but no spread; still read. */
+    const val SHARES_VERSION: Int = 4
 
     /** The version whose gastos and ingresos name one `landId` each (a general gasto has none); still read. */
     const val ONE_LAND_VERSION: Int = 3
@@ -131,7 +134,7 @@ object LandBackupFormat {
      * exports and what every earlier export already is.
      */
     fun encode(snapshot: LandSnapshot): String =
-        encodeFile(snapshot.toPortable(), version = LANDS_ONLY_VERSION)
+        encodeFile(snapshot.copy(absences = emptyList()).toPortable(), version = LANDS_ONLY_VERSION)
 
     /** The complete backup file for both stores, active and removed lands in their stored order. */
     fun encode(snapshot: LandSnapshot, cuaderno: CuadernoBackup): String =
@@ -178,7 +181,7 @@ object LandBackupFormat {
         }
         val version = (header["version"] as? JsonPrimitive)?.takeUnless { it.isString }?.intOrNull
             ?: return invalid(LandBackupProblem.DAMAGED)
-        if (version !in setOf(VERSION, ONE_LAND_VERSION, NO_INGRESO_CATEGORY_VERSION, LANDS_ONLY_VERSION)) {
+        if (version !in setOf(VERSION, SHARES_VERSION, ONE_LAND_VERSION, NO_INGRESO_CATEGORY_VERSION, LANDS_ONLY_VERSION)) {
             return invalid(LandBackupProblem.UNSUPPORTED_VERSION)
         }
         return if (version == LANDS_ONLY_VERSION) {
@@ -186,8 +189,10 @@ object LandBackupFormat {
         } else {
             decodeBoth(
                 element,
+                version,
                 when (version) {
-                    VERSION -> CuadernoBackupShape.SHARES
+                    VERSION -> CuadernoBackupShape.SPREAD
+                    SHARES_VERSION -> CuadernoBackupShape.SHARES
                     ONE_LAND_VERSION -> CuadernoBackupShape.ONE_LAND
                     else -> CuadernoBackupShape.NO_INGRESO_CATEGORY
                 },
@@ -201,16 +206,19 @@ object LandBackupFormat {
             strictJson.decodeFromJsonElement(PortableLandsOnlyBackupFile.serializer(), element)
         }.getOrNull() ?: return invalid(LandBackupProblem.DAMAGED)
         if (file.checksum != checksumOf(file.lands)) return invalid(LandBackupProblem.DAMAGED)
+        // The removal history belongs to `version: 5`; an older file that carries it mixes the shapes.
+        if (file.lands.absences != null) return invalid(LandBackupProblem.DAMAGED)
         val snapshot = file.lands.toSnapshotOrNull() ?: return invalid(LandBackupProblem.INVALID_CONTENT)
         if (!hasUniqueIds(snapshot)) return invalid(LandBackupProblem.INVALID_CONTENT)
         return LandBackupDecodeResult.Valid(snapshot, cuaderno = null)
     }
 
-    private fun decodeBoth(element: JsonElement, shape: CuadernoBackupShape): LandBackupDecodeResult {
+    private fun decodeBoth(element: JsonElement, version: Int, shape: CuadernoBackupShape): LandBackupDecodeResult {
         val file = runCatching {
             strictJson.decodeFromJsonElement(PortableLandBackupFile.serializer(), element)
         }.getOrNull() ?: return invalid(LandBackupProblem.DAMAGED)
         if (file.checksum != checksumOf(file.lands)) return invalid(LandBackupProblem.DAMAGED)
+        if (version != VERSION && file.lands.absences != null) return invalid(LandBackupProblem.DAMAGED)
         // Both keys are written by this app and their absence half-imports a file, so either one
         // missing is damage rather than an older shape.
         val cuadernoElement = file.cuaderno ?: return invalid(LandBackupProblem.DAMAGED)
@@ -268,6 +276,15 @@ internal data class PortableLandBackupFile(
 internal data class PortableLands(
     val active: List<PortableLand>,
     val removed: List<PortableRemovedLand>,
+    /** The closed removal periods (`version: 5`); omitted, not empty, when there are none. */
+    val absences: List<PortableAbsence>? = null,
+)
+
+@Serializable
+internal data class PortableAbsence(
+    val landId: String,
+    val removedAtEpochMillis: Long,
+    val recoveredAtEpochMillis: Long,
 )
 
 @Serializable
@@ -300,6 +317,9 @@ internal data class PortableLand(
 private fun LandSnapshot.toPortable() = PortableLands(
     active = active.map { it.toPortable() },
     removed = removed.map { PortableRemovedLand(it.land.toPortable(), it.removedAtEpochMillis) },
+    absences = absences.takeIf { it.isNotEmpty() }?.map {
+        PortableAbsence(it.landId, it.removedAtEpochMillis, it.recoveredAtEpochMillis)
+    },
 )
 
 private fun Land.toPortable() = PortableLand(
@@ -326,7 +346,12 @@ private fun PortableLands.toSnapshotOrNull(): LandSnapshot? {
             removedAtEpochMillis = removed.removedAtEpochMillis,
         )
     }
-    return LandSnapshot(active = activeLands, removed = removedLands)
+    val knownIds = activeLands.map { it.id } + removedLands.map { it.land.id }
+    val closed = absences.orEmpty().map { absence ->
+        if (absence.landId !in knownIds || absence.recoveredAtEpochMillis < absence.removedAtEpochMillis) return null
+        LandAbsence(absence.landId, absence.removedAtEpochMillis, absence.recoveredAtEpochMillis)
+    }
+    return LandSnapshot(active = activeLands, removed = removedLands, absences = closed)
 }
 
 /**

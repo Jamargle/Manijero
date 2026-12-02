@@ -39,6 +39,7 @@ data class GastoDraft(
     val amount: String? = null,
     val productLines: List<ProductLineDraft> = emptyList(),
     val jornales: JornalesDraft? = null,
+    val spread: SpreadPlan? = null,
 ) {
     /** An ordinary gasto of one land. */
     constructor(
@@ -148,6 +149,7 @@ internal fun GastoDraft.toGasto(id: String, allowUnassigned: Boolean = false): G
         amountCents = direct,
         productLines = lines,
         jornales = work,
+        spread = spread,
     )
 }
 

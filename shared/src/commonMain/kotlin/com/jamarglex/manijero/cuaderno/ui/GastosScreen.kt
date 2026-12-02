@@ -120,6 +120,11 @@ import manijero.shared.generated.resources.gastos_shared_intro
 import manijero.shared.generated.resources.shared_delete_note
 import manijero.shared.generated.resources.shared_mark
 import manijero.shared.generated.resources.shared_row_total
+import manijero.shared.generated.resources.spread_delete_note
+import manijero.shared.generated.resources.spread_delete_shared_note
+import manijero.shared.generated.resources.spread_first_label
+import manijero.shared.generated.resources.spread_includes_remaining
+import manijero.shared.generated.resources.spread_row
 import manijero.shared.generated.resources.gastos_add_action
 import manijero.shared.generated.resources.gastos_changed
 import manijero.shared.generated.resources.gastos_count
@@ -251,6 +256,23 @@ internal fun GastoRow(
     } else {
         null
     }
+    val part = gasto.part
+    val spreadLine = part?.let {
+        stringResource(
+            Res.string.spread_row,
+            gasto.description ?: category,
+            it.number,
+            it.count,
+            formatCents(row.amountCents),
+            formatCents(it.wholeCents),
+        )
+    }
+    val deleteNote = when {
+        part != null && gasto.isShared -> stringResource(Res.string.spread_delete_shared_note)
+        part != null -> stringResource(Res.string.spread_delete_note)
+        gasto.isShared -> stringResource(Res.string.shared_delete_note)
+        else -> null
+    }
     val changeDescription = stringResource(Res.string.gastos_row_change_description, date)
     val removeDescription = stringResource(Res.string.gastos_row_remove_description, date)
 
@@ -272,10 +294,17 @@ internal fun GastoRow(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 Text(
-                    text = formatCents(row.amountCents),
+                    text = spreadLine ?: formatCents(row.amountCents),
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
+                if (part?.includesRemaining == true) {
+                    Text(
+                        text = stringResource(Res.string.spread_includes_remaining),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 sharedTotal?.let { line ->
                     Text(
                         text = line,
@@ -283,7 +312,7 @@ internal fun GastoRow(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                gasto.description?.let { description ->
+                gasto.description?.takeIf { part == null }?.let { description ->
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodyLarge,
@@ -326,7 +355,7 @@ internal fun GastoRow(
                 failed = deleteFailed,
                 onCancel = onCancelDelete,
                 onConfirm = onConfirmDelete,
-                note = if (gasto.isShared) stringResource(Res.string.shared_delete_note) else null,
+                note = deleteNote,
             )
         }
     }
@@ -358,7 +387,8 @@ internal fun GastoFormScreen(
         campaigns = state.campaigns,
         today = state.today,
         selected = state.selected,
-        includeNew = state.includeNew,
+        includeNew = state.offeredNew,
+        selectorLabel = if (state.spreadEnabled) stringResource(Res.string.spread_first_label) else null,
         onSelect = { choice -> onAction(GastoFormAction.CampaignSelected(choice)) },
         hasFieldProblem = state.showProblems && validation.hasFieldProblem,
         storageFailed = state.storageFailed,
@@ -449,6 +479,7 @@ private fun GastoFormFields(
     )
     GastoProductFields(state, validation, onAction)
     GastoJornalesFields(state, validation, onAction)
+    SpreadSection(state, validation, onAction)
 }
 
 /**

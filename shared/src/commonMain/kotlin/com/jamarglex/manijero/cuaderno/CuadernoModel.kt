@@ -190,6 +190,10 @@ data class Gasto(
     val amountCents: Long?,
     val productLines: List<ProductLine>,
     val jornales: Jornales?,
+    /** How this gasto is spread over several campañas, or `null` for an ordinary one. Stored. */
+    val spread: SpreadPlan? = null,
+    /** The part this derived record stands for; set only by [expandSpread], never stored or encoded. */
+    val part: SpreadPart? = null,
 ) : SharedRecord {
     /** An ordinary gasto of one land, which carries the whole amount. */
     constructor(
@@ -229,12 +233,22 @@ data class Gasto(
         require(amountCents != null || productLines.isNotEmpty() || jornales != null) {
             "A gasto needs a direct amount, a product line, or jornales"
         }
+        require(spread == null || !spreadTooSmall(gastoTotal(amountCents, productLines, jornales), spread.count)) {
+            "The amount is too small to spread"
+        }
+        require(part == null || spread != null) { "A part belongs to a spread gasto" }
+        require(part == null || (part.count == spread?.count && part.wholeCents == gastoTotal(amountCents, productLines, jornales))) {
+            "The part does not match its gasto"
+        }
         requireValidShares(shares, split, totalCents, allowUnassigned = true)
     }
 
-    /** The direct amount plus every whole-céntimo component total; never stored. */
+    /**
+     * The direct amount plus every whole-céntimo component total, or, on a derived [part], that
+     * campaña's part of it. Never stored.
+     */
     override val totalCents: Long
-        get() = gastoTotal(amountCents, productLines, jornales)
+        get() = part?.partCents ?: gastoTotal(amountCents, productLines, jornales)
 }
 
 internal fun gastoTotal(amountCents: Long?, productLines: List<ProductLine>, jornales: Jornales?): Long =

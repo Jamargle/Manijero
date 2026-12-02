@@ -506,6 +506,11 @@ decisions and the acceptance scenarios.
   shows `Se creará al guardar` only where a record can create it, and keeps the choice in screen
   state, never on the device. A new `Aceituna entregada` form opens on today's date and `Vuelo`, and
   a new `Gastos` or `Dinero recibido` form opens on today's date; an edit shows only stored values.
+  The `Gastos` form ends with the checkbox `Repartir en varias campañas` (off by default; 48 dp row): on, it asks
+  `¿En cuántas campañas?` (2 to 30) and relabels the campaña selector `¿Desde qué campaña?`; changing a spread gasto adds
+  `Terminar` with an end date, each refusal beside its field. A part row reads `Camión · parte 3 de 10 · 3 000 € (total
+  30 000 €)`, dated and sorted by its campaña's first day, plus `Incluye las partes que faltaban.` after `Terminar`, and the form says `Terminado en la campaña …` above its date; `Quitar`
+  says `Se quitará de todas sus campañas.` (`… y de todos sus terrenos.` when also shared) ([`cuaderno_amortized_expenses`](docs/specs/cuaderno_amortized_expenses.md)).
   In the date editor the six fields and `Cancelar`/`Guardar` take one
   full-width row each from 1.5× text, so a four-digit year never clips. See the [campaña contract](docs/specs/cuaderno_campaign.md).
   Each Cuaderno card ends with `Cuaderno de este terreno` and its plain entry buttons in a

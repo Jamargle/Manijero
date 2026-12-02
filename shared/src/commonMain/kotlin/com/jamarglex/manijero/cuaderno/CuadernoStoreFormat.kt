@@ -4,13 +4,13 @@ package com.jamarglex.manijero.cuaderno
  * The local cuaderno store: one versioned aggregate with five always-written sections.
  *
  * ```text
- * cuaderno-store-v3
+ * cuaderno-store-v4
  * campaigns
  * id|label|startIso|endIso
  * categories
  * id|name
  * gastos
- * id|campaignId|dateIso|categoryId|description|amountCents|jornalDaysMilli|jornalPriceCents|lineCount|(lineName|lineQuantityMilli|lineUnit|linePriceCents)*|split|shareCount|(landId|cents|trees)*
+ * id|campaignId|dateIso|categoryId|description|amountCents|jornalDaysMilli|jornalPriceCents|lineCount|(lineName|lineQuantityMilli|lineUnit|linePriceCents)*|split|shareCount|(landId|cents|trees)*|spreadCount|spreadEndedCampaign
  * entregas
  * id|campaignId|landId|dateIso|weightGrams|rendimientoTenths|origin
  * ingresos
@@ -19,8 +19,10 @@ package com.jamarglex.manijero.cuaderno
  *
  * Every marker is always written, even for an empty section, so an empty store is the six header
  * lines and a reader can tell a complete aggregate from a truncated one. A missing header, a missing
- * or repeated section marker, or markers out of order is not a `cuaderno-store-v3` value at all.
- * Older values are still read and never written again: `v2` (one `landId` per gasto and ingreso,
+ * or repeated section marker, or markers out of order is not a `cuaderno-store-v4` value at all.
+ * `spreadCount` and `spreadEndedCampaign` (a label) close a gasto line and are empty for an ordinary gasto; the
+ * stored shares are always the whole gasto's. Older values are still read and never written again:
+ * `v3` (the same lines without the two spread fields), `v2` (one `landId` per gasto and ingreso,
  * empty for a general gasto) and `v1` (ingresos also without a category, read with the default one).
  * A general gasto becomes a shared gasto split equally over the lands [migrateGeneralShares] picks
  * from the active lands the caller supplies; with no active land it stays unassigned (no share). `split` is `EQUAL` or
@@ -36,7 +38,8 @@ package com.jamarglex.manijero.cuaderno
  * empty field.
  */
 internal object CuadernoStoreFormat {
-    private const val HEADER = "cuaderno-store-v3"
+    private const val HEADER = "cuaderno-store-v4"
+    private const val HEADER_V3 = "cuaderno-store-v3"
     private const val HEADER_V2 = "cuaderno-store-v2"
     private const val HEADER_V1 = "cuaderno-store-v1"
     private const val CAMPAIGNS = "campaigns"
@@ -47,6 +50,7 @@ internal object CuadernoStoreFormat {
     private const val SEPARATOR = "|"
     private const val GASTO_FIXED_FIELDS_V2 = 10
     private const val GASTO_FIXED_FIELDS = 9
+    private const val SPREAD_FIELDS = 2
     private const val SHARE_FIELDS = 3
     private const val GASTO_LINE_FIELDS = 4
     private const val ENTREGA_FIELDS = 7
@@ -73,10 +77,10 @@ internal object CuadernoStoreFormat {
         return lines.joinToString("\n")
     }
 
-    /** `true` when [value] is a `v1` or `v2` store, which a read must rewrite as `v3`. */
+    /** `true` when [value] is a `v1`, `v2` or `v3` store, which a read must rewrite as `v4`. */
     fun isLegacy(value: String?): Boolean {
         val header = value?.lineSequence()?.firstOrNull()
-        return header == HEADER_V2 || header == HEADER_V1
+        return header == HEADER_V3 || header == HEADER_V2 || header == HEADER_V1
     }
 
     /**
@@ -95,7 +99,8 @@ internal object CuadernoStoreFormat {
         val lines = value.lineSequence().toList()
         val legacy = lines.firstOrNull() == HEADER_V1
         val older = legacy || lines.firstOrNull() == HEADER_V2
-        if (lines.firstOrNull() != HEADER && !older) return null
+        val withoutSpread = lines.firstOrNull() == HEADER_V3
+        if (lines.firstOrNull() != HEADER && !older && !withoutSpread) return null
         val lands by lazy(migrationLands)
         val positions = MARKERS.map { marker ->
             val found = lines.indices.filter { lines[it] == marker }
@@ -133,7 +138,7 @@ internal object CuadernoStoreFormat {
 
         val decodedGastos = sections[2].map { line ->
             if (older) decodeLegacyGasto(line) { total, date -> migrateGeneralShares(total, date, lands) }
-            else decodeGasto(line)?.let(LegacyGasto::Kept)
+            else decodeGasto(line, withSpread = !withoutSpread)?.let(LegacyGasto::Kept)
         }
         skipped = skipped || decodedGastos.any { it == null }
         val gastos = decodedGastos.filterNotNull().mapNotNull { (it as? LegacyGasto.Kept)?.gasto }.filter { gasto ->
@@ -199,6 +204,8 @@ internal object CuadernoStoreFormat {
             add(line.pricePerUnitCents.toString())
         }
         addShares(gasto)
+        add(gasto.spread?.count?.toString().orEmpty())
+        add(gasto.spread?.endedCampaign.orEmpty())
     }
 
     private fun MutableList<String>.addShares(record: SharedRecord) {
@@ -212,11 +219,15 @@ internal object CuadernoStoreFormat {
     }
 
     /** The split and shares that start at [start]; they must end exactly at the last field. */
-    private fun decodeShares(fields: List<String>, start: Int): Pair<SplitMode, List<LandShare>> {
+    private fun decodeShares(
+        fields: List<String>,
+        start: Int,
+        trailing: Int = 0,
+    ): Pair<SplitMode, List<LandShare>> {
         val split = SplitMode.valueOf(fields[start])
         val count = fields[start + 1].toInt()
         require(count >= 0)
-        require(fields.size == start + 2 + count * SHARE_FIELDS)
+        require(fields.size == start + 2 + count * SHARE_FIELDS + trailing)
         val shares = (0 until count).map { index ->
             val first = start + 2 + index * SHARE_FIELDS
             LandShare(fields[first], fields[first + 1].toLong(), fields[first + 2].ifEmpty { null }?.toInt())
@@ -262,14 +273,22 @@ internal object CuadernoStoreFormat {
         category
     }.getOrNull()
 
-    private fun decodeGasto(line: String): Gasto? = runCatching {
+    private fun decodeGasto(line: String, withSpread: Boolean): Gasto? = runCatching {
         val fields = line.split(SEPARATOR).map(::unescapeToken)
         require(fields.size >= GASTO_FIXED_FIELDS)
         val lineCount = fields[8].toInt()
         require(lineCount >= 0)
         val sharesStart = GASTO_FIXED_FIELDS + lineCount * GASTO_LINE_FIELDS
         require(fields.size > sharesStart + 1)
-        val (split, shares) = decodeShares(fields, sharesStart)
+        val (split, shares) = decodeShares(fields, sharesStart, trailing = if (withSpread) SPREAD_FIELDS else 0)
+        val spread = if (withSpread) {
+            val first = fields.size - SPREAD_FIELDS
+            fields[first].ifEmpty { null }?.let { count ->
+                SpreadPlan(count.toInt(), fields[first + 1].ifEmpty { null })
+            }.also { require(it != null || fields[first + 1].isEmpty()) { "An ending without a spread" } }
+        } else {
+            null
+        }
         val parts = gastoParts(fields, jornalDaysIndex = 6, lineCountIndex = 8, firstLine = GASTO_FIXED_FIELDS)
         Gasto(
             id = fields[0],
@@ -282,6 +301,7 @@ internal object CuadernoStoreFormat {
             amountCents = fields[5].ifEmpty { null }?.toLong(),
             productLines = parts.first,
             jornales = parts.second,
+            spread = spread,
         )
     }.getOrNull()
 

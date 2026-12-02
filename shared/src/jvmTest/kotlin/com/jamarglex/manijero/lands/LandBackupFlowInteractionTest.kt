@@ -138,7 +138,7 @@ class LandBackupFlowInteractionTest {
                 onNodeWithText("Copia guardada", substring = true).assertExists()
                 val exported = assertNotNull(files.saved)
                 assertEquals(
-                    4,
+                    5,
                     Json.parseToJsonElement(exported).jsonObject.getValue("version").jsonPrimitive.int,
                 )
                 val exportedFile = assertIs<LandBackupDecodeResult.Valid>(LandBackupFormat.decode(exported))

@@ -96,7 +96,7 @@ class CuadernoStoreMigrationTest {
 
         val first = repository.snapshot()
 
-        assertTrue(assertNotNull(storage.primary).startsWith("cuaderno-store-v3\n"))
+        assertTrue(assertNotNull(storage.primary).startsWith("cuaderno-store-v4\n"))
         assertTrue(storage.copies.any { it.contains(old) }, "the old store is kept as an automatic copy")
         val writes = storage.primaryWrites
         assertEquals(first, repository.snapshot(), "a second read is identical")

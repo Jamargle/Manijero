@@ -60,7 +60,8 @@ enum class CuadernoReplaceResult {
  *
  * An older store (`v1`/`v2`) is migrated when it is first read: its general gastos become shared
  * gastos over the lands [landsForMigration] returns, a same-device copy of the old store is kept, and
- * the `v3` store is written before the read returns. A land list or a write that cannot be had makes
+ * the `v4` store is written before the read returns. A `v3` store reads as ordinary (not spread)
+ * gastos and is written back as `v4` the same way. A land list or a write that cannot be had makes
  * the cuaderno unreadable ([CuadernoStoreUnreadableException]) and writes nothing else, never empty.
  *
  * [purgeLand] is the durable side of a permanent land deletion: a marker first, then the primary
@@ -85,6 +86,24 @@ class CuadernoRepository(
      */
     fun snapshot(): CuadernoSnapshot = readSnapshot()
 
+    /**
+     * [snapshot] with each spread gasto replaced by its yearly parts ([expandSpread]) over the land
+     * history [landsForMigration] returns: the one read every figure, chart, comparison and list
+     * uses. It is for reading only: never write it back, because a part is not a stored gasto. The
+     * land source is read only when a spread gasto exists, and one that cannot be read makes the
+     * cuaderno unreadable ([CuadernoStoreUnreadableException]), never a guess.
+     */
+    fun effectiveSnapshot(): CuadernoSnapshot {
+        val raw = readSnapshot()
+        if (raw.gastos.none { it.spread != null }) return raw
+        val lands = try {
+            landsForMigration()
+        } catch (_: Exception) {
+            throw CuadernoStoreUnreadableException()
+        }
+        return expandSpread(raw, lands)
+    }
+
     /** The recovery the app has not told the person about yet, consumed so it is announced once. */
     fun consumeRecovery(): CuadernoStoreRecovery? = pendingRecovery.also { pendingRecovery = null }
 
@@ -92,13 +111,13 @@ class CuadernoRepository(
     fun adviseCampaign(today: CuadernoDate): CampaignAdvice =
         adviseCampaign(snapshot().campaigns, today)
 
-    /** [landTotals] over the stored records. */
+    /** [landTotals] over the effective records: a spread gasto counts only its yearly part. */
     fun landTotals(campaignId: String, landId: String): CuadernoTotals =
-        landTotals(snapshot(), campaignId, landId)
+        landTotals(effectiveSnapshot(), campaignId, landId)
 
-    /** [campaignTotals] over the stored records: every record once, at its full amount. */
+    /** [campaignTotals] over the effective records: every record once, a spread gasto by its part. */
     fun campaignTotals(campaignId: String): CuadernoTotals =
-        campaignTotals(snapshot(), campaignId)
+        campaignTotals(effectiveSnapshot(), campaignId)
 
     fun createCampaign(draft: CampaignDraft): CuadernoWriteResult {
         val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
@@ -374,7 +393,7 @@ class CuadernoRepository(
     }
 
     /**
-     * Writes the migrated `v3` store, after keeping the old store as a same-device automatic copy so
+     * Writes the migrated `v4` store, after keeping the old store as a same-device automatic copy so
      * a migration can never lose data irrecoverably. A refused copy or write is an unreadable
      * cuaderno: nothing is presented as migrated and the old store is still the primary.
      */
@@ -476,6 +495,7 @@ class CuadernoRepository(
     /** Whether [snapshot] can hold this gasto: its campaña and category exist and its land is free. */
     private fun CuadernoSnapshot.accepts(gasto: Gasto): Boolean =
         hasCampaign(gasto.campaignId) &&
+            endingInsideSeries(gasto) &&
             hasCategory(gasto.categoryId) &&
             areLandsWritable(gasto.landIds)
 
@@ -486,6 +506,14 @@ class CuadernoRepository(
         hasCampaign(ingreso.campaignId) &&
             BUILT_IN_INGRESO_CATEGORIES.any { it.id == ingreso.categoryId } &&
             areLandsWritable(ingreso.landIds)
+
+    /** A spread gasto's ending campaña must fall inside the campañas the gasto covers. */
+    private fun CuadernoSnapshot.endingInsideSeries(gasto: Gasto): Boolean {
+        val plan = gasto.spread ?: return true
+        if (plan.endedCampaign == null) return true
+        val first = campaigns.firstOrNull { it.id == gasto.campaignId }?.let { CampaignLabel.parse(it.label) } ?: return false
+        return plan.endedPart(first) != null
+    }
 
     private fun CuadernoSnapshot.hasCampaign(id: String): Boolean = campaigns.any { it.id == id }
 

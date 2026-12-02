@@ -75,12 +75,12 @@ class CuadernoStoreUnreadableException :
     Exception("The local cuaderno store and its automatic copies are unreadable")
 
 /**
- * One automatic copy: integrity metadata plus one complete `cuaderno-store-v3` aggregate (or an older one a read migrates).
+ * One automatic copy: integrity metadata plus one complete `cuaderno-store-v4` aggregate (or an older one a read migrates).
  *
  * ```text
  * manijero-cuaderno-snapshot-1
  * checksum=<FNV-1a 64 of everything after this line>
- * cuaderno-store-v3
+ * cuaderno-store-v4
  * campaigns
  * …
  * ```

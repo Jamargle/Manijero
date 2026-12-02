@@ -34,7 +34,7 @@ class LocalLandBackupDesktopStoreTest {
                 LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 reopened.consumeRecovery(),
             )
-            assertTrue(Files.readString(path).startsWith("land-store-v2\nactive\n"))
+            assertTrue(Files.readString(path).startsWith("land-store-v3\nactive\n"))
             val copiedIds = snapshotFiles(path).mapNotNull { file ->
                 LandSnapshotFormat.unwrap(Files.readString(file))
             }

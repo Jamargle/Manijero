@@ -123,6 +123,7 @@ internal fun CuadernoFormScaffold(
     onCancel: () -> Unit,
     fields: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    selectorLabel: String? = null,
 ) {
     ManijeroScreen(modifier = modifier) {
         Text(
@@ -136,6 +137,7 @@ internal fun CuadernoFormScaffold(
             selected = selected,
             onSelect = onSelect,
             includeNew = includeNew,
+            label = selectorLabel,
         )
         fields()
         totalLine()
