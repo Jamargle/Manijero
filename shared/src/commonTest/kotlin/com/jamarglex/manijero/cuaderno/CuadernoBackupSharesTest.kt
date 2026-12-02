@@ -122,4 +122,30 @@ class CuadernoBackupSharesTest {
         val valid = assertIs<LandBackupDecodeResult.Valid>(decoded(text))
         assertEquals(null, valid.cuaderno)
     }
+
+    @Test
+    fun a_version_3_file_whose_lands_are_all_removed_keeps_its_general_gasto_unassigned() {
+        val removedOnly = LandSnapshot(removed = lands.active.map { com.jamarglex.manijero.lands.RemovedLand(it, 1) })
+        val file = Json.parseToJsonElement(olderFile()).jsonObject
+        // Rebuild a file whose lands are all removed around the same older cuaderno section.
+        val rebuilt = Json.parseToJsonElement(LandBackupFormat.encode(removedOnly, CuadernoBackup.of(CuadernoSnapshot()))).jsonObject
+        val section = file.getValue("cuaderno")
+        val withOldSection = Json.encodeToString(
+            JsonElement.serializer(),
+            JsonObject(
+                rebuilt + mapOf(
+                    "version" to JsonPrimitive(3),
+                    "cuaderno" to section,
+                    "cuadernoChecksum" to JsonPrimitive(LandBackupFormat.cuadernoChecksumOf(section)),
+                ),
+            ),
+        )
+
+        val valid = assertIs<LandBackupDecodeResult.Valid>(decoded(withOldSection))
+        val snapshot = assertNotNull(valid.cuaderno?.toSnapshotOrNull())
+
+        assertEquals(listOf("land-1"), snapshot.gastos.first().landIds)
+        assertEquals(true, snapshot.gastos.last().isUnassigned)
+        assertEquals(1_001L, snapshot.gastos.last().totalCents)
+    }
 }

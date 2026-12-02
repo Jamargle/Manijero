@@ -110,6 +110,8 @@ internal class GastosController(
             refresh(selected = listState.selected, notice = null)
             return
         }
+        // Adding needs an active land to tick; the screen explains why, so no form opens without one.
+        if (lands.isEmpty()) return
         listState = listState.copy(notice = null, deleteId = null, deleteFailed = false)
         val options = pickerOptions(lands)
         val landId = listState.landId
@@ -470,6 +472,9 @@ internal class GastosController(
     }
 }
 
-/** Whether this gasto belongs on the list [state] shows: it includes the land, or is shared. */
+/**
+ * Whether this gasto belongs on the list [state] shows: it includes the land, or (all-lands list) is
+ * shared by two or more lands or still unassigned.
+ */
 private fun Gasto.belongsTo(state: GastosListState): Boolean =
-    if (state.shared) isShared else state.landId?.let(::includes) == true
+    if (state.shared) isShared || isUnassigned else state.landId?.let(::includes) == true

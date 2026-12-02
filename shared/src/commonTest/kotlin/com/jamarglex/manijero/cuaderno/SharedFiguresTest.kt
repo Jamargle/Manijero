@@ -134,4 +134,44 @@ class SharedFiguresTest {
         assertEquals(CuadernoPurgeResult.Done, repository.purgeLand("land-2"), "and is idempotent")
         assertEquals(expected, repository.snapshot().gastos.single().shares.map { it.landId to it.cents })
     }
+
+    private fun unassignedStore(): CuadernoSnapshot {
+        val old = listOf(
+            "cuaderno-store-v2", "campaigns", "campaign-0|2026/2027|2026-03-01|2027-02-28", "categories", "gastos",
+            "gasto-g|campaign-0||2026-04-02|seguros||10001|||0", "entregas", "ingresos",
+            "ingreso-0|campaign-0|land-1|2027-01-20|venta_aceituna|50000",
+        ).joinToString("\n")
+        val oldStorage = MemoryCuadernoStorage().also { it.primary = old }
+        return CuadernoRepository(oldStorage, oldStorage, CuadernoIds()::next).snapshot()
+    }
+
+    @Test
+    fun an_unassigned_gasto_has_its_own_breakdown_row_and_counts_only_in_the_all_lands_totals() {
+        val snapshot = unassignedStore()
+
+        val rows = campaignBreakdown(snapshot, "campaign-0", listOf(land("land-1")), emptyList())
+        val totals = campaignTotals(snapshot, "campaign-0")
+
+        assertEquals(listOf(BreakdownRowKind.LAND, BreakdownRowKind.GENERAL), rows.map { it.kind })
+        assertNull(rows.first().totals.gastosCents, "no land holds it")
+        assertEquals(10_001L, rows.last().totals.gastosCents)
+        assertEquals(totals.gastosCents, rows.sumOf { it.totals.gastosCents ?: 0L })
+        assertEquals(10_001L, campaignCategoryTotals(snapshot, "campaign-0").gastos.sumOf { it.cents })
+        assertEquals(0, campaignBreakdown(repository.snapshot(), campaignId, emptyList(), emptyList()).count { it.kind == BreakdownRowKind.GENERAL })
+    }
+
+    @Test
+    fun a_purge_never_touches_an_unassigned_gasto() {
+        val oldStorage = MemoryCuadernoStorage().also {
+            it.primary = listOf(
+                "cuaderno-store-v2", "campaigns", "campaign-0|2026/2027|2026-03-01|2027-02-28", "categories", "gastos",
+                "gasto-g|campaign-0||2026-04-02|seguros||10001|||0", "entregas", "ingresos",
+            ).joinToString("\n")
+        }
+        val repository = CuadernoRepository(oldStorage, oldStorage, CuadernoIds()::next)
+
+        repository.purgeLand("land-1")
+
+        assertTrue(repository.snapshot().gastos.single().isUnassigned)
+    }
 }

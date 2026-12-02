@@ -1,5 +1,6 @@
 package com.jamarglex.manijero.cuaderno
 
+import com.jamarglex.manijero.lands.Land
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNull
@@ -92,7 +93,7 @@ class CuadernoSplitTest {
     }
 
     @Test
-    fun landCreatedOnIsTheUtcDay() {
+    fun landCreatedOnIsTheUtcDayUntilAHostInstallsItsCalendar() {
         assertEquals(CuadernoDate(1970, 1, 1), landCreatedOn(0))
         assertEquals(CuadernoDate(1970, 1, 1), landCreatedOn(86_399_999))
         assertEquals(CuadernoDate(1970, 1, 2), landCreatedOn(86_400_000))
@@ -126,10 +127,30 @@ class CuadernoSplitTest {
         assertEquals(listOf(LandShare("old", 1000)), migrateGeneralShares(1000, date, lands))
         // none by date: every active land
         assertEquals(listOf(500L, 500L), cents(migrateGeneralShares(1000, CuadernoDate(2015, 1, 1), lands)))
-        // no active land: every removed land
+        // no active land: unassigned, never split among removed lands
         val removedOnly = listOf(land("g1", CuadernoDate(2019, 1, 1), false), land("g2", CuadernoDate(2019, 1, 1), false))
-        assertEquals(listOf("g1", "g2"), migrateGeneralShares(1001, date, removedOnly)!!.map { it.landId })
-        // no land at all
-        assertNull(migrateGeneralShares(1000, date, emptyList()))
+        assertEquals(emptyList(), migrateGeneralShares(1001, date, removedOnly))
+        // no land at all: unassigned too, never dropped
+        assertEquals(emptyList(), migrateGeneralShares(1000, date, emptyList()))
+    }
+
+    @Test
+    fun theLandCreationDayFollowsTheInstalledCalendar() {
+        val utc = LandCreationDay.calendar
+        try {
+            // A calendar one hour ahead of UTC: 23:30 UTC on the 1st is already the 2nd there.
+            LandCreationDay.calendar = LandCalendar { utcDayOf(it + 3_600_000L) }
+            val lateOnTheFirst = 1_796_169_600_000L - 1_800_000L // 2026-12-01T23:30Z
+            assertEquals(CuadernoDate(2026, 12, 1), utcDayOf(lateOnTheFirst))
+            assertEquals(CuadernoDate(2026, 12, 2), landCreatedOn(lateOnTheFirst))
+            assertEquals(
+                CuadernoDate(2026, 12, 2),
+                pickerOptions(
+                    listOf(Land(id = "a", name = "A", zone = "Z", createdAtEpochMillis = lateOnTheFirst, updatedAtEpochMillis = 0)),
+                ).single().createdOn,
+            )
+        } finally {
+            LandCreationDay.calendar = utc
+        }
     }
 }

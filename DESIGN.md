@@ -523,12 +523,14 @@ decisions and the acceptance scenarios.
   the land search, and is absent when the land store failed or no cuaderno exists. The detail opens
   with the same selector and figures, then `Por terreno` and the note that what is shared between
   lands is split among them and adds up to the total of all: one row per active land in list order (or `Sin apuntes en esta campaña.`),
-  removed lands with records marked `Terreno quitado` and any unknown land id as `Otros terrenos`; the
+  removed lands with records marked `Terreno quitado`, any unknown land id as `Otros terrenos` and, only while old unassigned gastos exist, `Gastos generales (sin terreno)`; the
   rows always equal the all-lands figures. Then `Gastos de varios terrenos` and `Dinero recibido de
   varios terrenos` list the records of two or more lands, each with its total and an honest empty
-  line; the two add actions (`Añadir gasto`, `Añadir dinero recibido`) sit in the top bar's `⋮` menu,
+  line; `Gastos sin terreno` follows, only while old unassigned gastos exist (rows with `Cambiar`/`Quitar`
+  and a total; with no active land they can be changed and stay unassigned, otherwise saving needs a
+  ticked land); the two add actions (`Añadir gasto`, `Añadir ingreso`) sit in the top bar's `⋮` menu,
   and the Cuaderno all-lands section carries the same two 48 dp buttons beside `Ver el desglose por
-  terreno` (hidden with no active land). Both forms open with `¿A qué terrenos corresponde?`, a
+  terreno`; with no active land they explain that a land must be added or recovered first and open no form. Both forms open with `¿A qué terrenos corresponde?`, a
   48 dp checkbox per land (the land's own screen ticks that land; the all-lands entry ticks the lands
   created by the record's date), `¿Cómo se reparte?` with `A partes iguales` or `Según el número de
   olivos` once two lands are ticked, and one `Nombre: importe` preview line per land. A shared row

@@ -64,15 +64,20 @@ class CuadernoStoreMigrationTest {
     }
 
     @Test
-    fun a_general_gasto_with_no_active_land_splits_over_the_removed_lands() {
+    fun a_general_gasto_with_no_active_land_stays_unassigned_and_is_never_split_among_removed_lands() {
         val snapshot = migrated(LandSnapshot(removed = listOf(RemovedLand(land("land-9", 0), 1))))
-        assertEquals(listOf("land-9"), snapshot.gastos.single().landIds)
+        val gasto = snapshot.gastos.single()
+        assertTrue(gasto.isUnassigned)
+        assertEquals(10_001L, gasto.totalCents)
+        assertEquals(0L, landTotals(snapshot, "campaign-0", "land-9").gastosCents ?: 0L)
+        assertEquals(10_001L, campaignTotals(snapshot, "campaign-0").gastosCents)
     }
 
     @Test
-    fun a_general_gasto_with_no_land_at_all_is_dropped_and_the_rest_is_kept() {
+    fun a_general_gasto_with_no_land_at_all_is_kept_unassigned_with_the_rest() {
         val snapshot = migrated(LandSnapshot(), general, oneLand)
-        assertEquals(listOf("gasto-1"), snapshot.gastos.map { it.id })
+        assertEquals(listOf("gasto-g", "gasto-1"), snapshot.gastos.map { it.id })
+        assertTrue(snapshot.gastos.first().isUnassigned)
         assertEquals(1, snapshot.ingresos.size)
     }
 

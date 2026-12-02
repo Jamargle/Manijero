@@ -97,6 +97,8 @@ internal class IngresosController(
             refresh(selected = listState.selected, notice = null)
             return
         }
+        // Adding needs an active land to tick; the screen explains why, so no form opens without one.
+        if (lands.isEmpty()) return
         listState = listState.copy(notice = null, deleteId = null, deleteFailed = false)
         val options = pickerOptions(lands)
         val landId = listState.landId

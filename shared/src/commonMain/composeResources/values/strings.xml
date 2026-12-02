@@ -387,12 +387,15 @@
     <string name="all_lands_breakdown_note">Lo que es de varios terrenos se reparte entre ellos: las partes de cada terreno suman el total de todos.</string>
     <string name="all_lands_land_empty">Sin apuntes en esta campaña.</string>
     <string name="all_lands_land_removed">Terreno quitado</string>
+    <string name="all_lands_general_row">Gastos generales (sin terreno)</string>
     <string name="all_lands_unknown_land">Otros terrenos</string>
     <string name="all_lands_add_gasto">Añadir gasto</string>
-    <string name="all_lands_add_ingreso">Añadir dinero recibido</string>
+    <string name="all_lands_add_ingreso">Añadir ingreso</string>
     <string name="all_lands_shared_gastos_title">Gastos de varios terrenos</string>
     <string name="all_lands_shared_gastos_empty">Todavía no hay gastos de varios terrenos en la campaña %1$s.</string>
     <string name="all_lands_shared_gastos_total">Total de gastos de varios terrenos: %1$s</string>
+    <string name="all_lands_unassigned_gastos_title">Gastos sin terreno</string>
+    <string name="all_lands_unassigned_gastos_total">Total de gastos sin terreno: %1$s</string>
     <string name="all_lands_shared_ingresos_title">Dinero recibido de varios terrenos</string>
     <string name="all_lands_shared_ingresos_empty">Todavía no hay dinero recibido de varios terrenos en la campaña %1$s.</string>
     <string name="all_lands_shared_ingresos_total">Total de dinero recibido de varios terrenos: %1$s</string>
@@ -403,6 +406,8 @@
     <string name="shared_share_line">%1$s: %2$s</string>
     <string name="shared_error_no_land">Elige al menos un terreno.</string>
     <string name="shared_error_trees">Para repartir según los olivos, añade primero el número de olivos de: %1$s.</string>
+    <string name="shared_no_land_message">Para añadir esto, primero añade un terreno en Mis terrenos o recupera uno en Terrenos eliminados.</string>
+    <string name="shared_no_land_dismiss">Entendido</string>
     <string name="shared_mark">General</string>
     <string name="shared_row_total">Total %1$s, entre %2$d terrenos</string>
     <string name="shared_delete_note">Se quitará de todos sus terrenos.</string>

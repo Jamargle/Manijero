@@ -69,3 +69,28 @@
 ## Non-goals
 
 - No sharing for entregas; no split by hectares; no land "owned since" date.
+
+## Owner revision (2026-12-02, after first acceptance)
+
+These replace any earlier planner choice that disagrees. Do not invent fallbacks the owner has not
+decided: when a case is not covered here, stop and ask.
+
+14. The all-lands add actions (Cuaderno all-lands section and the all-lands detail top bar) read
+    `Añadir ingreso` instead of `Añadir dinero recibido`. Other `dinero recibido` wording stays.
+15. With no active land, adding a gasto or an ingreso is not allowed anywhere: the add actions say
+    why (a land must be added or recovered first) instead of opening a form. Existing records whose
+    lands are all in `Terrenos eliminados` can still be edited (keeping those lands) and removed.
+16. Migration (store and backup import): an old general gasto goes to the lands created on or
+    before its date, else to every active land. When there is **no active land**, it is **kept
+    unassigned**, as today's general gasto: counted only in the all-lands totals (its own row in
+    the breakdown, shown only when such gastos exist), never split among removed lands, never
+    dropped. It gets lands when the person edits it once a land exists.
+17. A land's creation day is the **device's local calendar day** of `createdAtEpochMillis`, not UTC.
+18. `Según el número de olivos`: show the missing-tree-count problem as soon as it can be known —
+    when that split is chosen or a land without trees is ticked while it is chosen — not only at
+    `Guardar`.
+19. Unassigned gastos (item 16) are listed in their own section `Gastos sin terreno` on the all-lands
+    detail, shown only while such gastos exist, not in the shared list.
+20. Editing an unassigned gasto while there is still no active land is allowed: the other fields
+    can be changed and saved, and it stays unassigned until a land exists. Once a land exists,
+    saving it needs at least one ticked land, as for any record.

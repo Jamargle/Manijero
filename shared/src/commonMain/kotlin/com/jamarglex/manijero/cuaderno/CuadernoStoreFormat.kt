@@ -23,7 +23,7 @@ package com.jamarglex.manijero.cuaderno
  * Older values are still read and never written again: `v2` (one `landId` per gasto and ingreso,
  * empty for a general gasto) and `v1` (ingresos also without a category, read with the default one).
  * A general gasto becomes a shared gasto split equally over the lands [migrateGeneralShares] picks
- * from the lands the caller supplies; with no land at all it is dropped. `split` is `EQUAL` or
+ * from the active lands the caller supplies; with no active land it stays unassigned (no share). `split` is `EQUAL` or
  * `TREES`, and `trees` is empty for `EQUAL`.
  *
  * A record line that cannot be decoded — wrong field count, an invalid date or number, a blank
@@ -215,7 +215,7 @@ internal object CuadernoStoreFormat {
     private fun decodeShares(fields: List<String>, start: Int): Pair<SplitMode, List<LandShare>> {
         val split = SplitMode.valueOf(fields[start])
         val count = fields[start + 1].toInt()
-        require(count >= 1)
+        require(count >= 0)
         require(fields.size == start + 2 + count * SHARE_FIELDS)
         val shares = (0 until count).map { index ->
             val first = start + 2 + index * SHARE_FIELDS
@@ -313,17 +313,14 @@ internal object CuadernoStoreFormat {
         return productLines to jornales
     }
 
-    /** A `v1`/`v2` gasto line read: kept (as one land's, or as the shared gasto a general one became) or dropped. */
+    /** A `v1`/`v2` gasto line read: kept (as one land's, as the shared gasto a general one became, or still unassigned). */
     private sealed interface LegacyGasto {
         data class Kept(val gasto: Gasto) : LegacyGasto
-
-        /** A general gasto with no land to take it over: gone, as a single-land gasto whose land is purged. */
-        data object Dropped : LegacyGasto
     }
 
     private fun decodeLegacyGasto(
         line: String,
-        general: (totalCents: Long, date: CuadernoDate) -> List<LandShare>?,
+        general: (totalCents: Long, date: CuadernoDate) -> List<LandShare>,
     ): LegacyGasto? {
         // Parsed first, so a land list that cannot be read is never mistaken for a damaged line.
         val parsed = runCatching {
@@ -352,7 +349,7 @@ internal object CuadernoStoreFormat {
         }.getOrNull() ?: return null
         val (gasto, isGeneral) = parsed
         if (!isGeneral) return LegacyGasto.Kept(gasto)
-        val shares = general(gasto.totalCents, gasto.date) ?: return LegacyGasto.Dropped
+        val shares = general(gasto.totalCents, gasto.date)
         return LegacyGasto.Kept(gasto.copy(shares = shares))
     }
 

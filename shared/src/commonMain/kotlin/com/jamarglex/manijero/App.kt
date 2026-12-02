@@ -4,6 +4,8 @@ import com.jamarglex.manijero.design.ManijeroTopBarMenuItem
 import com.jamarglex.manijero.design.ManijeroTopBarSearch
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.chat_home_privacy
+import manijero.shared.generated.resources.shared_no_land_dismiss
+import manijero.shared.generated.resources.shared_no_land_message
 import manijero.shared.generated.resources.coverage_open
 import manijero.shared.generated.resources.dat_link_open_failed
 import manijero.shared.generated.resources.ic_add
@@ -16,6 +18,9 @@ import manijero.shared.generated.resources.land_search_close
 import manijero.shared.generated.resources.land_search_hint
 import manijero.shared.generated.resources.land_search_label
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -220,6 +225,8 @@ fun App(
     // Where the gasto or dinero recibido form of several lands returns: the Cuaderno section it was
     // opened from, or the all-lands detail.
     var sharedFormReturn by remember { mutableStateOf(AppDestination.AllLandsDetail) }
+    // The explanation shown when an add action is tapped with no active land: no form opens.
+    var noLandPrompt by remember { mutableStateOf(false) }
     // The transcript entry whose `Inspeccionar` link was tapped. In memory only; never persisted.
     var inspected by remember { mutableStateOf<ChatMessage?>(null) }
     // The one campaña the cuaderno is reading, shared by every surface of this session: the Resumen
@@ -615,7 +622,7 @@ fun App(
     val sharedAddItems = if (
         destination == AppDestination.AllLandsDetail &&
         gastos != null && ingresos != null &&
-        landListState.lands.isNotEmpty() && !landListState.loadFailed &&
+        !landListState.loadFailed &&
         allLands?.state?.apiState != AllLandsApiState.UNREADABLE
     ) {
         listOf(
@@ -623,6 +630,10 @@ fun App(
                 label = stringResource(Res.string.all_lands_add_gasto),
                 icon = Res.drawable.ic_add,
                 onClick = {
+                    if (landListState.lands.isEmpty()) {
+                        noLandPrompt = true
+                        return@ManijeroTopBarMenuItem
+                    }
                     gastos.onAction(GastosAction.StartAdd)
                     if (gastos.formState != null) {
                         sharedFormReturn = AppDestination.AllLandsDetail
@@ -634,6 +645,10 @@ fun App(
                 label = stringResource(Res.string.all_lands_add_ingreso),
                 icon = Res.drawable.ic_add,
                 onClick = {
+                    if (landListState.lands.isEmpty()) {
+                        noLandPrompt = true
+                        return@ManijeroTopBarMenuItem
+                    }
                     ingresos.onAction(IngresosAction.StartAdd)
                     if (ingresos.formState != null) {
                         sharedFormReturn = AppDestination.AllLandsDetail
@@ -649,6 +664,17 @@ fun App(
     // One shared theme and one shell for every destination; the platform entry points stay
     // theme-free. The shell owns the bars, the section callbacks and the window insets.
     ManijeroTheme {
+        if (noLandPrompt) {
+            AlertDialog(
+                onDismissRequest = { noLandPrompt = false },
+                text = { Text(stringResource(Res.string.shared_no_land_message)) },
+                confirmButton = {
+                    TextButton(onClick = { noLandPrompt = false }) {
+                        Text(stringResource(Res.string.shared_no_land_dismiss))
+                    }
+                },
+            )
+        }
         AppShell(
             selectedSection = selectedSection,
             landsAvailable = landsAvailable,
@@ -801,7 +827,8 @@ fun App(
                         destination = AppDestination.AllLandsDetail
                     },
                     onAddSharedGasto = {
-                        gastos?.let { controller ->
+                        if (landListState.lands.isEmpty()) noLandPrompt = true
+                        else gastos?.let { controller ->
                             controller.startSharedAdd(viewedCampaign)
                             if (controller.formState != null) {
                                 sharedFormReturn = AppDestination.CuadernoHome
@@ -810,7 +837,8 @@ fun App(
                         }
                     },
                     onAddSharedIngreso = {
-                        ingresos?.let { controller ->
+                        if (landListState.lands.isEmpty()) noLandPrompt = true
+                        else ingresos?.let { controller ->
                             controller.startSharedAdd(viewedCampaign)
                             if (controller.formState != null) {
                                 sharedFormReturn = AppDestination.CuadernoHome

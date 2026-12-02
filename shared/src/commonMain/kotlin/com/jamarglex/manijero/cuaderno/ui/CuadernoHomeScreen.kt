@@ -115,8 +115,8 @@ internal fun CuadernoHomeScreen(
                     onToggle = { onToggleSection(CuadernoSection.ALL_LANDS) },
                 )
                 if (allLandsOpen) {
-                    // The add buttons need an active land to tick and a readable store (this branch).
-                    val canAdd = state.lands.isNotEmpty() && !state.landsFailed
+                    // The add buttons need a readable store; with no active land they explain why instead.
+                    val canAdd = !state.landsFailed
                     AllLandsCard(
                         state = allLands,
                         onOpen = onOpenAllLands,

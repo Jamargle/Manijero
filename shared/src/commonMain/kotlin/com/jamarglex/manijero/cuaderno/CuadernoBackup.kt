@@ -354,8 +354,8 @@ internal object CuadernoBackupFormat {
      * The portable cuaderno [element] holds, in the current shape, or `null` when it is not exactly
      * one of [shape]: an unknown key, a missing one of the five lists, a record in another shape, or
      * any wrong value type refuses the whole section. An older shape is migrated with [lands]: a
-     * general gasto is split equally over the lands [migrateGeneralShares] picks, and dropped only
-     * when the file has no land at all.
+     * general gasto is split equally over the lands [migrateGeneralShares] picks, and stays
+     * unassigned when the file has no active land.
      */
     fun fromJson(element: JsonElement, shape: CuadernoBackupShape, lands: List<ShareLand>): CuadernoBackup? {
         val root = element as? JsonObject ?: return null
@@ -404,7 +404,7 @@ internal object CuadernoBackupFormat {
                 )
             }.getOrNull() ?: return null
             val shares = if (old.landId == null) {
-                migrateGeneralShares(single.totalCents, single.date, lands) ?: continue
+                migrateGeneralShares(single.totalCents, single.date, lands)
             } else {
                 single.shares
             }

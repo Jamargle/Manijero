@@ -56,11 +56,14 @@ import manijero.shared.generated.resources.all_lands_add_gasto
 import manijero.shared.generated.resources.all_lands_add_ingreso
 import manijero.shared.generated.resources.all_lands_shared_gastos_empty
 import manijero.shared.generated.resources.all_lands_shared_gastos_title
+import manijero.shared.generated.resources.all_lands_unassigned_gastos_title
+import manijero.shared.generated.resources.all_lands_unassigned_gastos_total
 import manijero.shared.generated.resources.all_lands_shared_gastos_total
 import manijero.shared.generated.resources.all_lands_shared_ingresos_empty
 import manijero.shared.generated.resources.all_lands_shared_ingresos_title
 import manijero.shared.generated.resources.all_lands_shared_ingresos_total
 import manijero.shared.generated.resources.all_lands_land_empty
+import manijero.shared.generated.resources.all_lands_general_row
 import manijero.shared.generated.resources.all_lands_land_removed
 import manijero.shared.generated.resources.all_lands_open
 import manijero.shared.generated.resources.all_lands_unknown_land
@@ -194,6 +197,7 @@ internal fun AllLandsDetailScreen(
         )
         AllLandsBreakdown(state)
         SharedGastosSection(sharedGastos, onGastosAction)
+        UnassignedGastosSection(sharedGastos, onGastosAction)
         SharedIngresosSection(sharedIngresos, onIngresosAction)
     }
 }
@@ -291,7 +295,13 @@ private fun BreakdownRowCard(row: BreakdownRow) {
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
-            if (row.hasRecords) {
+            if (row.kind == BreakdownRowKind.GENERAL) {
+                Text(
+                    text = row.totals.gastosCents?.let(::formatCents) ?: noData,
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            } else if (row.hasRecords) {
                 Text(
                     text = stringResource(
                         Res.string.cuaderno_line_gastos,
@@ -330,6 +340,7 @@ private fun BreakdownRowCard(row: BreakdownRow) {
 @Composable
 private fun rowTitle(row: BreakdownRow): String = when (row.kind) {
     BreakdownRowKind.UNKNOWN -> stringResource(Res.string.all_lands_unknown_land)
+    BreakdownRowKind.GENERAL -> stringResource(Res.string.all_lands_general_row)
     BreakdownRowKind.LAND,
     BreakdownRowKind.REMOVED,
     -> row.landName ?: stringResource(Res.string.all_lands_unknown_land)
@@ -354,14 +365,15 @@ private fun SharedGastosSection(shared: GastosListState, onAction: (GastosAction
         return
     }
     shared.notice?.let { notice -> GastosNoticeCallout(notice) }
-    if (shared.rows.isEmpty()) {
+    val rows = shared.rows.filterNot { it.gasto.isUnassigned }
+    if (rows.isEmpty()) {
         ManijeroCallout(
             text = stringResource(Res.string.all_lands_shared_gastos_empty, shared.campaignLabel),
             tone = ManijeroCalloutTone.Info,
         )
         return
     }
-    shared.rows.forEach { row ->
+    rows.forEach { row ->
         GastoRow(
             row = row,
             deleteOpen = shared.deleteId == row.gasto.id,
@@ -372,7 +384,34 @@ private fun SharedGastosSection(shared: GastosListState, onAction: (GastosAction
             onConfirmDelete = { onAction(GastosAction.ConfirmDelete) },
         )
     }
-    SharedTotal(stringResource(Res.string.all_lands_shared_gastos_total, totalText(shared.totalCents)))
+    SharedTotal(stringResource(Res.string.all_lands_shared_gastos_total, totalText(rows.sumOf { it.amountCents })))
+}
+
+/**
+ * Old general gastos that no land holds yet, in their own section shown only while such gastos exist
+ * in the viewed campaña. Each has `Cambiar`/`Quitar`; editing one needs a ticked land once a land exists.
+ */
+@Composable
+private fun UnassignedGastosSection(shared: GastosListState, onAction: (GastosAction) -> Unit) {
+    if (shared.apiState == GastosApiState.UNREADABLE) return
+    val rows = shared.rows.filter { it.gasto.isUnassigned }
+    if (rows.isEmpty()) return
+    ManijeroSectionHeader(
+        title = stringResource(Res.string.all_lands_unassigned_gastos_title),
+        heading = true,
+    )
+    rows.forEach { row ->
+        GastoRow(
+            row = row,
+            deleteOpen = shared.deleteId == row.gasto.id,
+            deleteFailed = shared.deleteFailed,
+            onEdit = { onAction(GastosAction.StartEdit(row.gasto.id)) },
+            onRemove = { onAction(GastosAction.AskDelete(row.gasto.id)) },
+            onCancelDelete = { onAction(GastosAction.CancelDelete) },
+            onConfirmDelete = { onAction(GastosAction.ConfirmDelete) },
+        )
+    }
+    SharedTotal(stringResource(Res.string.all_lands_unassigned_gastos_total, totalText(rows.sumOf { it.amountCents })))
 }
 
 /** The shared dinero recibido section, on the same terms as [SharedGastosSection]. */

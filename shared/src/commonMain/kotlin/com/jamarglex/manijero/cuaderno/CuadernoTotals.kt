@@ -53,6 +53,9 @@ enum class BreakdownRowKind {
 
     /** Records naming a land neither list holds any more, grouped as `Otros terrenos`. */
     UNKNOWN,
+
+    /** Old general gastos that no land holds yet; listed only while such gastos exist. */
+    GENERAL,
 }
 
 /**
@@ -121,7 +124,20 @@ fun campaignBreakdown(
             totals = landTotals(snapshot, campaignId, landId),
         )
     }
-    return activeRows + removedRows + unknownRows
+    val unassigned = snapshot.gastos.filter { it.campaignId == campaignId && it.isUnassigned }
+    val generalRows = if (unassigned.isEmpty()) {
+        emptyList()
+    } else {
+        listOf(
+            BreakdownRow(
+                kind = BreakdownRowKind.GENERAL,
+                landId = null,
+                landName = null,
+                totals = CuadernoTotals(gastosCents = unassigned.sumOf { it.totalCents }),
+            ),
+        )
+    }
+    return activeRows + removedRows + unknownRows + generalRows
 }
 
 /**

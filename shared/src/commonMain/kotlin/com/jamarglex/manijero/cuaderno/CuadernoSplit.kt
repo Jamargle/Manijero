@@ -107,12 +107,25 @@ private fun mulDivMod(a: Long, b: Long, m: Long): Pair<Long, Long> {
 
 private const val MILLIS_PER_DAY = 86_400_000L
 
+/** The calendar day a land's creation instant falls on, in whatever zone the host chooses. */
+fun interface LandCalendar {
+    fun dayOf(epochMillis: Long): CuadernoDate
+}
+
 /**
- * The calendar day a land was created: the UTC day of [epochMillis]. Shared code reads no clock and
- * no host zone, so forms, the store and a backup agree; a land created just after local midnight may
- * count as created the day before, and the ticks it drives are only defaults.
+ * Where "the day a land was created" comes from. Hosts install the device's local calendar at
+ * start-up (`DeviceLandCalendar`); the default is UTC, which a host without one (and a test) gets
+ * deterministically. Tests replace it with a fixed calendar and restore it afterwards.
  */
-internal fun landCreatedOn(epochMillis: Long): CuadernoDate {
+object LandCreationDay {
+    var calendar: LandCalendar = LandCalendar(::utcDayOf)
+}
+
+/** The land's creation day on the device calendar (see [LandCreationDay]). */
+internal fun landCreatedOn(epochMillis: Long): CuadernoDate = LandCreationDay.calendar.dayOf(epochMillis)
+
+/** The UTC calendar day of [epochMillis]. */
+fun utcDayOf(epochMillis: Long): CuadernoDate {
     val days = epochMillis.floorDiv(MILLIS_PER_DAY)
     // Howard Hinnant's civil-from-days.
     val shifted = days + 719_468
@@ -142,13 +155,11 @@ internal fun landsCreatedOnOrBefore(date: CuadernoDate, lands: List<ShareLand>):
 
 /**
  * The shares an old general gasto of [totalCents] on [date] becomes, split equally: the active
- * lands created on or before its date, else every active land, else every removed land. `null` only
- * when there is no land at all (the gasto is then dropped).
+ * lands created on or before its date, else every active land. With no active land the result is
+ * empty: the gasto stays unassigned, never split among removed lands and never dropped.
  */
-internal fun migrateGeneralShares(totalCents: Long, date: CuadernoDate, lands: List<ShareLand>): List<LandShare>? {
-    val chosen = landsCreatedOnOrBefore(date, lands).ifEmpty {
-        lands.filter { it.active }.map { it.id }.ifEmpty { lands.filter { !it.active }.map { it.id } }
-    }
-    if (chosen.isEmpty()) return null
-    return splitCents(totalCents, chosen.map { LandTarget(it) }, SplitMode.EQUAL)
+internal fun migrateGeneralShares(totalCents: Long, date: CuadernoDate, lands: List<ShareLand>): List<LandShare> {
+    val chosen = landsCreatedOnOrBefore(date, lands).ifEmpty { lands.filter { it.active }.map { it.id } }
+    if (chosen.isEmpty()) return emptyList()
+    return requireNotNull(splitCents(totalCents, chosen.map { LandTarget(it) }, SplitMode.EQUAL))
 }

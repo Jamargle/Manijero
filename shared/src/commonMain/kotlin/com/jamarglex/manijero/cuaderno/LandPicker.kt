@@ -40,6 +40,8 @@ internal data class LandPickerState(
     val touched: Boolean = false,
     val byDate: Boolean = false,
     val split: SplitMode = SplitMode.EQUAL,
+    /** An unassigned gasto edited while no active land exists may be saved with no land ticked. */
+    val allowNone: Boolean = false,
 ) {
     /** The split choice only exists with two or more lands ticked. */
     val offersSplit: Boolean get() = ticked.size >= 2
@@ -65,7 +67,7 @@ internal data class LandPickerState(
 
     /** The refusal a save must show, or `null` when the ticks and split can be stored. */
     fun problem(): LandPickerProblem? = when {
-        ticked.isEmpty() -> LandPickerProblem.NoLand
+        ticked.isEmpty() -> if (allowNone) null else LandPickerProblem.NoLand
         effectiveSplit == SplitMode.TREES ->
             tickedLands.filter { (it.trees ?: 0) < 1 }.takeIf { it.isNotEmpty() }
                 ?.let(LandPickerProblem::MissingTrees)
@@ -74,7 +76,7 @@ internal data class LandPickerState(
 
     /** The stored shares of [totalCents], or `null` while a refusal stands. */
     fun shares(totalCents: Long): List<LandShare>? =
-        if (problem() != null) null else splitCents(totalCents, targets(), effectiveSplit)
+        if (problem() != null) null else if (ticked.isEmpty()) emptyList() else splitCents(totalCents, targets(), effectiveSplit)
 
     /** One preview line per land once two or more are ticked and the amount is valid. */
     fun preview(totalCents: Long?): List<SharePreview>? {
@@ -99,7 +101,12 @@ internal data class LandPickerState(
 
         /** A stored record opened for edit: its lands ticked, its split chosen, nothing re-applied. */
         fun forRecord(options: List<PickerLand>, shares: List<LandShare>, split: SplitMode): LandPickerState =
-            LandPickerState(options, ticked = shares.mapTo(mutableSetOf()) { it.landId }, split = split)
+            LandPickerState(
+                options,
+                ticked = shares.mapTo(mutableSetOf()) { it.landId },
+                split = split,
+                allowNone = shares.isEmpty() && options.none { it.name != null },
+            )
     }
 }
 

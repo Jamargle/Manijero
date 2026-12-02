@@ -133,14 +133,14 @@ private fun JornalesDraft.toJornales(): Jornales = Jornales(
  * The stored gasto for [this] draft under [id]; every invalid value throws before any write. The
  * shares are computed here from the typed lands and split, so a record always stores its own parts.
  */
-internal fun GastoDraft.toGasto(id: String): Gasto {
+internal fun GastoDraft.toGasto(id: String, allowUnassigned: Boolean = false): Gasto {
     val lines = productLines.map { it.toProductLine() }
     val work = jornales?.toJornales()
     val direct = CuadernoNumbers.parseScaled(amount, 2, 1, MAX_CENTS)
     return Gasto(
         id = id,
         campaignId = requireReference(campaignId, "campaña"),
-        shares = requireShares(gastoTotal(direct, lines, work), lands, split),
+        shares = if (allowUnassigned && lands.isEmpty()) emptyList() else requireShares(gastoTotal(direct, lines, work), lands, split),
         split = effectiveSplit(lands, split),
         date = date,
         categoryId = requireReference(categoryId, "categoría"),

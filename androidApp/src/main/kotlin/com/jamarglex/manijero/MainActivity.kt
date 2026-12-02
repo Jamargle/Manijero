@@ -18,6 +18,8 @@ import com.jamarglex.manijero.chat.PilotToken
 import com.jamarglex.manijero.connection.ConnectionTools
 import com.jamarglex.manijero.cuaderno.AndroidCuadernoClock
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.DeviceLandCalendar
+import com.jamarglex.manijero.cuaderno.LandCreationDay
 import com.jamarglex.manijero.cuaderno.SharedPreferencesCuadernoStorage
 import com.jamarglex.manijero.lands.AndroidLandBackupFiles
 import com.jamarglex.manijero.lands.ContentResolverBackupDocuments
@@ -59,6 +61,8 @@ class MainActivity : ComponentActivity() {
     // The cuaderno has its own private preferences file, so the land store and its migration or
     // backup can never touch it.
     private val cuadernoRepository by lazy {
+        // A land's creation day is the device's local day; set before any migration or form reads it.
+        LandCreationDay.calendar = DeviceLandCalendar()
         // An older cuaderno store is migrated with the land store's lands, read only when needed.
         CuadernoRepository(
             storage = SharedPreferencesCuadernoStorage(applicationContext),

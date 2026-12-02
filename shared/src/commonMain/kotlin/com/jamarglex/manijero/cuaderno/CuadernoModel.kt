@@ -148,6 +148,9 @@ sealed interface SharedRecord {
 
     val landIds: List<String> get() = shares.map { it.landId }
 
+    /** `true` for an old general gasto that no land holds yet; only a [Gasto] can be unassigned. */
+    val isUnassigned: Boolean get() = shares.isEmpty()
+
     /** `true` when two or more lands share the record. */
     val isShared: Boolean get() = shares.size > 1
 
@@ -157,8 +160,11 @@ sealed interface SharedRecord {
     fun includes(landId: String): Boolean = shares.any { it.landId == landId }
 }
 
-private fun requireValidShares(shares: List<LandShare>, split: SplitMode, totalCents: Long) {
-    require(shares.isNotEmpty()) { "A record needs at least one land" }
+private fun requireValidShares(shares: List<LandShare>, split: SplitMode, totalCents: Long, allowUnassigned: Boolean) {
+    if (shares.isEmpty()) {
+        require(allowUnassigned && split == SplitMode.EQUAL) { "A record needs at least one land" }
+        return
+    }
     require(shares.map { it.landId }.toSet().size == shares.size) { "A land is listed twice" }
     require(shares.sumOf { it.cents } == totalCents) { "The shares do not add up to the amount" }
     require(shares.all { (it.trees != null) == (split == SplitMode.TREES) }) {
@@ -223,7 +229,7 @@ data class Gasto(
         require(amountCents != null || productLines.isNotEmpty() || jornales != null) {
             "A gasto needs a direct amount, a product line, or jornales"
         }
-        requireValidShares(shares, split, totalCents)
+        requireValidShares(shares, split, totalCents, allowUnassigned = true)
     }
 
     /** The direct amount plus every whole-céntimo component total; never stored. */
@@ -300,7 +306,7 @@ data class Ingreso(
         require(categoryId.isNotBlank()) { "An ingreso needs its category" }
         require(campaignId.isNotBlank()) { "An ingreso needs its campaña" }
         require(amountCents in 1..MAX_CENTS) { "The amount is out of range" }
-        requireValidShares(shares, split, amountCents)
+        requireValidShares(shares, split, amountCents, allowUnassigned = false)
     }
 
     override val totalCents: Long get() = amountCents

@@ -14,8 +14,19 @@ class SharedRecordsModelTest {
     )
 
     @Test
-    fun a_record_with_no_land_is_refused() {
-        assertFailsWith<IllegalArgumentException> { gasto(emptyList()) }
+    fun an_ingreso_with_no_land_is_refused_and_a_gasto_with_none_is_an_unassigned_old_general_one() {
+        assertFailsWith<IllegalArgumentException> {
+            Ingreso("i", "c", emptyList(), SplitMode.EQUAL, CuadernoDate(2027, 1, 1), "venta_aceituna", 100)
+        }
+        val unassigned = gasto(emptyList())
+        assertTrue(unassigned.isUnassigned && !unassigned.isShared)
+        assertEquals(0L, unassigned.shareOf("land-1"))
+        assertFailsWith<IllegalArgumentException> { gasto(emptyList(), SplitMode.TREES) }
+    }
+
+    @Test
+    fun a_draft_with_no_ticked_land_is_still_refused() {
+        assertFailsWith<IllegalArgumentException> { sharedGastoDraft("c", landIds = emptyList()).toGasto("g") }
     }
 
     @Test

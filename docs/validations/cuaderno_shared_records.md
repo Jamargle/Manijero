@@ -17,3 +17,16 @@ Spec: [docs/specs/cuaderno_shared_records.md](../specs/cuaderno_shared_records.m
 
 ## Limits that remain
 - `landCreatedOn` uses the UTC day, so a land created just after local midnight can count as the day before. Date ticks are only defaults.
+
+## Re-validation after owner revision (brief items 14-20), 2026-12-02
+Verdict: accept (final, no owner walkthrough). Rerun: `--feature cuaderno_shared_records` passed; `--fast` passed (10 offline checks); `--verify` not rerun (focused tier compiles shared and both hosts).
+- 14: `all_lands_add_ingreso` reads `Añadir ingreso`; other `dinero recibido` copy unchanged.
+- 15: `App.kt` shows a dialog (no form) from all three all-lands add actions when no active land; both controllers' `StartAdd` also return early. Edit/remove untouched.
+- 16: `migrateGeneralShares` returns empty (never removed lands, never dropped) in store and backup paths; `Gasto` allows empty shares only when EQUAL; own `GENERAL` breakdown row only when such gastos exist.
+- 17: `LandCreationDay.calendar` injected; `DeviceLandCalendar` (android, jvm) installed in `MainActivity` and `main.kt`; default UTC for tests.
+- 18: missing-trees problem shows without `Guardar` in `LandPickerSection`.
+- 19: `Gastos sin terreno` section, shown only when present; filtered out of the shared list.
+- 20: picker `allowNone` only when the record is unassigned and no active land; repository passes `allowUnassigned` only for an already unassigned gasto, so removing lands from an assigned gasto is refused.
+- Copy chosen by the implementer (not owner-specified): dialog `Para añadir esto, primero añade un terreno en Mis terrenos o recupera uno en Terrenos eliminados.` + `Entendido`; row `Gastos generales (sin terreno)`; total line `Total de gastos sin terreno: %1$s`.
+- Note: the repository itself does not force a land on an unassigned gasto once lands exist (the picker does); acceptable.
+- The earlier limit "UTC day" no longer holds (item 17).

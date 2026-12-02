@@ -228,4 +228,56 @@ class SharedRecordsControllerTest {
         assertEquals(setOf("land-1"), requireNotNull(controller.formState).picker.ticked, "a touched box is kept")
         assertNotNull(controller.formState)
     }
+
+    private fun unassignedRepository(): CuadernoRepository {
+        val storage = MemoryCuadernoStorage().also {
+            it.primary = listOf(
+                "cuaderno-store-v2", "campaigns", "campaign-0|2026/2027|2026-03-01|2027-02-28", "categories", "gastos",
+                "gasto-g|campaign-0||2026-04-02|seguros||10001|||0", "entregas", "ingresos",
+            ).joinToString("\n")
+        }
+        return CuadernoRepository(storage, storage, CuadernoIds()::next)
+    }
+
+    @Test
+    fun an_unassigned_gasto_can_be_changed_and_saved_while_no_active_land_exists_and_stays_unassigned() = runTest {
+        val repository = unassignedRepository()
+        val controller = gastos(repository, lands = { emptyList() })
+        controller.openShared()
+        advanceUntilIdle()
+        assertTrue(controller.listState.rows.single().gasto.isUnassigned)
+
+        controller.onAction(GastosAction.StartEdit("gasto-g"))
+        controller.onFormAction(GastoFormAction.DescriptionChanged("Seguro del tractor"))
+        controller.onFormAction(GastoFormAction.AmountChanged("120,00"))
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        val stored = repository.snapshot().gastos.single()
+        assertTrue(stored.isUnassigned)
+        assertEquals("Seguro del tractor", stored.description)
+        assertEquals(12_000L, stored.totalCents)
+        assertNull(controller.formState)
+    }
+
+    @Test
+    fun once_a_land_exists_an_unassigned_gasto_needs_a_ticked_land_and_then_gets_lands() = runTest {
+        val repository = unassignedRepository()
+        val controller = gastos(repository)
+        controller.openShared()
+        controller.onAction(GastosAction.StartEdit("gasto-g"))
+        assertTrue(requireNotNull(controller.formState).picker.ticked.isEmpty())
+
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+        assertEquals(LandPickerProblem.NoLand, requireNotNull(controller.formState).validation().landProblem)
+        assertTrue(repository.snapshot().gastos.single().isUnassigned)
+
+        controller.onFormAction(GastoFormAction.LandToggled("land-1"))
+        controller.onFormAction(GastoFormAction.LandToggled("land-2"))
+        controller.onFormAction(GastoFormAction.Save)
+        advanceUntilIdle()
+
+        assertEquals(listOf("land-1", "land-2"), repository.snapshot().gastos.single().landIds)
+    }
 }

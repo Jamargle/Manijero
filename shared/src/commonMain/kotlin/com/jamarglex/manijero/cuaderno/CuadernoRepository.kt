@@ -152,7 +152,7 @@ class CuadernoRepository(
         val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
         val index = snapshot.gastos.indexOfFirst { it.id == id }
         if (index < 0) return CuadernoWriteResult.Missing
-        val gasto = draft.toGasto(id)
+        val gasto = draft.toGasto(id, allowUnassigned = snapshot.gastos[index].isUnassigned)
         writeGuard { snapshot.accepts(gasto) }?.let { return it }
         return writeSnapshot(
             snapshot.copy(gastos = snapshot.gastos.toMutableList().also { it[index] = gasto }),

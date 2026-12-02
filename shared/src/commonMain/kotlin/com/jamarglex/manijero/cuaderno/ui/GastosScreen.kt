@@ -267,7 +267,7 @@ internal fun GastoRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = if (gasto.isShared) "$sharedMark · $date · $category" else "$date · $category",
+                    text = if (gasto.isShared || gasto.isUnassigned) "$sharedMark · $date · $category" else "$date · $category",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )

@@ -43,8 +43,9 @@ import org.jetbrains.compose.resources.stringResource
  * the land's name as the whole row's label, then (with two or more ticked) the split choice and one
  * preview line per land once [previewCents] is a valid amount.
  *
- * [showProblem] is true after a refused save, so the refusal sits right under the choice it is about
- * and keeps every typed value.
+ * [showProblem] is true after a refused save, so the `no land` refusal sits right under the choice it
+ * is about and keeps every typed value. The missing-tree-count refusal needs no save: it shows as soon
+ * as the by-trees split is chosen with a land that has no tree count ticked.
  */
 @Composable
 internal fun LandPickerSection(
@@ -90,10 +91,10 @@ internal fun LandPickerSection(
             label = stringResource(Res.string.shared_split_trees),
             selected = picker.split == SplitMode.TREES,
             onSelect = { onSplit(SplitMode.TREES) },
-            isError = showProblem && problem is LandPickerProblem.MissingTrees,
+            isError = problem is LandPickerProblem.MissingTrees,
         )
     }
-    if (showProblem && problem is LandPickerProblem.MissingTrees) {
+    if (problem is LandPickerProblem.MissingTrees) {
         ProblemText(
             stringResource(Res.string.shared_error_trees, problem.lands.joinToString(", ") { it.name ?: removed }),
         )
