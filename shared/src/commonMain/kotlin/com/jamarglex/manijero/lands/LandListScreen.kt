@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.ExtendedFloatingActionButton
 import com.jamarglex.manijero.design.ManijeroIcon
@@ -18,6 +19,12 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -34,9 +41,6 @@ import com.jamarglex.manijero.design.ManijeroChipTone
 import com.jamarglex.manijero.design.ManijeroEmptyState
 import com.jamarglex.manijero.design.ManijeroScreen
 import com.jamarglex.manijero.design.ManijeroAttributeChip
-import com.jamarglex.manijero.design.ManijeroSectionHeader
-import com.jamarglex.manijero.design.ManijeroStatCard
-import com.jamarglex.manijero.design.WideWindowBreakpoint
 import com.jamarglex.manijero.theme.ManijeroSpacing
 import com.jamarglex.manijero.theme.ManijeroLayout
 import com.jamarglex.manijero.theme.ManijeroTheme
@@ -53,7 +57,19 @@ import manijero.shared.generated.resources.chat_home_lands
 import manijero.shared.generated.resources.cuaderno_entry_description
 import manijero.shared.generated.resources.cuaderno_link
 import manijero.shared.generated.resources.edit_land_saved
+import manijero.shared.generated.resources.ic_chat
 import manijero.shared.generated.resources.land_list_add
+import manijero.shared.generated.resources.land_list_ask
+import manijero.shared.generated.resources.land_list_ask_description
+import manijero.shared.generated.resources.land_summary_line_count
+import manijero.shared.generated.resources.land_summary_line_count_filtered
+import manijero.shared.generated.resources.land_summary_line_partial
+import manijero.shared.generated.resources.land_summary_line_surface_none
+import manijero.shared.generated.resources.land_summary_line_surface_one
+import manijero.shared.generated.resources.land_summary_line_surface_other
+import manijero.shared.generated.resources.land_summary_line_trees_none
+import manijero.shared.generated.resources.land_summary_line_trees_one
+import manijero.shared.generated.resources.land_summary_line_trees_other
 import manijero.shared.generated.resources.land_list_description
 import manijero.shared.generated.resources.land_list_edit
 import manijero.shared.generated.resources.land_list_edit_description
@@ -78,22 +94,6 @@ import manijero.shared.generated.resources.land_list_zone
 import manijero.shared.generated.resources.nav_cuaderno
 import manijero.shared.generated.resources.land_search_clear
 import manijero.shared.generated.resources.land_search_no_results
-import manijero.shared.generated.resources.land_summary_count_caption
-import manijero.shared.generated.resources.land_summary_count_caption_filtered
-import manijero.shared.generated.resources.land_summary_count_label
-import manijero.shared.generated.resources.land_summary_no_data
-import manijero.shared.generated.resources.land_summary_scope_all
-import manijero.shared.generated.resources.land_summary_scope_filtered
-import manijero.shared.generated.resources.land_summary_surface_caption
-import manijero.shared.generated.resources.land_summary_surface_caption_filtered
-import manijero.shared.generated.resources.land_summary_surface_label
-import manijero.shared.generated.resources.land_summary_surface_value
-import manijero.shared.generated.resources.land_summary_title
-import manijero.shared.generated.resources.land_summary_trees_caption
-import manijero.shared.generated.resources.land_summary_trees_caption_filtered
-import manijero.shared.generated.resources.land_summary_trees_label
-import manijero.shared.generated.resources.land_summary_trees_value_one
-import manijero.shared.generated.resources.land_summary_trees_value_other
 import manijero.shared.generated.resources.remove_land_removed
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
@@ -111,7 +111,7 @@ enum class LandListConfirmation { ADDED, UPDATED, REMOVED }
  *
  * A successful read that found no land shows the shared empty state with no summary or search. The
  * one primary action, `Añadir terreno`, is a floating action in the bottom end corner in every state
- * except a failed read (which offers `Reintentar`). Otherwise the screen summarizes the annotated surface and olive
+ * except a failed read (which offers `Reintentar`). Otherwise the screen summarizes in one line the annotated surface and olive
  * count of exactly the lands it is showing, filters them as the person types, and keeps the rows
  * non-clickable with the exact saved name plus the few known details. Each row has its own visible
  * `Editar` control, and its own `Quitar` control whose accessible description names the exact
@@ -124,7 +124,9 @@ enum class LandListConfirmation { ADDED, UPDATED, REMOVED }
  * after the active list became empty. `Copia en un archivo` lives in `Ajustes`, reachable in every
  * state, so a person with an empty list can still restore a file.
  *
- * When [onOpenCuaderno] is wired, each saved row has one named link into the Cuaderno tab.
+ * When [onOpenCuaderno] is wired, each saved row has one named link into the Cuaderno tab. When
+ * [onAskAboutLand] is wired, each row has one `Preguntar sobre este terreno` button; it only reports
+ * the land and sends or writes nothing here.
  *
  * When [recovery] is not null the primary store could not be read and the newest same-device
  * automatic copy was restored. That is a recovered state, not a failure: it keeps its own neutral
@@ -145,9 +147,18 @@ fun LandListScreen(
     recovery: LandStoreRecovery? = null,
     onDismissRecovery: () -> Unit = {},
     onOpenCuaderno: ((Land) -> Unit)? = null,
+    onAskAboutLand: ((Land) -> Unit)? = null,
 ) {
     androidx.compose.foundation.layout.BoxWithConstraints(modifier = modifier) {
-            val wideWindow = maxWidth >= WideWindowBreakpoint
+            // Measured height of the floating action, so the list end clears it at any text size.
+            var addActionHeightPx by remember { mutableStateOf(0) }
+            val density = LocalDensity.current
+            val endClearance = if (addActionHeightPx == 0) {
+                AddActionClearance
+            } else {
+                with(density) { addActionHeightPx.toDp() } +
+                    ManijeroSpacing.Comfortable + ManijeroSpacing.Small
+            }
             // The one primary action floats in the bottom end corner whenever the list was read
             // (empty or populated); a failed read offers `Reintentar` instead.
             val showAddAction = !state.loadFailed
@@ -229,16 +240,16 @@ fun LandListScreen(
 
                         else -> LandListContent(
                             state = state,
-                            wideWindow = wideWindow,
                             onEditLand = onEditLand,
                             onRemoveLand = onRemoveLand,
                             onQueryChange = onQueryChange,
                             onOpenCuaderno = onOpenCuaderno,
+                            onAskAboutLand = onAskAboutLand,
                         )
                     }
 
                     // Keeps the last row clear of the floating action.
-                    if (showAddAction) Spacer(modifier = Modifier.height(AddActionClearance))
+                    if (showAddAction) Spacer(modifier = Modifier.height(endClearance))
             }
             if (showAddAction) {
                 val addLabel = stringResource(Res.string.land_list_add)
@@ -246,6 +257,7 @@ fun LandListScreen(
                     onClick = onAddLand,
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
+                        .onSizeChanged { addActionHeightPx = it.height }
                         .padding(
                             end = screenHorizontalPadding(maxWidth),
                             bottom = ManijeroSpacing.Comfortable,
@@ -265,7 +277,7 @@ fun LandListScreen(
     }
 }
 
-/** Space reserved at the end of the list so the floating action never covers the last row. */
+/** End clearance used until the floating action has been measured. */
 private val AddActionClearance = 72.dp
 
 /**
@@ -280,11 +292,11 @@ private val AddActionClearance = 72.dp
 @Composable
 private fun LandListContent(
     state: LandListState,
-    wideWindow: Boolean,
     onEditLand: (Land) -> Unit,
     onRemoveLand: (Land) -> Unit,
     onQueryChange: (String) -> Unit,
     onOpenCuaderno: ((Land) -> Unit)?,
+    onAskAboutLand: ((Land) -> Unit)?,
 ) {
     // The Spanish labels live in strings.xml, so the screen resolves them once per composition and
     // hands them to the pure filter; a non-composable function may not read Res.string.
@@ -295,11 +307,10 @@ private fun LandListContent(
     val queryActive = hasSearchTokens(state.query)
 
     if (matches.isNotEmpty()) {
-        LandSummarySection(
+        LandSummaryLine(
             summary = summarizeLands(matches),
             savedTotal = state.lands.size,
             filtered = queryActive,
-            wideWindow = wideWindow,
         )
     }
 
@@ -312,140 +323,68 @@ private fun LandListContent(
                 onEdit = { onEditLand(land) },
                 onRemove = { onRemoveLand(land) },
                 onOpenCuaderno = onOpenCuaderno?.let { open -> { open(land) } },
+                onAsk = onAskAboutLand?.let { ask -> { ask(land) } },
             )
         }
     }
 }
 
 /**
- * The three annotated summary cards over a scope caption. Values are formatted by the accepted
- * `formatHectares`/`formatTreeCount`, an absent value reads `Sin datos` instead of a zero, and every
- * card carries the denominator caption of the set it counted. One column below the accepted
- * [WideWindowBreakpoint], three equal-width columns from it; the caller passes the window result so
- * the breakpoint is measured on the window, not on the capped content column.
+ * The one-line summary of the shown set: `<count> · <surface> · <trees>`. Values are formatted by
+ * the accepted `formatHectares`/`formatTreeCount`, every total says `anotada(s)`/`anotado(s)` and
+ * carries `(en k de n)` over the shown lands, and an absent value reads `superficie sin datos` /
+ * `olivos sin datos`, never a zero. With a query active the count reads `n de M terrenos`. It wraps
+ * at large text instead of clipping and is neither a heading nor a live region.
  */
 @Composable
-private fun LandSummarySection(
+private fun LandSummaryLine(
     summary: LandSummary,
     savedTotal: Int,
     filtered: Boolean,
-    wideWindow: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    // Each caption pluralizes on the denominator it prints, so its noun and any verb agree with the
-    // number next to them: the count card prints the saved total, the surface/tree cards print the
-    // shown land count (which is the match count while a query is active, as scenario 4 requires).
-    // The search relation itself is stated by `land_summary_scope_filtered` above the cards; one
-    // pluralized sentence carrying two different counts could not agree with both.
-    val countDenominator = if (filtered) savedTotal else summary.total
-    val shownDenominator = summary.total
-    val countCaption = if (filtered) {
-        pluralStringResource(
-            resource = Res.plurals.land_summary_count_caption_filtered,
-            quantity = countDenominator,
-            summary.total,
-            countDenominator,
-        )
+    val shown = summary.total
+    val count = if (filtered) {
+        pluralStringResource(Res.plurals.land_summary_line_count_filtered, savedTotal, shown, savedTotal)
     } else {
-        pluralStringResource(
-            resource = Res.plurals.land_summary_count_caption,
-            quantity = countDenominator,
-        )
+        pluralStringResource(Res.plurals.land_summary_line_count, shown, shown)
     }
-    val surfaceCaption = pluralStringResource(
-        resource = if (filtered) {
-            Res.plurals.land_summary_surface_caption_filtered
-        } else {
-            Res.plurals.land_summary_surface_caption
-        },
-        quantity = shownDenominator,
-        summary.surfaceKnownCount,
-        shownDenominator,
-    )
-    val treeCaption = pluralStringResource(
-        resource = if (filtered) {
-            Res.plurals.land_summary_trees_caption_filtered
-        } else {
-            Res.plurals.land_summary_trees_caption
-        },
-        quantity = shownDenominator,
-        summary.treeKnownCount,
-        shownDenominator,
-    )
-    val surfaceValue = summary.surfaceTotal
-        ?.let { total -> stringResource(Res.string.land_summary_surface_value, formatHectares(total)) }
-        ?: stringResource(Res.string.land_summary_no_data)
-    val treeValue = summary.treeTotal
-        ?.let { total ->
+    val surface = summary.surfaceTotal?.let { total ->
+        stringResource(
+            Res.string.land_summary_line_partial,
             stringResource(
-                resource = if (total == 1L) {
-                    Res.string.land_summary_trees_value_one
+                if (total == 1.0) {
+                    Res.string.land_summary_line_surface_one
                 } else {
-                    Res.string.land_summary_trees_value_other
+                    Res.string.land_summary_line_surface_other
+                },
+                formatHectares(total),
+            ),
+            summary.surfaceKnownCount,
+            shown,
+        )
+    } ?: stringResource(Res.string.land_summary_line_surface_none)
+    val trees = summary.treeTotal?.let { total ->
+        stringResource(
+            Res.string.land_summary_line_partial,
+            stringResource(
+                if (total == 1L) {
+                    Res.string.land_summary_line_trees_one
+                } else {
+                    Res.string.land_summary_line_trees_other
                 },
                 formatTreeCount(total),
-            )
-        }
-        ?: stringResource(Res.string.land_summary_no_data)
-
-    val cards: List<@Composable (Modifier) -> Unit> = listOf(
-        { cardModifier ->
-            ManijeroStatCard(
-                label = stringResource(Res.string.land_summary_count_label),
-                value = formatTreeCount(summary.total),
-                supporting = countCaption,
-                modifier = cardModifier,
-            )
-        },
-        { cardModifier ->
-            ManijeroStatCard(
-                label = stringResource(Res.string.land_summary_surface_label),
-                value = surfaceValue,
-                supporting = surfaceCaption,
-                modifier = cardModifier,
-            )
-        },
-        { cardModifier ->
-            ManijeroStatCard(
-                label = stringResource(Res.string.land_summary_trees_label),
-                value = treeValue,
-                supporting = treeCaption,
-                modifier = cardModifier,
-            )
-        },
-    )
-
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-    ) {
-        ManijeroSectionHeader(
-            title = stringResource(Res.string.land_summary_title),
-            description = stringResource(
-                if (filtered) {
-                    Res.string.land_summary_scope_filtered
-                } else {
-                    Res.string.land_summary_scope_all
-                },
             ),
-            heading = true,
+            summary.treeKnownCount,
+            shown,
         )
-        if (wideWindow) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-            ) {
-                cards.forEach { card -> card(Modifier.weight(1f)) }
-            }
-        } else {
-            Column(
-                modifier = Modifier.fillMaxWidth(),
-                verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-            ) {
-                cards.forEach { card -> card(Modifier.fillMaxWidth()) }
-            }
-        }
-    }
+    } ?: stringResource(Res.string.land_summary_line_trees_none)
+    Text(
+        text = listOf(count, surface, trees).joinToString(" · "),
+        style = MaterialTheme.typography.bodyLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = modifier.fillMaxWidth(),
+    )
 }
 
 /**
@@ -489,7 +428,8 @@ private fun landSearchLabels(): LandSearchLabels = LandSearchLabels(
  * One saved land. The name and its details are merged into a single node so assistive technology
  * reads them together, while the `Editar` and `Quitar` controls are their own labelled buttons
  * whose accessible description names the exact saved land. When a cuaderno callback is given, one
- * 48 dp `Cuaderno` link follows them. The row card itself is
+ * 48 dp `Cuaderno` link follows them; when [onAsk] is given, a 48 dp `Preguntar sobre este terreno`
+ * button sits after the details and before `Editar`. The row card itself is
  * not clickable: reading a row never navigates, and none of the controls writes anything by itself.
  */
 @Composable
@@ -499,6 +439,7 @@ private fun LandRow(
     onRemove: () -> Unit,
     modifier: Modifier = Modifier,
     onOpenCuaderno: (() -> Unit)? = null,
+    onAsk: (() -> Unit)? = null,
 ) {
     ManijeroCard(modifier = modifier, tone = ManijeroCardTone.Outlined) {
         Column(
@@ -526,6 +467,24 @@ private fun LandRow(
                     waterRegime = land.waterRegime,
                     productionMethod = land.productionMethod,
                 )
+            }
+            onAsk?.let { ask ->
+                val askDescription =
+                    stringResource(Res.string.land_list_ask_description, land.name)
+                TextButton(
+                    onClick = ask,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = ManijeroLayout.MinTouchTarget)
+                        .semantics { contentDescription = askDescription },
+                ) {
+                    ManijeroIcon(
+                        resource = Res.drawable.ic_chat,
+                        contentDescription = null,
+                    )
+                    Spacer(modifier = Modifier.width(ManijeroSpacing.Small))
+                    Text(stringResource(Res.string.land_list_ask))
+                }
             }
             val editDescription =
                 stringResource(Res.string.land_list_edit_description, land.name)
@@ -721,6 +680,7 @@ private fun LandListTwoLandsPreview() {
             onRemoveLand = {},
             onRetry = {},
             onQueryChange = {},
+            onAskAboutLand = {},
         )
     }
 }

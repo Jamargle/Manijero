@@ -28,7 +28,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
@@ -118,6 +120,8 @@ internal fun ChatHomeScreen(
     onOpenLandChooser: () -> Unit = {},
     onAddLand: () -> Unit = {},
     onEditLands: () -> Unit = {},
+    focusQuestion: Boolean = false,
+    onQuestionFocusHandled: () -> Unit = {},
 ) {
     val transcriptEndRequester = remember { BringIntoViewRequester() }
     val newestEntryRequester = remember { BringIntoViewRequester() }
@@ -164,6 +168,8 @@ internal fun ChatHomeScreen(
                     state = state,
                     onAction = onAction,
                     onRetentionInfoClick = onRetentionInfoClick,
+                    focusQuestion = focusQuestion,
+                    onQuestionFocusHandled = onQuestionFocusHandled,
                 )
             },
         ) {
@@ -405,8 +411,18 @@ private fun ChatComposer(
     state: ChatHomeState,
     onAction: (ChatHomeAction) -> Unit,
     onRetentionInfoClick: (() -> Unit)?,
+    focusQuestion: Boolean,
+    onQuestionFocusHandled: () -> Unit,
 ) {
     val askLabel = stringResource(Res.string.chat_home_ask)
+    // One-shot request from outside the chat (the land list's ask action); nothing is typed or sent.
+    val questionFocus = remember { FocusRequester() }
+    LaunchedEffect(focusQuestion) {
+        if (focusQuestion) {
+            runCatching { questionFocus.requestFocus() }
+            onQuestionFocusHandled()
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Compact),
@@ -415,7 +431,7 @@ private fun ChatComposer(
         OutlinedTextField(
             value = state.question,
             onValueChange = { onAction(ChatHomeAction.QuestionChanged(it)) },
-            modifier = Modifier.weight(1f).testTag(ChatTestTags.QUESTION_FIELD),
+            modifier = Modifier.weight(1f).focusRequester(questionFocus).testTag(ChatTestTags.QUESTION_FIELD),
             label = { Text(stringResource(Res.string.chat_home_question_label)) },
             placeholder = { Text(stringResource(Res.string.chat_home_question_hint)) },
             isError = state.isOverCharacterLimit,

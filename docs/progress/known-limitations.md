@@ -36,7 +36,7 @@ Do not over-claim.
   is lexical and Spanish-only, not entailment: it rejects some correct paraphrases (ranges, an
   added year), checks only day/week/month/year durations and `por ciento`, and its effect on the
   local model's verified-draft rate is unmeasured.
-- The 145 screenshot baselines (77 Desktop, 68 Android) are local host-rendered pixel checks, not
+- The 149 screenshot baselines (79 Desktop, 70 Android) are local host-rendered pixel checks, not
   device, accessibility, usability, or iOS evidence. The procedure and limits are in
   [`docs/screenshot-regression.md`](../screenshot-regression.md). At 2× text, compact navigation
   labels wrap mid-word; on the compact chat screen, `Preguntar` may need a short scroll. At 2× text a

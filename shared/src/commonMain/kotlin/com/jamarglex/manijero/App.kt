@@ -208,6 +208,8 @@ fun App(
         mutableStateOf(initialDestination(landsAvailable, cuadernoAvailable))
     }
     var focusLandId by remember { mutableStateOf<String?>(null) }
+    // One-shot request to focus the chat question field after `Preguntar sobre este terreno`.
+    var focusChatQuestion by remember { mutableStateOf(false) }
     // Where `Ayuda`'s own `Volver` returns to: `Ajustes`, the chat footer, or the privacy notice.
     var coverageReturn by remember { mutableStateOf(AppDestination.Settings) }
     // The transcript entry whose `Inspeccionar` link was tapped. In memory only; never persisted.
@@ -626,6 +628,8 @@ fun App(
                         destination = AppDestination.AddLand
                     },
                     onEditLands = { openSection(AppSection.Lands) },
+                    focusQuestion = focusChatQuestion,
+                    onQuestionFocusHandled = { focusChatQuestion = false },
                     showWelcome = welcome?.visible == true,
                     onDismissWelcome = { welcome?.dismiss() },
                     // `Inspeccionar` exists only for an entry that kept an inspection, which the
@@ -788,6 +792,11 @@ fun App(
                         focusLandId = land.id
                         previousSection = AppSection.Cuaderno
                         destination = AppDestination.CuadernoHome
+                    },
+                    onAskAboutLand = { land ->
+                        conversation.onAction(ChatHomeAction.LandContextChosen(land.id))
+                        focusChatQuestion = true
+                        openSection(AppSection.Assistant)
                     },
                 )
 

@@ -28,6 +28,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -45,6 +46,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -68,6 +70,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -90,6 +93,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -113,6 +117,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -132,6 +137,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -150,6 +156,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -168,6 +175,7 @@ class LandListAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }

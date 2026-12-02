@@ -84,6 +84,23 @@ class AppShellScreenshotsTest : ScreenshotTestSupport() {
         }
 
     @Test
+    fun appShellLandsCompactLight() =
+        capture(name = "app_shell_lands_compact_light", width = PHONE_WIDTH, height = PHONE_HEIGHT) {
+            ManijeroTheme(darkTheme = false) { LandsShell() }
+        }
+
+    @Test
+    fun appShellLandsCompactLargeText() =
+        capture(
+            name = "app_shell_lands_compact_large_text",
+            width = PHONE_WIDTH,
+            height = PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) { LandsShell() }
+        }
+
+    @Test
     fun appShellAssistantCompactLargeText() =
         capture(
             name = "app_shell_assistant_compact_large_text",
@@ -149,6 +166,7 @@ private fun LandsShell(searchOpen: Boolean = false) {
             onRemoveLand = {},
             onRetry = {},
             onQueryChange = {},
+            onAskAboutLand = {},
         )
     }
 }

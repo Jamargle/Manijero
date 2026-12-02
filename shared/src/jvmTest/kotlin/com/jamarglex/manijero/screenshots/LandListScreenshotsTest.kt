@@ -21,6 +21,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -38,6 +39,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -55,6 +57,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -72,6 +75,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -93,6 +97,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -113,6 +118,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                 )
             }
         }
@@ -134,6 +140,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -152,6 +159,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -170,6 +178,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }
@@ -188,6 +197,7 @@ class LandListScreenshotsTest : ScreenshotTestSupport() {
                     onRetry = {},
                     onQueryChange = {},
                     onOpenCuaderno = {},
+                    onAskAboutLand = {},
                     recovery = LandStoreRecovery.RESTORED_FROM_AUTOMATIC_COPY,
                 )
             }

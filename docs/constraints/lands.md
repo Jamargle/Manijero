@@ -70,23 +70,27 @@ Durable MUST/MUST NOT rules for land editing, fields, storage, automatic copies,
   `Land`/`LandDraft` field, never sent in an `AskRequest`/land context, and never logged. Every read
   MUST start from a blank query. Reason: `land_search_and_summary`; a stored or transmitted query
   would leak what the person was looking for and turn a view filter into hidden state.
-- **MUST**: the summary MUST count only annotated values, MUST state its denominator
-  (`x de y terrenos`, `x de y … encontrados` while a query is active), and MUST render `Sin datos`
-  instead of a zero when nothing is annotated — no total may be inferred from another attribute and
-  no card may render a bare number. With a query active every card MUST describe only the shown
-  matches; with no match no card may render. Reason: `land_search_and_summary`; a partial or
-  inferred total would read as a verified measurement of lands the person cannot see.
+- **MUST**: the summary is one line of text (`<count> · <surface> · <trees>`) and MUST count only
+  annotated values: every total MUST read `anotada(s)`/`anotado(s)` and MUST carry `(en x de y)` over
+  the shown lands, the filtered count MUST read `x de y terrenos`, nothing annotated MUST read
+  `superficie sin datos` / `olivos sin datos` and never a zero, and no total may be inferred from
+  another attribute. With a query active it MUST describe only the shown matches; over zero shown
+  lands there MUST be no line. Reason: `land_search_and_summary`, `lands_list_lands_first`; a partial
+  or inferred total would read as a verified measurement of lands the person cannot see.
+- **MUST NOT**: the `Preguntar sobre este terreno` action MUST NOT send a question or write a land,
+  the store or a setting; it only chooses that land in the chat's land context bar and focuses the
+  question field. Reason: `lands_list_lands_first`.
 - **MUST**: search MUST match text only — name, zone, municipality, the variety label or its custom
   `Otra` text, the water-regime label and the production-method label — and MUST NOT match measures,
   ids, notes or timestamps, rank, reorder, or drop a duplicate row. A query with no letters or digits
   MUST behave like a blank one. Reason: `land_search_and_summary`; matching a measure or note would
   reveal a value the search hint does not promise, and reordering would hide the stored order.
-- **MUST**: an empty store MUST show the shared olive-branch empty state with no summary cards and no
+- **MUST**: an empty store MUST show the shared olive-branch empty state with no summary line and no
   search magnifier (the search field lives in the top bar and opens only while lands are listed), and a query with no match MUST show one plain sentence with a named clear action.
   Exactly one `Añadir terreno` action MUST exist in both states and while lands are listed, as the
   floating action in the bottom end corner (owner decision 2026-11-08; it is absent only after a
   failed read, which offers `Reintentar`). Reason: `land_search_and_summary`; a second Add action,
-  or cards over zero shown lands, would offer an action twice or state a total nobody can see.
+  or a line over zero shown lands, would offer an action twice or state a total nobody can see.
 
 ## Land removal
 

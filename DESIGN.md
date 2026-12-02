@@ -453,7 +453,11 @@ decisions and the acceptance scenarios.
   only fill the field.
 - **Mis terrenos.** The lands come first. The three summary stat cards become one line of text above
   the list that keeps the "counted only where noted" meaning. Each land card offers `Preguntar sobre
-  este terreno`, which opens `Asistente` with that land chosen in the context bar.
+  este terreno`, which opens `Asistente` with that land chosen in the context bar. Adopted by
+  `lands_list_lands_first`: the line reads `2 terrenos · 1,5 ha anotadas (en 1 de 2) · 85 olivos
+  anotados (en 1 de 2)` and wraps at large text; the ask is a full-width, 48 dp text button with the
+  chat icon after the land's details and before `Editar`, named `Preguntar sobre <nombre>`, and sends
+  nothing. The floating action's end clearance is measured, so it holds at 2× text.
 - **Cuaderno charts.** These charts appear only on the existing read-only `Resumen` of a land and on
   the all-lands detail, under the figures card, in this order: `Gastos e ingresos`, `Gastos por
   categoría`, `Ingresos por categoría`. Every chart is a list of horizontal bars, never a pie or donut:
