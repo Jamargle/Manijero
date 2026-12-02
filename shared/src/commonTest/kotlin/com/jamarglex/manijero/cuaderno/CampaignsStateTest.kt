@@ -110,4 +110,62 @@ class CampaignsStateTest {
         assertEquals(1, recordsOutsideRange(snapshot, later))
         assertEquals(before, snapshot, "counting reads only")
     }
+
+    private fun addReady(vararg campaigns: Campaña) = CampaignsState(today = today, campaigns = campaigns.toList())
+
+    @Test
+    fun start_add_prefills_the_suggested_year_with_non_leap_and_leap_ends() {
+        val added = readyState().reduce(CampaignsAction.StartAdd)
+
+        assertEquals(true, added.adding)
+        assertEquals("2028", added.newYear)
+        assertEquals("1", added.startDay)
+        assertEquals("2028", added.startYear)
+        assertEquals("28", added.endDay)
+        assertEquals("2029", added.endYear)
+        assertNull(added.notice)
+
+        val leap = addReady(campaign("c1", "2026/2027")).reduce(CampaignsAction.StartAdd)
+        assertEquals("2027", leap.newYear)
+        assertEquals("29", leap.endDay)
+        assertEquals("2028", leap.endYear)
+    }
+
+    @Test
+    fun start_add_is_ignored_when_unreadable_editing_or_adding() {
+        val unreadable = CampaignsState(today = today, apiState = CampaignsApiState.UNREADABLE)
+        assertEquals(unreadable, unreadable.reduce(CampaignsAction.StartAdd))
+        val editing = readyState().reduce(CampaignsAction.StartEdit("c1"))
+        assertEquals(editing, editing.reduce(CampaignsAction.StartAdd))
+        val adding = readyState().reduce(CampaignsAction.StartAdd).reduce(CampaignsAction.StartDayChanged("5"))
+        assertEquals(adding, adding.reduce(CampaignsAction.StartAdd))
+        assertEquals(adding, adding.reduce(CampaignsAction.StartEdit("c1")))
+    }
+
+    @Test
+    fun a_valid_new_year_reprefills_and_an_invalid_one_keeps_the_dates() {
+        val adding = addReady().reduce(CampaignsAction.StartAdd)
+        val changed = adding.reduce(CampaignsAction.NewYearChanged("2024"))
+        assertEquals("2024", changed.newYear)
+        assertEquals("2024", changed.startYear)
+        assertEquals("2025", changed.endYear)
+        assertEquals("28", changed.endDay)
+
+        val typed = changed.reduce(CampaignsAction.EndDayChanged("15")).reduce(CampaignsAction.NewYearChanged("20"))
+        assertEquals("20", typed.newYear)
+        assertEquals("15", typed.endDay)
+        assertEquals("2024", typed.startYear)
+
+        val leap = changed.reduce(CampaignsAction.NewYearChanged("2023"))
+        assertEquals("29", leap.endDay)
+    }
+
+    @Test
+    fun cancel_clears_the_add_form() {
+        val cancelled = readyState().reduce(CampaignsAction.StartAdd).reduce(CampaignsAction.CancelEdit)
+        assertEquals(false, cancelled.adding)
+        assertEquals("", cancelled.newYear)
+        assertEquals("", cancelled.startDay)
+        assertNull(cancelled.labelProblem)
+    }
 }

@@ -96,8 +96,8 @@ class RecoverRemovedLandsDesktopStoreTest {
 
             assertEquals(listOf("land-1", "land-2"), migrated.map { it.id })
             val migratedFile = Files.readString(path)
-            assertTrue(migratedFile.startsWith("land-store-v2\nactive\n"))
-            assertTrue(migratedFile.endsWith("removed"), "the migrated aggregate has an empty removed list")
+            assertTrue(migratedFile.startsWith("land-store-v3\nactive\n"))
+            assertTrue(migratedFile.endsWith("removed\nabsences"), "the migrated aggregate has empty removed and absences lists")
 
             val restarted = LandRepository(FileLandStorage(path))
             assertEquals(migrated, restarted.list())

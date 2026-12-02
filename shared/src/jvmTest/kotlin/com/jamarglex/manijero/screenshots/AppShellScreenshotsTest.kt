@@ -3,6 +3,8 @@ package com.jamarglex.manijero.screenshots
 import androidx.compose.runtime.Composable
 import com.jamarglex.manijero.AppSection
 import com.jamarglex.manijero.AppShell
+import com.jamarglex.manijero.ChatHomeState
+import com.jamarglex.manijero.lands.Land
 import com.jamarglex.manijero.chat.ChatHomeScreen
 import com.jamarglex.manijero.settings.SettingsScreen
 import com.jamarglex.manijero.coverage.CoverageScreen
@@ -31,6 +33,22 @@ class AppShellScreenshotsTest : ScreenshotTestSupport() {
             height = PHONE_HEIGHT,
         ) {
             ManijeroTheme(darkTheme = false) { AssistantShell() }
+        }
+
+    /** Scenario 3: one answered question at 360x800 with both shell bars and the land bar. */
+    @Test
+    fun appShellAssistantAnsweredCompactLight() =
+        capture(
+            name = "app_shell_assistant_answered_compact_light",
+            width = PHONE_WIDTH,
+            height = PHONE_HEIGHT,
+        ) {
+            ManijeroTheme(darkTheme = false) {
+                AssistantShell(
+                    state = ScreenshotFixtures.answeredOneLandChat,
+                    landContext = ScreenshotFixtures.twoLands.lands,
+                )
+            }
         }
 
     @Test
@@ -66,6 +84,23 @@ class AppShellScreenshotsTest : ScreenshotTestSupport() {
         }
 
     @Test
+    fun appShellLandsCompactLight() =
+        capture(name = "app_shell_lands_compact_light", width = PHONE_WIDTH, height = PHONE_HEIGHT) {
+            ManijeroTheme(darkTheme = false) { LandsShell() }
+        }
+
+    @Test
+    fun appShellLandsCompactLargeText() =
+        capture(
+            name = "app_shell_lands_compact_large_text",
+            width = PHONE_WIDTH,
+            height = PHONE_HEIGHT,
+            fontScale = 2f,
+        ) {
+            ManijeroTheme(darkTheme = false) { LandsShell() }
+        }
+
+    @Test
     fun appShellAssistantCompactLargeText() =
         capture(
             name = "app_shell_assistant_compact_large_text",
@@ -95,12 +130,15 @@ class AppShellScreenshotsTest : ScreenshotTestSupport() {
 }
 
 @Composable
-private fun AssistantShell() {
+private fun AssistantShell(
+    state: ChatHomeState = ScreenshotFixtures.idleChat,
+    landContext: List<Land>? = null,
+) {
     ShellFrame(
         AppSection.Assistant,
         menuItems = listOf(ManijeroTopBarMenuItem("Privacidad y ayuda", onClick = {})),
     ) {
-        ChatHomeScreen(state = ScreenshotFixtures.idleChat, onAction = {})
+        ChatHomeScreen(state = state, onAction = {}, landContext = landContext)
     }
 }
 
@@ -128,6 +166,7 @@ private fun LandsShell(searchOpen: Boolean = false) {
             onRemoveLand = {},
             onRetry = {},
             onQueryChange = {},
+            onAskAboutLand = {},
         )
     }
 }

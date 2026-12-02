@@ -3,6 +3,7 @@ package com.jamarglex.manijero.cuaderno
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.jamarglex.manijero.lands.Land
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -20,7 +21,9 @@ internal class IngresosController(
     private val repository: CuadernoRepository,
     private val clock: CuadernoClock,
     private val scope: CoroutineScope,
+    private val landsProvider: () -> List<Land>? = { emptyList() },
     private val onSaved: () -> Unit = {},
+    private val onChanged: () -> Unit = {},
 ) {
     var listState: IngresosListState by mutableStateOf(IngresosListState(today = clock.today()))
         private set
@@ -35,6 +38,23 @@ internal class IngresosController(
         val today = clock.today()
         listState = IngresosListState(landId = landId, landName = landName, today = today)
         refresh(selected = null, notice = null)
+    }
+
+    /**
+     * Opens the all-lands list: the same `Dinero recibido` surface filtered to the ingresos of two
+     * or more lands, read for [selected] (the campaña the caller was viewing).
+     */
+    fun openShared(selected: CampaignChoice? = null) {
+        formState = null
+        val today = clock.today()
+        listState = IngresosListState(today = today, shared = true)
+        refresh(selected = selected, notice = null)
+    }
+
+    /** Opens the all-lands list and its add form at once: the entry of the Cuaderno section. */
+    fun startSharedAdd(selected: CampaignChoice? = null) {
+        openShared(selected)
+        startAdd()
     }
 
     /** The single entry point from the list. */
@@ -73,9 +93,22 @@ internal class IngresosController(
 
     private fun startAdd() {
         if (listState.apiState != IngresosApiState.READY) return
+        val lands = landsProvider() ?: run {
+            refresh(selected = listState.selected, notice = null)
+            return
+        }
+        // Adding needs an active land to tick; the screen explains why, so no form opens without one.
+        if (lands.isEmpty()) return
         listState = listState.copy(notice = null, deleteId = null, deleteFailed = false)
+        val options = pickerOptions(lands)
+        val landId = listState.landId
         formState = IngresoFormState.newFor(
-            landId = listState.landId,
+            // One land's screen ticks that land; the all-lands entry ticks by the record's date.
+            picker = if (landId != null) {
+                LandPickerState.forLand(options, landId)
+            } else {
+                LandPickerState.forAllLands(options, listState.today)
+            },
             landName = listState.landName,
             today = listState.today,
             campaigns = listState.campaigns,
@@ -92,10 +125,18 @@ internal class IngresosController(
             listState = buildListState(snapshot, listState.selected, listState.notice)
             return
         }
-        if (ingreso.landId != listState.landId) return
+        if (!ingreso.belongsTo(listState)) {
+            listState = buildListState(snapshot, listState.selected, listState.notice)
+            return
+        }
+        val lands = landsProvider() ?: run {
+            refresh(selected = listState.selected, notice = null)
+            return
+        }
         listState = listState.copy(campaigns = snapshot.campaigns)
         formState = IngresoFormState.fromIngreso(
             ingreso = ingreso,
+            picker = LandPickerState.forRecord(pickerOptions(lands, ingreso.shares), ingreso.shares, ingreso.split),
             landName = listState.landName,
             today = listState.today,
             campaigns = snapshot.campaigns,
@@ -112,10 +153,13 @@ internal class IngresosController(
         scope.launch {
             val result = caught { repository.deleteIngreso(ingresoId) }
             when (result) {
-                CuadernoWriteResult.Done -> refresh(
-                    selected = listState.selected,
-                    notice = IngresosNotice.REMOVED,
-                )
+                CuadernoWriteResult.Done -> {
+                    refresh(
+                        selected = listState.selected,
+                        notice = IngresosNotice.REMOVED,
+                    )
+                    onChanged()
+                }
 
                 CuadernoWriteResult.Missing -> refresh(
                     selected = listState.selected,
@@ -233,6 +277,7 @@ internal class IngresosController(
                 },
             )
             formState = null
+            onChanged()
             onSaved()
         }
     }
@@ -245,7 +290,7 @@ internal class IngresosController(
 
     private fun refresh(selected: CampaignChoice?, notice: IngresosNotice?) {
         val snapshot = readSnapshot()
-        listState = if (snapshot == null) {
+        listState = if (snapshot == null || landsProvider() == null) {
             listState.copy(
                 apiState = IngresosApiState.UNREADABLE,
                 campaigns = emptyList(),
@@ -271,20 +316,20 @@ internal class IngresosController(
         val matching = if (campaignId == null) {
             emptyList()
         } else {
-            snapshot.ingresos.filter {
-                it.campaignId == campaignId && it.landId == listState.landId
-            }
+            snapshot.ingresos.filter { it.campaignId == campaignId && it.belongsTo(listState) }
+        }
+        val rows = matching.newestFirst { it.date }.map { ingreso ->
+            IngresoRowState(ingreso, listState.landId?.let(ingreso::shareOf) ?: ingreso.totalCents)
         }
         return IngresosListState(
             landId = listState.landId,
             landName = listState.landName,
+            shared = listState.shared,
             today = listState.today,
             campaigns = snapshot.campaigns,
             selected = resolved,
-            rows = matching.sortedByDescending { it.date },
-            ingresosCents = campaignId?.let {
-                landTotals(snapshot, it, listState.landId).ingresosCents
-            },
+            rows = rows,
+            ingresosCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.amountCents },
             apiState = IngresosApiState.READY,
             notice = notice,
             deleteId = null,
@@ -315,3 +360,7 @@ internal class IngresosController(
         null
     }
 }
+
+/** Whether this ingreso belongs on the list [state] shows: it includes the land, or is shared. */
+private fun Ingreso.belongsTo(state: IngresosListState): Boolean =
+    if (state.shared) isShared else state.landId?.let(::includes) == true

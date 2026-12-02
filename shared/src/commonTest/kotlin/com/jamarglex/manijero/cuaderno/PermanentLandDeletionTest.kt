@@ -23,9 +23,9 @@ class PermanentLandDeletionTest {
         assertEquals(LandLifecycleResult.Done(fixture.target), fixture.deletion.permanentlyDelete(fixture.target.id))
 
         val after = fixture.cuaderno.snapshot()
-        assertEquals(emptyList(), after.gastos.filter { it.landId == fixture.target.id })
+        assertEquals(emptyList(), after.gastos.filter { it.includes(fixture.target.id) })
         assertEquals(emptyList(), after.entregas.filter { it.landId == fixture.target.id })
-        assertEquals(emptyList(), after.ingresos.filter { it.landId == fixture.target.id })
+        assertEquals(emptyList(), after.ingresos.filter { it.includes(fixture.target.id) })
         assertEquals(listOf(fixture.general, fixture.otherLandExpense), after.gastos, "general and other land stay")
         assertEquals(listOf(fixture.otherLandEntrega), after.entregas)
         assertEquals(listOf(fixture.otherLandIngreso), after.ingresos)
@@ -105,7 +105,7 @@ class PermanentLandDeletionTest {
 
         assertEquals(LandLifecycleResult.Done(fixture.target), deletion.permanentlyDelete(fixture.target.id))
         assertEquals(emptyList(), fixture.lands.listRemoved())
-        assertNotNull(fixture.cuaderno.snapshot().gastos.firstOrNull { it.landId == fixture.target.id })
+        assertNotNull(fixture.cuaderno.snapshot().gastos.firstOrNull { it.includes(fixture.target.id) })
     }
 
     @Test
@@ -115,7 +115,7 @@ class PermanentLandDeletionTest {
 
         assertEquals(LandLifecycleResult.StorageFailed, fixture.deletion.permanentlyDelete(fixture.target.id))
 
-        assertTrue(fixture.cuaderno.snapshot().gastos.none { it.landId == fixture.target.id })
+        assertTrue(fixture.cuaderno.snapshot().gastos.none { it.includes(fixture.target.id) })
         assertEquals(
             listOf(fixture.target),
             fixture.lands.listRemoved().map { it.land },
@@ -149,7 +149,7 @@ class PermanentLandDeletionTest {
         init {
             cuaderno.createCampaign(marchDraft())
             val campaignId = cuaderno.campaignId()
-            cuaderno.createGasto(gastoDraft(campaignId, landId = null, amount = "30,00"))
+            cuaderno.createGasto(sharedGastoDraft(campaignId, amount = "30,00"))
             cuaderno.createGasto(gastoDraft(campaignId, landId = other.id, amount = "20,00"))
             cuaderno.createGasto(gastoDraft(campaignId, landId = target.id, amount = "10,00"))
             cuaderno.createEntrega(entregaDraft(campaignId, landId = other.id))

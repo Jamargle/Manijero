@@ -3,8 +3,10 @@ package com.jamarglex.manijero
 import com.jamarglex.manijero.design.selectedDestinationIndex
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.all_lands_title
-import manijero.shared.generated.resources.general_gastos_add_title
-import manijero.shared.generated.resources.general_gastos_edit_title
+import manijero.shared.generated.resources.gastos_add_title
+import manijero.shared.generated.resources.gastos_edit_title
+import manijero.shared.generated.resources.ingresos_add_title
+import manijero.shared.generated.resources.ingresos_edit_title
 import manijero.shared.generated.resources.resumen_title
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -349,8 +351,10 @@ class AppNavigationTest {
     fun `the all lands routes sit under lands and return to their own parent`() {
         listOf(
             AppDestination.AllLandsDetail,
-            AppDestination.AddGeneralGasto,
-            AppDestination.EditGeneralGasto,
+            AppDestination.AddSharedGasto,
+            AppDestination.EditSharedGasto,
+            AppDestination.AddSharedIngreso,
+            AppDestination.EditSharedIngreso,
         ).forEach { destination ->
             assertEquals(
                 AppSection.Cuaderno,
@@ -369,23 +373,29 @@ class AppNavigationTest {
             AppDestination.CuadernoHome,
             backTarget(AppDestination.AllLandsDetail, AppSection.Cuaderno, AppDestination.Chat),
         )
-        listOf(AppDestination.AddGeneralGasto, AppDestination.EditGeneralGasto).forEach { form ->
+        listOf(
+            AppDestination.AddSharedGasto,
+            AppDestination.EditSharedGasto,
+            AppDestination.AddSharedIngreso,
+            AppDestination.EditSharedIngreso,
+        ).forEach { form ->
             assertEquals(
                 AppDestination.AllLandsDetail,
                 backTarget(form, AppSection.Lands, AppDestination.Chat),
                 form.name,
             )
+            assertEquals(
+                AppDestination.CuadernoHome,
+                backTarget(form, AppSection.Lands, AppDestination.Chat, sharedFormReturn = AppDestination.CuadernoHome),
+                form.name,
+            )
         }
 
         assertEquals(Res.string.all_lands_title, screenTitleResource(AppDestination.AllLandsDetail))
-        assertEquals(
-            Res.string.general_gastos_add_title,
-            screenTitleResource(AppDestination.AddGeneralGasto),
-        )
-        assertEquals(
-            Res.string.general_gastos_edit_title,
-            screenTitleResource(AppDestination.EditGeneralGasto),
-        )
+        assertEquals(Res.string.gastos_add_title, screenTitleResource(AppDestination.AddSharedGasto))
+        assertEquals(Res.string.gastos_edit_title, screenTitleResource(AppDestination.EditSharedGasto))
+        assertEquals(Res.string.ingresos_add_title, screenTitleResource(AppDestination.AddSharedIngreso))
+        assertEquals(Res.string.ingresos_edit_title, screenTitleResource(AppDestination.EditSharedIngreso))
     }
 
     @Test

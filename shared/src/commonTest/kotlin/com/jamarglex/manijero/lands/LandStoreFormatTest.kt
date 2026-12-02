@@ -62,7 +62,7 @@ class LandStoreFormatTest {
     fun `an empty store is the two sections and reopens empty`() {
         val encoded = LandStoreFormat.encode(LandSnapshot())
 
-        assertEquals("land-store-v2\nactive\nremoved", encoded)
+        assertEquals("land-store-v3\nactive\nremoved\nabsences", encoded)
         assertEquals(LandSnapshot(), LandStoreFormat.decode(encoded))
     }
 

@@ -22,7 +22,10 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.assertIsFocused
+import androidx.compose.ui.test.assertIsNotFocused
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
@@ -63,6 +66,30 @@ class ChatHomeInteractionTest {
             }
 
             onNodeWithContentDescription("Preguntar").performScrollTo().assertIsNotEnabled()
+        }
+
+    @Test
+    fun focusQuestionFocusesTheFieldOnceAndTheDefaultNeverTakesFocus() =
+        runDesktopComposeUiTest(width = 900, height = 1200) {
+            var focus by mutableStateOf(false)
+            var handled = 0
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    ChatHomeScreen(
+                        state = ChatHomeState(),
+                        onAction = {},
+                        focusQuestion = focus,
+                        onQuestionFocusHandled = { handled++; focus = false },
+                    )
+                }
+            }
+            waitForIdle()
+            onNodeWithTag(ChatTestTags.QUESTION_FIELD).assertIsNotFocused()
+            assertEquals(0, handled)
+            focus = true
+            waitForIdle()
+            onNodeWithTag(ChatTestTags.QUESTION_FIELD).assertIsFocused()
+            assertEquals(1, handled)
         }
 
     @Test

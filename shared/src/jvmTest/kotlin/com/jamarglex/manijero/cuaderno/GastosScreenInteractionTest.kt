@@ -57,6 +57,7 @@ class GastosScreenInteractionTest {
 
     private fun controller(repository: CuadernoRepository): GastosController = GastosController(
         repository = repository,
+        landsProvider = { testLands() },
         clock = clock,
         scope = CoroutineScope(Dispatchers.Unconfined),
     )
@@ -97,7 +98,8 @@ class GastosScreenInteractionTest {
 
                 onNodeWithContentDescription("Volver").performClick()
 
-                onNodeWithText("Cuaderno de campaña").assertExists()
+                onNodeWithText("Apunta la aceituna entregada, el dinero recibido y los gastos de cada terreno.")
+                    .assertExists()
                 onNodeWithContentDescription("Gastos de El Llano").assertExists()
             } finally {
                 directory.toFile().deleteRecursively()

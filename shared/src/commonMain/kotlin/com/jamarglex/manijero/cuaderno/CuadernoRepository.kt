@@ -1,5 +1,6 @@
 package com.jamarglex.manijero.cuaderno
 
+import com.jamarglex.manijero.lands.LandSnapshot
 import kotlin.random.Random
 
 /** What one create, update, or delete did. Only [Done] means the store now holds the change. */
@@ -57,6 +58,12 @@ enum class CuadernoReplaceResult {
  * reported through [consumeRecovery]; with no valid copy the read fails with
  * [CuadernoStoreUnreadableException] instead of opening an empty cuaderno.
  *
+ * An older store (`v1`/`v2`) is migrated when it is first read: its general gastos become shared
+ * gastos over the lands [landsForMigration] returns, a same-device copy of the old store is kept, and
+ * the `v4` store is written before the read returns. A `v3` store reads as ordinary (not spread)
+ * gastos and is written back as `v4` the same way. A land list or a write that cannot be had makes
+ * the cuaderno unreadable ([CuadernoStoreUnreadableException]) and writes nothing else, never empty.
+ *
  * [purgeLand] is the durable side of a permanent land deletion: a marker first, then the primary
  * aggregate, then every retained copy. Every read filters the marked land ids, so even a copy that
  * could not be rewritten can never bring back a purged record.
@@ -68,6 +75,7 @@ class CuadernoRepository(
     private val storage: CuadernoStorage,
     private val automaticSnapshots: CuadernoSnapshotStorage? = storage as? CuadernoSnapshotStorage,
     private val idGenerator: (String) -> String = { prefix -> generateCuadernoId(prefix) },
+    private val landsForMigration: () -> LandSnapshot = { LandSnapshot() },
 ) {
     private var pendingRecovery: CuadernoStoreRecovery? = null
 
@@ -78,6 +86,24 @@ class CuadernoRepository(
      */
     fun snapshot(): CuadernoSnapshot = readSnapshot()
 
+    /**
+     * [snapshot] with each spread gasto replaced by its yearly parts ([expandSpread]) over the land
+     * history [landsForMigration] returns: the one read every figure, chart, comparison and list
+     * uses. It is for reading only: never write it back, because a part is not a stored gasto. The
+     * land source is read only when a spread gasto exists, and one that cannot be read makes the
+     * cuaderno unreadable ([CuadernoStoreUnreadableException]), never a guess.
+     */
+    fun effectiveSnapshot(): CuadernoSnapshot {
+        val raw = readSnapshot()
+        if (raw.gastos.none { it.spread != null }) return raw
+        val lands = try {
+            landsForMigration()
+        } catch (_: Exception) {
+            throw CuadernoStoreUnreadableException()
+        }
+        return expandSpread(raw, lands)
+    }
+
     /** The recovery the app has not told the person about yet, consumed so it is announced once. */
     fun consumeRecovery(): CuadernoStoreRecovery? = pendingRecovery.also { pendingRecovery = null }
 
@@ -85,17 +111,13 @@ class CuadernoRepository(
     fun adviseCampaign(today: CuadernoDate): CampaignAdvice =
         adviseCampaign(snapshot().campaigns, today)
 
-    /** [landTotals] over the stored records. */
+    /** [landTotals] over the effective records: a spread gasto counts only its yearly part. */
     fun landTotals(campaignId: String, landId: String): CuadernoTotals =
-        landTotals(snapshot(), campaignId, landId)
+        landTotals(effectiveSnapshot(), campaignId, landId)
 
-    /** [campaignTotals] over the stored records, general gastos included. */
+    /** [campaignTotals] over the effective records: every record once, a spread gasto by its part. */
     fun campaignTotals(campaignId: String): CuadernoTotals =
-        campaignTotals(snapshot(), campaignId)
-
-    /** [generalGastosCents] over the stored records. */
-    fun generalGastosCents(campaignId: String): Long? =
-        generalGastosCents(snapshot(), campaignId)
+        campaignTotals(effectiveSnapshot(), campaignId)
 
     fun createCampaign(draft: CampaignDraft): CuadernoWriteResult {
         val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
@@ -149,7 +171,7 @@ class CuadernoRepository(
         val snapshot = readForWrite() ?: return CuadernoWriteResult.StorageFailed
         val index = snapshot.gastos.indexOfFirst { it.id == id }
         if (index < 0) return CuadernoWriteResult.Missing
-        val gasto = draft.toGasto(id)
+        val gasto = draft.toGasto(id, allowUnassigned = snapshot.gastos[index].isUnassigned)
         writeGuard { snapshot.accepts(gasto) }?.let { return it }
         return writeSnapshot(
             snapshot.copy(gastos = snapshot.gastos.toMutableList().also { it[index] = gasto }),
@@ -234,9 +256,7 @@ class CuadernoRepository(
         }
         val nextMarker = marked + landId
         val cleaned = snapshot.withoutLands(nextMarker)
-        val hadRecords = cleaned.gastos.size != snapshot.gastos.size ||
-            cleaned.entregas.size != snapshot.entregas.size ||
-            cleaned.ingresos.size != snapshot.ingresos.size
+        val hadRecords = cleaned != snapshot
         if (!hadRecords && landId !in marked) return CuadernoPurgeResult.Done
         try {
             writePurgeMarker(nextMarker)
@@ -348,14 +368,46 @@ class CuadernoRepository(
     private fun readSnapshot(): CuadernoSnapshot {
         val stored = storage.read()
         val purged = purgedIds()
-        val decoded = CuadernoStoreFormat.decode(stored)
-        if (decoded != null) return decoded.withoutLands(purged)
+        val decoded = CuadernoStoreFormat.decode(stored, migrationLands = ::migrationLands)
+        if (decoded != null) {
+            val filtered = decoded.withoutLands(purged)
+            if (CuadernoStoreFormat.isLegacy(stored)) persistMigration(requireNotNull(stored), filtered)
+            return filtered
+        }
         if (stored == null) {
             // No primary store yet: a first run, not a damaged one. A copy left by an earlier
             // install is still recovered below before this is accepted as empty.
             return restoreFromAutomaticCopies(purged) ?: CuadernoSnapshot()
         }
         return restoreFromAutomaticCopies(purged) ?: throw CuadernoStoreUnreadableException()
+    }
+
+    /** The lands an older store's general gastos are shared over; a failure reads as an unreadable cuaderno. */
+    private fun migrationLands(): List<ShareLand> {
+        val lands = try {
+            landsForMigration()
+        } catch (_: Exception) {
+            throw CuadernoStoreUnreadableException()
+        }
+        return lands.active.toShareLands(active = true) + lands.removed.map { it.land }.toShareLands(active = false)
+    }
+
+    /**
+     * Writes the migrated `v4` store, after keeping the old store as a same-device automatic copy so
+     * a migration can never lose data irrecoverably. A refused copy or write is an unreadable
+     * cuaderno: nothing is presented as migrated and the old store is still the primary.
+     */
+    private fun persistMigration(oldStore: String, migrated: CuadernoSnapshot) {
+        try {
+            automaticSnapshots?.let { copies ->
+                val kept = CuadernoSnapshotFormat.wrap(oldStore)
+                if (copies.readSnapshots().firstOrNull() != kept) copies.writeSnapshot(kept)
+            }
+            storage.write(CuadernoStoreFormat.encode(migrated))
+        } catch (_: Exception) {
+            throw CuadernoStoreUnreadableException()
+        }
+        recordAutomaticCopy(migrated)
     }
 
     /**
@@ -365,7 +417,10 @@ class CuadernoRepository(
     private fun restoreFromAutomaticCopies(purged: Set<String>): CuadernoSnapshot? {
         val copies = automaticSnapshots ?: return null
         val recovered = copies.readSnapshots()
-            .firstNotNullOfOrNull { stored -> CuadernoSnapshotFormat.unwrap(stored) }
+            .firstNotNullOfOrNull { stored ->
+                // A copy whose lands cannot be read is skipped, never partly migrated.
+                runCatching { CuadernoSnapshotFormat.unwrap(stored, ::migrationLands) }.getOrNull()
+            }
             ?: return null
         val filtered = recovered.withoutLands(purged)
         // A refused rebuild propagates: the app must not open the cuaderno as if it were recovered.
@@ -402,7 +457,7 @@ class CuadernoRepository(
         val copies = automaticSnapshots ?: return true
         return runCatching {
             val sanitized = copies.readSnapshots().mapNotNull { stored ->
-                val snapshot = CuadernoSnapshotFormat.unwrap(stored) ?: return@mapNotNull null
+                val snapshot = CuadernoSnapshotFormat.unwrap(stored, ::migrationLands) ?: return@mapNotNull null
                 val kept = snapshot.withoutLands(excludedIds)
                 if (kept == snapshot) stored else CuadernoSnapshotFormat.wrap(CuadernoStoreFormat.encode(kept))
             }
@@ -440,25 +495,36 @@ class CuadernoRepository(
     /** Whether [snapshot] can hold this gasto: its campaña and category exist and its land is free. */
     private fun CuadernoSnapshot.accepts(gasto: Gasto): Boolean =
         hasCampaign(gasto.campaignId) &&
+            endingInsideSeries(gasto) &&
             hasCategory(gasto.categoryId) &&
-            isLandWritable(gasto.landId)
+            areLandsWritable(gasto.landIds)
 
     private fun CuadernoSnapshot.accepts(entrega: Entrega): Boolean =
-        hasCampaign(entrega.campaignId) && isLandWritable(entrega.landId)
+        hasCampaign(entrega.campaignId) && areLandsWritable(listOf(entrega.landId))
 
     private fun CuadernoSnapshot.accepts(ingreso: Ingreso): Boolean =
         hasCampaign(ingreso.campaignId) &&
             BUILT_IN_INGRESO_CATEGORIES.any { it.id == ingreso.categoryId } &&
-            isLandWritable(ingreso.landId)
+            areLandsWritable(ingreso.landIds)
+
+    /** A spread gasto's ending campaña must fall inside the campañas the gasto covers. */
+    private fun CuadernoSnapshot.endingInsideSeries(gasto: Gasto): Boolean {
+        val plan = gasto.spread ?: return true
+        if (plan.endedCampaign == null) return true
+        val first = campaigns.firstOrNull { it.id == gasto.campaignId }?.let { CampaignLabel.parse(it.label) } ?: return false
+        return plan.endedPart(first) != null
+    }
 
     private fun CuadernoSnapshot.hasCampaign(id: String): Boolean = campaigns.any { it.id == id }
 
     private fun CuadernoSnapshot.hasCategory(id: String): Boolean =
         BUILT_IN_GASTO_CATEGORIES.any { it.id == id } || categories.any { it.id == id }
 
-    /** A record for a land id still held by the purge marker would be dropped at once. */
-    private fun isLandWritable(landId: String?): Boolean =
-        landId == null || landId !in purgedIds()
+    /** A record naming a land id still held by the purge marker would lose that land at once. */
+    private fun areLandsWritable(landIds: List<String>): Boolean {
+        val purged = purgedIds()
+        return landIds.none { it in purged }
+    }
 
     private fun requireCampaignFits(campaigns: List<Campaña>, candidate: Campaña) {
         campaigns.forEach { existing ->
@@ -486,15 +552,32 @@ class CuadernoRepository(
     }
 }
 
-/** The same aggregate without the records of a land a permanent deletion selected. */
+/**
+ * The same aggregate after a permanent land deletion: the records of the lands in [ids] are gone, and
+ * a shared gasto or ingreso drops them from its shares and is split again among the lands left (a
+ * record left with no land is deleted). Applying it again changes nothing, so every read, copy and
+ * retried purge agrees.
+ */
 private fun CuadernoSnapshot.withoutLands(ids: Set<String>): CuadernoSnapshot =
     if (ids.isEmpty()) {
         this
     } else {
         copy(
-            gastos = gastos.filterNot { gasto -> gasto.landId?.let { it in ids } == true },
+            gastos = gastos.mapNotNull { gasto ->
+                if (gasto.landIds.none { it in ids }) {
+                    gasto
+                } else {
+                    resplitWithout(gasto.shares, gasto.split, ids)?.let { gasto.copy(shares = it) }
+                }
+            },
             entregas = entregas.filterNot { entrega -> entrega.landId in ids },
-            ingresos = ingresos.filterNot { ingreso -> ingreso.landId in ids },
+            ingresos = ingresos.mapNotNull { ingreso ->
+                if (ingreso.landIds.none { it in ids }) {
+                    ingreso
+                } else {
+                    resplitWithout(ingreso.shares, ingreso.split, ids)?.let { ingreso.copy(shares = it) }
+                }
+            },
         )
     }
 

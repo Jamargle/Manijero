@@ -135,7 +135,45 @@ data class Jornales(val personDaysMilli: Long, val pricePerJornalCents: Long) {
 }
 
 /**
- * One expense of a campaña, general ([landId] `null`) or tied to one land.
+ * A gasto or dinero recibido that applies to one or several lands.
+ *
+ * [shares] are the stored parts, in checklist order: at least one, one per land, summing exactly to
+ * [totalCents]. [split] says how they were divided; the tree counts used are kept on the shares for
+ * [SplitMode.TREES] only. One share is an ordinary record of one land.
+ */
+sealed interface SharedRecord {
+    val shares: List<LandShare>
+    val split: SplitMode
+    val totalCents: Long
+
+    val landIds: List<String> get() = shares.map { it.landId }
+
+    /** `true` for an old general gasto that no land holds yet; only a [Gasto] can be unassigned. */
+    val isUnassigned: Boolean get() = shares.isEmpty()
+
+    /** `true` when two or more lands share the record. */
+    val isShared: Boolean get() = shares.size > 1
+
+    /** The céntimos [landId] carries, or `0` when the record does not include it. */
+    fun shareOf(landId: String): Long = shares.firstOrNull { it.landId == landId }?.cents ?: 0L
+
+    fun includes(landId: String): Boolean = shares.any { it.landId == landId }
+}
+
+private fun requireValidShares(shares: List<LandShare>, split: SplitMode, totalCents: Long, allowUnassigned: Boolean) {
+    if (shares.isEmpty()) {
+        require(allowUnassigned && split == SplitMode.EQUAL) { "A record needs at least one land" }
+        return
+    }
+    require(shares.map { it.landId }.toSet().size == shares.size) { "A land is listed twice" }
+    require(shares.sumOf { it.cents } == totalCents) { "The shares do not add up to the amount" }
+    require(shares.all { (it.trees != null) == (split == SplitMode.TREES) }) {
+        "Tree counts belong to a split by trees only"
+    }
+}
+
+/**
+ * One expense of a campaña, applying to one or several lands ([shares]).
  *
  * A saved gasto always has an amount: a direct amount, at least one product line, or the jornales
  * block. Every part is validated at construction, so a gasto with an unknown total can never be
@@ -144,18 +182,46 @@ data class Jornales(val personDaysMilli: Long, val pricePerJornalCents: Long) {
 data class Gasto(
     val id: String,
     val campaignId: String,
-    val landId: String?,
+    override val shares: List<LandShare>,
+    override val split: SplitMode,
     val date: CuadernoDate,
     val categoryId: String,
     val description: String?,
     val amountCents: Long?,
     val productLines: List<ProductLine>,
     val jornales: Jornales?,
-) {
+    /** How this gasto is spread over several campañas, or `null` for an ordinary one. Stored. */
+    val spread: SpreadPlan? = null,
+    /** The part this derived record stands for; set only by [expandSpread], never stored or encoded. */
+    val part: SpreadPart? = null,
+) : SharedRecord {
+    /** An ordinary gasto of one land, which carries the whole amount. */
+    constructor(
+        id: String,
+        campaignId: String,
+        landId: String,
+        date: CuadernoDate,
+        categoryId: String,
+        description: String?,
+        amountCents: Long?,
+        productLines: List<ProductLine>,
+        jornales: Jornales?,
+    ) : this(
+        id = id,
+        campaignId = campaignId,
+        shares = listOf(LandShare(landId, gastoTotal(amountCents, productLines, jornales))),
+        split = SplitMode.EQUAL,
+        date = date,
+        categoryId = categoryId,
+        description = description,
+        amountCents = amountCents,
+        productLines = productLines,
+        jornales = jornales,
+    )
+
     init {
         require(id.isNotBlank()) { "A gasto needs its id" }
         require(campaignId.isNotBlank()) { "A gasto needs its campaña" }
-        require(landId == null || landId.isNotBlank()) { "A gasto has a blank land" }
         require(categoryId.isNotBlank()) { "A gasto needs its category" }
         require(
             description == null || (description.isNotEmpty() && description == description.trim()),
@@ -167,14 +233,26 @@ data class Gasto(
         require(amountCents != null || productLines.isNotEmpty() || jornales != null) {
             "A gasto needs a direct amount, a product line, or jornales"
         }
+        require(spread == null || !spreadTooSmall(gastoTotal(amountCents, productLines, jornales), spread.count)) {
+            "The amount is too small to spread"
+        }
+        require(part == null || spread != null) { "A part belongs to a spread gasto" }
+        require(part == null || (part.count == spread?.count && part.wholeCents == gastoTotal(amountCents, productLines, jornales))) {
+            "The part does not match its gasto"
+        }
+        requireValidShares(shares, split, totalCents, allowUnassigned = true)
     }
 
-    /** The direct amount plus every whole-céntimo component total; never stored. */
-    val totalCents: Long
-        get() = (amountCents ?: 0L) +
-            productLines.sumOf { it.totalCents } +
-            (jornales?.totalCents ?: 0L)
+    /**
+     * The direct amount plus every whole-céntimo component total, or, on a derived [part], that
+     * campaña's part of it. Never stored.
+     */
+    override val totalCents: Long
+        get() = part?.partCents ?: gastoTotal(amountCents, productLines, jornales)
 }
+
+internal fun gastoTotal(amountCents: Long?, productLines: List<ProductLine>, jornales: Jornales?): Long =
+    (amountCents ?: 0L) + productLines.sumOf { it.totalCents } + (jornales?.totalCents ?: 0L)
 
 /** Where the olives of an entrega were picked from. */
 enum class EntregaOrigin { VUELO, SUELO }
@@ -209,22 +287,43 @@ data class Entrega(
         get() = rendimientoTenths?.let { (weightGrams * it + 50_000) / 100_000 }
 }
 
-/** One amount of money received for a land's olives in a campaña. Several are ordinary. */
+/** One amount of money received in a campaña, for one or several lands ([shares]). Several are ordinary. */
 data class Ingreso(
     val id: String,
     val campaignId: String,
-    val landId: String,
+    override val shares: List<LandShare>,
+    override val split: SplitMode,
     val date: CuadernoDate,
     val categoryId: String,
     val amountCents: Long,
-) {
+) : SharedRecord {
+    /** An ordinary ingreso of one land, which carries the whole amount. */
+    constructor(
+        id: String,
+        campaignId: String,
+        landId: String,
+        date: CuadernoDate,
+        categoryId: String,
+        amountCents: Long,
+    ) : this(
+        id = id,
+        campaignId = campaignId,
+        shares = listOf(LandShare(landId, amountCents)),
+        split = SplitMode.EQUAL,
+        date = date,
+        categoryId = categoryId,
+        amountCents = amountCents,
+    )
+
     init {
         require(id.isNotBlank()) { "An ingreso needs its id" }
         require(categoryId.isNotBlank()) { "An ingreso needs its category" }
         require(campaignId.isNotBlank()) { "An ingreso needs its campaña" }
-        require(landId.isNotBlank()) { "An ingreso needs its land" }
         require(amountCents in 1..MAX_CENTS) { "The amount is out of range" }
+        requireValidShares(shares, split, amountCents, allowUnassigned = false)
     }
+
+    override val totalCents: Long get() = amountCents
 }
 
 /**

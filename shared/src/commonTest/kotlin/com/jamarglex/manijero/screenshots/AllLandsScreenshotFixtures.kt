@@ -11,8 +11,14 @@ import com.jamarglex.manijero.cuaderno.GastoRowState
 import com.jamarglex.manijero.cuaderno.GastosListState
 import com.jamarglex.manijero.cuaderno.Ingreso
 import com.jamarglex.manijero.cuaderno.campaignBreakdown
+import com.jamarglex.manijero.cuaderno.campaignCategoryTotals
+import com.jamarglex.manijero.cuaderno.campaignComparison
 import com.jamarglex.manijero.cuaderno.campaignTotals
-import com.jamarglex.manijero.cuaderno.generalGastosCents
+import com.jamarglex.manijero.cuaderno.IngresoRowState
+import com.jamarglex.manijero.cuaderno.IngresosListState
+import com.jamarglex.manijero.cuaderno.LandShare
+import com.jamarglex.manijero.cuaderno.SplitMode
+import com.jamarglex.manijero.cuaderno.sharedLandShares
 import com.jamarglex.manijero.lands.Land
 
 /**
@@ -38,7 +44,8 @@ internal object AllLandsScreenshotFixtures {
     private val generalGasto = Gasto(
         id = "g-general",
         campaignId = campaign.id,
-        landId = null,
+        shares = sharedLandShares(90_000L),
+        split = SplitMode.EQUAL,
         date = CuadernoDate(2026, 5, 4),
         categoryId = "seguros",
         description = "Seguro del tractor",
@@ -50,15 +57,18 @@ internal object AllLandsScreenshotFixtures {
     private val snapshot = CuadernoSnapshot(
         campaigns = listOf(campaign),
         gastos = listOf(
-            gasto("g-llano", llano.id, 150_000L),
-            gasto("g-loma", loma.id, 45_000L),
-            gasto("g-removed", removed.id, 60_000L),
+            gasto("g-llano-1", llano.id, 70_000L, "recoleccion"),
+            gasto("g-llano-2", llano.id, 40_000L, "fitosanitarios"),
+            gasto("g-llano-3", llano.id, 25_000L, "poda"),
+            gasto("g-llano-4", llano.id, 15_000L, "combustible"),
+            gasto("g-loma", loma.id, 45_000L, "abonos"),
+            gasto("g-removed", removed.id, 60_000L, "riegos"),
             generalGasto,
         ),
         ingresos = listOf(
-            ingreso("i-llano", llano.id, 300_000L),
-            ingreso("i-loma", loma.id, 145_000L),
-            ingreso("i-gone", "land-gone", 20_000L),
+            ingreso("i-llano", llano.id, 300_000L, "venta_aceite"),
+            ingreso("i-loma", loma.id, 145_000L, "venta_aceituna"),
+            ingreso("i-gone", "land-gone", 20_000L, "venta_aceituna"),
         ),
     )
 
@@ -77,12 +87,64 @@ internal object AllLandsScreenshotFixtures {
         selected = CampaignChoice.Stored(campaign),
         totals = campaignTotals(snapshot, campaign.id),
         breakdown = campaignBreakdown(snapshot, campaign.id, listOf(llano, loma), listOf(removed)),
-        generalCents = generalGastosCents(snapshot, campaign.id),
+        categories = campaignCategoryTotals(snapshot, campaign.id),
+    )
+
+    private val earlier = Campaña(
+        id = "c-before",
+        label = "2025/2026",
+        start = CuadernoDate(2025, 3, 1),
+        end = CuadernoDate(2026, 2, 28),
+    )
+
+    /**
+     * The same campaña plus `2025/2026`: records up to 29/11/2025 count in the same-date comparison
+     * (one on a removed land and one general gasto included), a January gasto does not, and one
+     * category exists only earlier.
+     */
+    private val comparingSnapshot = snapshot.copy(
+        campaigns = listOf(campaign, earlier),
+        gastos = snapshot.gastos + listOf(
+            earlierGasto("e-1", llano.id, 55_000L, "recoleccion", CuadernoDate(2025, 10, 20)),
+            earlierGasto("e-2", removed.id, 30_000L, "riegos", CuadernoDate(2025, 7, 2)),
+            earlierGasto("e-3", null, 80_000L, "seguros", CuadernoDate(2025, 5, 4)),
+            earlierGasto("e-4", loma.id, 12_000L, "combustible", CuadernoDate(2025, 9, 9)),
+            earlierGasto("e-5", llano.id, 90_000L, "poda", CuadernoDate(2026, 1, 15)),
+        ),
+        ingresos = snapshot.ingresos + listOf(
+            Ingreso("ei-1", earlier.id, llano.id, CuadernoDate(2025, 11, 10), "venta_aceite", 250_000L),
+            Ingreso("ei-2", earlier.id, loma.id, CuadernoDate(2026, 1, 20), "venta_aceite", 70_000L),
+        ),
+    )
+
+    /** The detail with the same-date comparison on, the default while the campaña runs. */
+    val comparingDetail = detail.copy(
+        campaigns = comparingSnapshot.campaigns,
+        comparison = campaignComparison(comparingSnapshot, campaign, today, null),
+    )
+
+    private fun earlierGasto(
+        id: String,
+        landId: String?,
+        amountCents: Long,
+        categoryId: String,
+        date: CuadernoDate,
+    ): Gasto = Gasto(
+        id = id,
+        campaignId = earlier.id,
+        shares = landId?.let { listOf(LandShare(it, amountCents)) } ?: sharedLandShares(amountCents),
+        split = SplitMode.EQUAL,
+        date = date,
+        categoryId = categoryId,
+        description = null,
+        amountCents = amountCents,
+        productLines = emptyList(),
+        jornales = null,
     )
 
     /** The general section with its one stored general gasto. */
-    val general = GastosListState(
-        general = true,
+    val sharedGastos = GastosListState(
+        shared = true,
         today = today,
         campaigns = listOf(campaign),
         selected = CampaignChoice.Stored(campaign),
@@ -90,20 +152,41 @@ internal object AllLandsScreenshotFixtures {
         totalCents = generalGasto.totalCents,
     )
 
-    private fun gasto(id: String, landId: String, amountCents: Long): Gasto = Gasto(
+    /** The shared money section with one amount received by both lands. */
+    private val sharedIngreso = Ingreso(
+        id = "i-shared",
+        campaignId = campaign.id,
+        shares = sharedLandShares(80_000L),
+        split = SplitMode.EQUAL,
+        date = CuadernoDate(2027, 1, 12),
+        categoryId = "venta_aceituna",
+        amountCents = 80_000L,
+    )
+
+    val sharedIngresos = IngresosListState(
+        shared = true,
+        today = today,
+        campaigns = listOf(campaign),
+        selected = CampaignChoice.Stored(campaign),
+        rows = listOf(IngresoRowState(sharedIngreso)),
+        ingresosCents = sharedIngreso.amountCents,
+    )
+
+    private fun gasto(id: String, landId: String, amountCents: Long, categoryId: String): Gasto = Gasto(
         id = id,
         campaignId = campaign.id,
-        landId = landId,
+        shares = listOf(LandShare(landId, amountCents)),
+        split = SplitMode.EQUAL,
         date = CuadernoDate(2026, 4, 2),
-        categoryId = "abonos",
+        categoryId = categoryId,
         description = null,
         amountCents = amountCents,
         productLines = emptyList(),
         jornales = null,
     )
 
-    private fun ingreso(id: String, landId: String, amountCents: Long): Ingreso =
-        Ingreso(id, campaign.id, landId, CuadernoDate(2027, 1, 20), "venta_aceituna", amountCents)
+    private fun ingreso(id: String, landId: String, amountCents: Long, categoryId: String): Ingreso =
+        Ingreso(id, campaign.id, landId, CuadernoDate(2027, 1, 20), categoryId, amountCents)
 
     private fun land(id: String, name: String): Land = Land(
         id = id,

@@ -10,6 +10,8 @@ import com.jamarglex.manijero.connection.KtorServiceStatusChecker
 import com.jamarglex.manijero.connection.desktopConnectionStorePath
 import com.jamarglex.manijero.connection.desktopTestBuildEnabled
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.DeviceLandCalendar
+import com.jamarglex.manijero.cuaderno.LandCreationDay
 import com.jamarglex.manijero.cuaderno.DesktopCuadernoClock
 import com.jamarglex.manijero.cuaderno.FileCuadernoStorage
 import com.jamarglex.manijero.cuaderno.cuadernoStorePath
@@ -68,7 +70,13 @@ private fun runApp(environment: DesktopEnvironment) = application {
         LandRepository(FileLandStorage(landStorePath(environment.dataFolder)))
     }
     val cuadernoRepository = remember {
-        CuadernoRepository(FileCuadernoStorage(cuadernoStorePath(environment.dataFolder)))
+        // A land's creation day is the computer's local day; set before any migration or form reads it.
+        LandCreationDay.calendar = DeviceLandCalendar()
+        // An older cuaderno store is migrated with the land store's lands, read only when needed.
+        CuadernoRepository(
+            storage = FileCuadernoStorage(cuadernoStorePath(environment.dataFolder)),
+            landsForMigration = { landRepository.snapshot() },
+        )
     }
     // The computer's local day, used only by the `Campañas` dates.
     val cuadernoClock = remember { DesktopCuadernoClock() }

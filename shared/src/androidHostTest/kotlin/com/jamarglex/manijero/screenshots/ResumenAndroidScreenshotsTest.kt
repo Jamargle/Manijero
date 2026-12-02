@@ -30,4 +30,40 @@ class ResumenAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                 ResumenScreen(state = ResumenScreenshotFixtures.populated, onAction = {})
             }
         }
+
+    @Test
+    @Config(qualifiers = "es-rES-w900dp-h2000dp-mdpi")
+    fun resumenChartsLight() =
+        capture("resumen_charts_light") {
+            ManijeroTheme(darkTheme = false) {
+                ResumenScreen(state = ResumenScreenshotFixtures.populated, onAction = {})
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h4800dp-mdpi")
+    fun resumenChartsLargeText() =
+        capture("resumen_charts_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                ResumenScreen(state = ResumenScreenshotFixtures.populated, onAction = {})
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w900dp-h2600dp-mdpi")
+    fun resumenCompareLight() =
+        capture("resumen_compare_light") {
+            ManijeroTheme(darkTheme = false) {
+                ResumenScreen(state = ResumenScreenshotFixtures.comparing, onAction = {})
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h6400dp-mdpi")
+    fun resumenCompareLargeText() =
+        capture("resumen_compare_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                ResumenScreen(state = ResumenScreenshotFixtures.comparing, onAction = {})
+            }
+        }
 }

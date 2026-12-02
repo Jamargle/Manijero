@@ -30,7 +30,7 @@ class CampaignsController(
     fun onAction(action: CampaignsAction) {
         when (action) {
             CampaignsAction.Retry -> retry()
-            CampaignsAction.Save -> saveDates()
+            CampaignsAction.Save -> if (state.adding) addCampaign() else saveDates()
             else -> state = state.reduce(action)
         }
     }
@@ -99,9 +99,80 @@ class CampaignsController(
                 CuadernoWriteResult.StorageFailed
             }
             state = if (result == CuadernoWriteResult.Done) {
-                savedState()
+                savedState(CampaignsNotice.SAVED)
             } else {
                 state.copy(notice = CampaignsNotice.SAVE_FAILED)
+            }
+        }
+    }
+
+    /**
+     * Validates the typed first year and dates, refuses without writing, and otherwise creates
+     * exactly one campaña. A refused or failed write keeps the form and every typed value.
+     */
+    fun addCampaign() {
+        val current = state
+        if (!current.adding) return
+        val parsed = parseNewCampaignYear(current.newYear, current.campaigns)
+        val range = validateCampaignRange(
+            startDay = current.startDay,
+            startMonth = current.startMonth,
+            startYear = current.startYear,
+            endDay = current.endDay,
+            endMonth = current.endMonth,
+            endYear = current.endYear,
+        )
+        val labelProblem = (parsed as? ParsedNewCampaignYear.Problem)?.problem
+        if (range is CampaignRange.Invalid || labelProblem != null) {
+            val invalid = range as? CampaignRange.Invalid
+            state = current.copy(
+                labelProblem = labelProblem,
+                startProblem = invalid?.startProblem,
+                endProblem = invalid?.endProblem,
+                rangeError = if (invalid?.order == true) CampaignRangeError.Order else null,
+                notice = null,
+            )
+            return
+        }
+        val label = (parsed as ParsedNewCampaignYear.Label).label
+        val valid = range as CampaignRange.Valid
+        when (val fit = campaignFit(current.campaigns, label.text, valid.start, valid.end)) {
+            CampaignFit.Fits -> Unit
+            is CampaignFit.Overlaps -> {
+                state = current.copy(
+                    labelProblem = null,
+                    startProblem = null,
+                    endProblem = null,
+                    rangeError = CampaignRangeError.Overlap(fit.label),
+                    notice = null,
+                )
+                return
+            }
+
+            CampaignFit.LabelTaken -> {
+                state = current.copy(
+                    labelProblem = NewCampaignLabelProblem.TAKEN,
+                    startProblem = null,
+                    endProblem = null,
+                    rangeError = null,
+                    notice = null,
+                )
+                return
+            }
+        }
+        val draft = CampaignDraft(label = label.text, start = valid.start, end = valid.end)
+        scope.launch {
+            val result = try {
+                repository.createCampaign(draft)
+            } catch (cancellation: CancellationException) {
+                throw cancellation
+            } catch (_: Exception) {
+                CuadernoWriteResult.StorageFailed
+            }
+            state = if (result == CuadernoWriteResult.Done) {
+                savedState(CampaignsNotice.ADDED)
+            } else {
+                state.copy(labelProblem = null, notice = CampaignsNotice.ADD_FAILED)
             }
         }
     }
@@ -114,6 +185,7 @@ class CampaignsController(
                 campaigns = emptyList(),
                 outsideRecords = emptyMap(),
                 editingId = null,
+                adding = false,
                 notice = null,
             )
         } else {
@@ -126,7 +198,7 @@ class CampaignsController(
     }
 
     /** The state after a confirmed write: the editor closes and the list shows the new dates. */
-    private fun savedState(): CampaignsState {
+    private fun savedState(notice: CampaignsNotice): CampaignsState {
         val snapshot = runCatching { repository.snapshot() }.getOrNull()
         return if (snapshot == null) {
             state.copy(
@@ -134,7 +206,8 @@ class CampaignsController(
                 campaigns = emptyList(),
                 outsideRecords = emptyMap(),
                 editingId = null,
-                notice = CampaignsNotice.SAVED,
+                adding = false,
+                notice = notice,
             )
         } else {
             state.copy(
@@ -142,6 +215,9 @@ class CampaignsController(
                 campaigns = snapshot.campaigns,
                 outsideRecords = outsideCounts(snapshot),
                 editingId = null,
+                adding = false,
+                newYear = "",
+                labelProblem = null,
                 startDay = "",
                 startMonth = "",
                 startYear = "",
@@ -151,7 +227,7 @@ class CampaignsController(
                 startProblem = null,
                 endProblem = null,
                 rangeError = null,
-                notice = CampaignsNotice.SAVED,
+                notice = notice,
             )
         }
     }

@@ -36,13 +36,16 @@ Do not over-claim.
   is lexical and Spanish-only, not entailment: it rejects some correct paraphrases (ranges, an
   added year), checks only day/week/month/year durations and `por ciento`, and its effect on the
   local model's verified-draft rate is unmeasured.
-- The 116 screenshot baselines (62 Desktop, 54 Android) are local host-rendered pixel checks, not
+- The 167 screenshot baselines (88 Desktop, 79 Android) are local host-rendered pixel checks, not
   device, accessibility, usability, or iOS evidence. The procedure and limits are in
   [`docs/screenshot-regression.md`](../screenshot-regression.md). At 2× text, compact navigation
   labels wrap mid-word; on the compact chat screen, `Preguntar` may need a short scroll. At 2× text a
   grouped amount can also wrap inside the number (the committed Desktop `resumen_large_text` splits
   `Ingresos: 1` / `450,00 €`) and at 1.4×/1.5× it can orphan the `€`, because `formatCents` groups
-  with a plain space; nothing is clipped and the whole figure stays on screen.
+  with a plain space; nothing is clipped and the whole figure stays on screen. At 360 dp with 2×
+  text the shared `ManijeroDropdownField` is single-line, so the `Comparar con …` value (and a long
+  campaña value) is cut short inside the field (`Hasta la misma fe…`); the line under it restates the
+  choice and the open menu shows the full text. Follow-up: let that field wrap its value.
 - The required zone, variety shortlist, search scope, and annotated summary wording are approved
   product decisions without target-user evidence. Land-field persistence has no real-device
   upgrade/downgrade evidence; details stay in the [field validation](../validations/land_measurement_fields.md)

@@ -8,7 +8,9 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
 import com.jamarglex.manijero.theme.ManijeroTheme
@@ -112,6 +114,48 @@ class LandScreenInteractionTest {
                 .performClick()
 
             assertEquals(listOf(land), opened)
+        }
+
+    @Test
+    fun theAskActionNamesItsLandAndReportsExactlyThatLand() =
+        runDesktopComposeUiTest(width = 900, height = 1800) {
+            val first = Land("first", "Los Olivos", "El Llano", createdAtEpochMillis = 0, updatedAtEpochMillis = 0)
+            val second = Land("second", "La Loma", "La Umbría", createdAtEpochMillis = 0, updatedAtEpochMillis = 0)
+            val twin = Land("third", "La Loma", "El Cerro", createdAtEpochMillis = 0, updatedAtEpochMillis = 0)
+            val asked = mutableListOf<Land>()
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    LandListScreen(
+                        state = LandListState(lands = listOf(first, second, twin)),
+                        onAddLand = {}, onEditLand = {}, onRemoveLand = {},
+                        onRetry = {}, onQueryChange = {},
+                        onAskAboutLand = asked::add,
+                    )
+                }
+            }
+            onAllNodesWithText("Preguntar sobre este terreno").assertCountEquals(3)
+            onNodeWithContentDescription("Preguntar sobre Los Olivos")
+                .assertHeightIsAtLeast(48.dp)
+                .performClick()
+            assertEquals(listOf(first), asked)
+            onAllNodesWithContentDescription("Preguntar sobre La Loma")[1].performScrollTo().performClick()
+            assertEquals(listOf(first, twin), asked)
+        }
+
+    @Test
+    fun theAskActionIsAbsentWhenItsCallbackIsNotWired() =
+        runDesktopComposeUiTest(width = 900, height = 1200) {
+            val land = Land("first", "Los Olivos", "El Llano", createdAtEpochMillis = 0, updatedAtEpochMillis = 0)
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    LandListScreen(
+                        state = LandListState(lands = listOf(land)),
+                        onAddLand = {}, onEditLand = {}, onRemoveLand = {},
+                        onRetry = {}, onQueryChange = {},
+                    )
+                }
+            }
+            onAllNodesWithText("Preguntar sobre este terreno").assertCountEquals(0)
         }
 
     @Test

@@ -43,6 +43,7 @@ class IngresoFormInteractionTest {
 
     private fun controller(repository: CuadernoRepository) = IngresosController(
         repository = repository,
+        landsProvider = { testLands() },
         clock = clock,
         scope = CoroutineScope(Dispatchers.Unconfined),
     ).also { it.open("land-1", "El Llano") }

@@ -33,6 +33,9 @@ internal data class ProfitabilityState(
     val campaigns: List<Campaña> = emptyList(),
     val selected: CampaignChoice? = null,
     val totals: CuadernoTotals = CuadernoTotals(),
+    val categories: CategoryTotals = CategoryTotals(),
+    val comparisonMode: ComparisonMode? = null,
+    val comparison: CampaignComparison? = null,
     val apiState: ProfitabilityApiState = ProfitabilityApiState.READY,
 ) {
     /** What is still missing, so the screen can name it instead of showing a false zero. */
@@ -65,4 +68,5 @@ internal data class ProfitabilityState(
 internal sealed interface ProfitabilityAction {
     data object Retry : ProfitabilityAction
     data class SelectCampaign(val choice: CampaignChoice) : ProfitabilityAction
+    data class SelectComparison(val mode: ComparisonMode) : ProfitabilityAction
 }

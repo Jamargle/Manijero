@@ -28,9 +28,13 @@ class CuadernoBackupFormatTest {
         assertEquals(CuadernoBackupCounts(campaigns = 1, gastos = 3, entregas = 2, ingresos = 2), backup.counts)
         assertEquals(7, backup.counts.records)
         assertEquals(setOf("land-1", "land-2", "land-desconocida"), backup.landIds())
-        assertFalse("" in backup.landIds(), "a general gasto names no land")
+        assertFalse("" in backup.landIds(), "every share names a land")
         assertNull(backup.entregas.first().rendimientoTenths, "a pending prueba stays pending")
-        assertNull(backup.gastos.first { it.id == "gasto-2" }.landId, "a general gasto stays general")
+        assertEquals(
+            listOf("land-1", "land-2"),
+            backup.gastos.first { it.id == "gasto-2" }.shares.map { it.landId },
+            "a shared gasto keeps every land",
+        )
         assertEquals(sampleSnapshot(), CuadernoBackup.of(sampleSnapshot()).toSnapshotOrNull())
     }
 
@@ -51,17 +55,17 @@ class CuadernoBackupFormatTest {
         assertEquals(setOf("campaigns", "categories", "gastos", "entregas", "ingresos"), root.keys)
         val pending = root.getValue("entregas").jsonArray.first().jsonObject
         assertFalse("rendimientoTenths" in pending, "the pending prueba is omitted, never written as zero")
-        val general = root.getValue("gastos").jsonArray[1].jsonObject
-        assertFalse("landId" in general, "a general gasto omits its land")
-        assertFalse("description" in general)
-        assertFalse("amountCents" in general)
+        val shared = root.getValue("gastos").jsonArray[1].jsonObject
+        assertFalse("landId" in shared, "a record names its lands only through its shares")
+        assertFalse("description" in shared)
+        assertFalse("amountCents" in shared)
     }
 
     @Test
     fun `a date outside its campana imports unchanged`() {
         val outside = CuadernoBackup(
             campaigns = listOf(portableCampaign()),
-            ingresos = listOf(PortableIngreso("ingreso-1", "campaign-1", "land-1", "2028-06-01", 1_000)),
+            ingresos = listOf(PortableIngreso("ingreso-1", "campaign-1", listOf(PortableShare("land-1", 1_000)), "EQUAL", "2028-06-01", 1_000)),
         )
 
         assertEquals(
@@ -165,7 +169,7 @@ class CuadernoBackupFormatTest {
             base.copy(entregas = listOf(base.entregas.first().copy(landId = ""))),
             base.copy(entregas = listOf(base.entregas.first().copy(origin = "AIRE"))),
             base.copy(entregas = listOf(base.entregas.first().copy(origin = "vuelo"))),
-            base.copy(ingresos = listOf(base.ingresos.first().copy(landId = " "))),
+            base.copy(ingresos = listOf(base.ingresos.first().copy(shares = listOf(PortableShare(" ", 1_000))))),
         ).forEach { broken ->
             assertNull(broken.toSnapshotOrNull(), "$broken")
         }
@@ -221,7 +225,7 @@ class CuadernoBackupFormatTest {
     @Test
     fun `the strict reader refuses an unknown key, a missing key and a wrong type`() {
         val valid = strictWriter().encodeToString(CuadernoBackup.serializer(), sampleBackup())
-        assertNotNull(CuadernoBackupFormat.fromJson(Json.parseToJsonElement(valid)))
+        assertNotNull(fromJson(Json.parseToJsonElement(valid)))
 
         val root = Json.parseToJsonElement(valid).jsonObject
         val gastos = root.getValue("gastos").jsonArray
@@ -237,31 +241,12 @@ class CuadernoBackupFormatTest {
             Json.parseToJsonElement("{}"),
         ).forEach { element ->
             assertNull(
-                CuadernoBackupFormat.fromJson(element),
+                fromJson(element),
                 "the strict reader must refuse: ${element.toString().take(80)}",
             )
         }
         val half = runCatching { Json.parseToJsonElement(valid.take(valid.length / 2)) }.getOrNull()
-        assertNull(half?.let(CuadernoBackupFormat::fromJson), "a truncated section is refused, never partly read")
-    }
-
-    @Test
-    fun `a version 3 section carries the category on every ingreso and a version 2 section carries none`() {
-        val v3 = strictWriter().encodeToJsonElement(CuadernoBackup.serializer(), sampleBackup())
-        val ingresoKeys = v3.jsonObject.getValue("ingresos").jsonArray.map { it.jsonObject.keys }
-        assertTrue(ingresoKeys.isNotEmpty() && ingresoKeys.all { "categoryId" in it })
-        assertNotNull(CuadernoBackupFormat.fromJson(v3, withIngresoCategory = true))
-        assertNull(CuadernoBackupFormat.fromJson(v3, withIngresoCategory = false), "a v2 file never carried the key")
-
-        val v2 = JsonObject(
-            v3.jsonObject + ("ingresos" to JsonArray(
-                v3.jsonObject.getValue("ingresos").jsonArray.map { JsonObject(it.jsonObject - "categoryId") },
-            )),
-        )
-        val restored = assertNotNull(CuadernoBackupFormat.fromJson(v2, withIngresoCategory = false))
-        assertTrue(restored.ingresos.all { it.categoryId == DEFAULT_INGRESO_CATEGORY_ID })
-        assertTrue(assertNotNull(restored.toSnapshotOrNull()).ingresos.all { it.categoryId == "venta_aceituna" })
-        assertNull(CuadernoBackupFormat.fromJson(v2, withIngresoCategory = true), "a v3 file must name every category")
+        assertNull(half?.let(::fromJson), "a truncated section is refused, never partly read")
     }
 
     @Test
@@ -282,6 +267,8 @@ class CuadernoBackupFormatTest {
                 PortableGasto(
                     id = "gasto-1",
                     campaignId = "campaign-1",
+                    shares = listOf(PortableShare("land-1", MAX_CENTS + (MAX_THOUSANDTHS * MAX_UNIT_PRICE_CENTS + 500) / 1_000)),
+                    split = "EQUAL",
                     date = "2026-04-02",
                     categoryId = "cat-1",
                     description = "D".repeat(MAX_DESCRIPTION_LENGTH),
@@ -307,7 +294,9 @@ class CuadernoBackupFormatTest {
                     "VUELO",
                 ),
             ),
-            ingresos = listOf(PortableIngreso("ingreso-1", "campaign-1", "land-1", "2027-01-20", MAX_CENTS)),
+            ingresos = listOf(
+                PortableIngreso("ingreso-1", "campaign-1", listOf(PortableShare("land-1", MAX_CENTS)), "EQUAL", "2027-01-20", MAX_CENTS),
+            ),
         )
 
         assertNotNull(backup.toSnapshotOrNull())
@@ -338,7 +327,8 @@ private fun sampleBackup(): CuadernoBackup = CuadernoBackup(
         PortableGasto(
             id = "gasto-1",
             campaignId = "campaign-1",
-            landId = "land-1",
+            shares = listOf(PortableShare("land-1", 10_000)),
+            split = "EQUAL",
             date = "2026-04-02",
             categoryId = "abonos",
             description = "Abono de fondo",
@@ -347,6 +337,8 @@ private fun sampleBackup(): CuadernoBackup = CuadernoBackup(
         PortableGasto(
             id = "gasto-2",
             campaignId = "campaign-1",
+            shares = listOf(PortableShare("land-1", 2_250), PortableShare("land-2", 2_250)),
+            split = "EQUAL",
             date = "2026-05-01",
             categoryId = "cat-1",
             productLines = listOf(PortableProductLine("Plantones", 1_500, "kg", 3_000)),
@@ -354,7 +346,8 @@ private fun sampleBackup(): CuadernoBackup = CuadernoBackup(
         PortableGasto(
             id = "gasto-3",
             campaignId = "campaign-1",
-            landId = "land-2",
+            shares = listOf(PortableShare("land-2", 10_000)),
+            split = "EQUAL",
             date = "2026-06-01",
             categoryId = "recoleccion",
             jornales = PortableJornales(2_000, 5_000),
@@ -365,8 +358,10 @@ private fun sampleBackup(): CuadernoBackup = CuadernoBackup(
         PortableEntrega("entrega-2", "campaign-1", "land-2", "2026-12-04", 500_000, 210, "SUELO"),
     ),
     ingresos = listOf(
-        PortableIngreso("ingreso-1", "campaign-1", "land-1", "2027-01-20", 50_000),
-        PortableIngreso("ingreso-2", "campaign-1", "land-desconocida", "2027-06-01", 7_500),
+        PortableIngreso("ingreso-1", "campaign-1", listOf(PortableShare("land-1", 50_000)), "EQUAL", "2027-01-20", 50_000),
+        PortableIngreso(
+            "ingreso-2", "campaign-1", listOf(PortableShare("land-desconocida", 7_500)), "EQUAL", "2027-06-01", 7_500,
+        ),
     ),
 )
 
@@ -388,7 +383,8 @@ private fun sampleSnapshot(): CuadernoSnapshot = CuadernoSnapshot(
         Gasto(
             id = "gasto-2",
             campaignId = "campaign-1",
-            landId = null,
+            shares = listOf(LandShare("land-1", 2_250), LandShare("land-2", 2_250)),
+            split = SplitMode.EQUAL,
             date = CuadernoDate(2026, 5, 1),
             categoryId = "cat-1",
             description = null,
@@ -417,3 +413,6 @@ private fun sampleSnapshot(): CuadernoSnapshot = CuadernoSnapshot(
         Ingreso("ingreso-2", "campaign-1", "land-desconocida", CuadernoDate(2027, 6, 1), "venta_aceituna", 7_500),
     ),
 )
+
+private fun fromJson(element: kotlinx.serialization.json.JsonElement): CuadernoBackup? =
+    CuadernoBackupFormat.fromJson(element, CuadernoBackupShape.SHARES, emptyList())

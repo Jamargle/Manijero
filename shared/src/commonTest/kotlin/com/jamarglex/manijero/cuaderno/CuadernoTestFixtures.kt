@@ -1,5 +1,7 @@
 package com.jamarglex.manijero.cuaderno
 
+import com.jamarglex.manijero.lands.Land
+
 /**
  * Test support for the cuaderno: an in-memory store with the two adapters' contract, refusal
  * switches for each write path, and the small drafts the suites share. No file, device, or clock is
@@ -99,16 +101,35 @@ internal fun CuadernoRepository.campaignId(label: String = "2026/2027"): String 
 internal fun CuadernoRepository.categoryId(name: String = "Vivero"): String =
     snapshot().categories.first { it.name == name }.id
 
+/** The one land of an ordinary (single-land) record, or `null` when the record is shared. */
+internal val SharedRecord.onlyLandId: String? get() = shares.singleOrNull()?.landId
+
 internal fun gastoDraft(
     campaignId: String,
     categoryId: String = "abonos",
-    landId: String? = "land-1",
+    landId: String = "land-1",
     amount: String? = "10,00",
 ): GastoDraft = GastoDraft(
     campaignId = campaignId,
     date = CuadernoDate(2026, 4, 2),
     categoryId = categoryId,
     landId = landId,
+    amount = amount,
+)
+
+/** A gasto of two lands, split equally: the shared record that replaced the old general gasto. */
+internal fun sharedGastoDraft(
+    campaignId: String,
+    landIds: List<String> = listOf("land-1", "land-2"),
+    split: SplitMode = SplitMode.EQUAL,
+    categoryId: String = "abonos",
+    amount: String? = "10,00",
+): GastoDraft = GastoDraft(
+    campaignId = campaignId,
+    date = CuadernoDate(2026, 4, 2),
+    categoryId = categoryId,
+    lands = landIds.map { LandTarget(it, trees = if (split == SplitMode.TREES) 10 else null) },
+    split = split,
     amount = amount,
 )
 
@@ -137,4 +158,39 @@ internal fun ingresoDraft(
     date = CuadernoDate(2027, 1, 20),
     categoryId = categoryId,
     amount = amount,
+)
+
+/** A dinero recibido of two lands, split equally. */
+internal fun sharedIngresoDraft(
+    campaignId: String,
+    landIds: List<String> = listOf("land-1", "land-2"),
+    amount: String = "500,00",
+): IngresoDraft = IngresoDraft(
+    campaignId = campaignId,
+    lands = landIds.map { LandTarget(it) },
+    date = CuadernoDate(2027, 1, 20),
+    categoryId = "venta_aceituna",
+    amount = amount,
+)
+
+/** The equal shares of [cents] over [landIds], as a shared record stores them. */
+internal fun sharedLandShares(cents: Long, landIds: List<String> = listOf("land-1", "land-2")): List<LandShare> =
+    requireNotNull(splitCents(cents, landIds.map { LandTarget(it) }, SplitMode.EQUAL))
+
+/** The active lands the forms offer in tests: `land-1` with trees, `land-2` without, created long ago. */
+internal fun testLands(): List<Land> = listOf(
+    Land(
+        id = "land-1", name = "El Llano", zone = "Camino de la Fuente", treeCount = 100,
+        createdAtEpochMillis = 0, updatedAtEpochMillis = 0,
+    ),
+    Land(
+        id = "land-2", name = "La Loma", zone = "Camino de la Fuente", treeCount = null,
+        createdAtEpochMillis = 0, updatedAtEpochMillis = 0,
+    ),
+)
+
+/** A picker over the two [testLands] with only [landId] ticked, as the one-land entries open it. */
+internal fun singleLandPicker(landId: String = "land-1"): LandPickerState = LandPickerState.forLand(
+    listOf(PickerLand("land-1", "El Llano", 100, null), PickerLand("land-2", "La Loma", null, null)),
+    landId,
 )

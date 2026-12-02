@@ -145,7 +145,7 @@ Light:
 - Non-text: `outline`/background 4.28, /`surfaceContainerLowest` 4.49, /`surfaceVariant` 3.48;
   `outlineVariant`/background 4.10, /`surfaceContainerLowest` 4.31, /`surfaceContainerLow` 3.89,
   /`surfaceContainer` 3.70, /`surfaceContainerHigh` 3.53, /`surfaceContainerHighest` 3.33,
-  /`surfaceDim` 3.07; `primary`/background 10.18; `error`/background 6.16.
+  /`surfaceDim` 3.07; `primary`/background 10.18; `primary`/`surfaceContainerLowest` 10.68 (chart bars); `error`/background 6.16.
 - Land chips: 4.56 (Secano), 4.56 (Regadío), 13.33 (Ecológico), 13.29 (Neutral).
 
 Dark:
@@ -163,9 +163,9 @@ Dark:
   `caution`/`surfaceContainerLowest` 13.44; `onCaution`/`caution` 10.12.
 - Tonal and inverse: `inverseOnSurface`/`inverseSurface` 10.20;
   `inversePrimary`/`inverseSurface` 5.02.
-- Non-text: `outline`/background 5.86, /`surfaceVariant` 3.97; `outlineVariant`/background 5.42,
+- Non-text: `outline`/background 5.86, /`surfaceContainerLowest` 6.13, /`surfaceVariant` 3.97; `outlineVariant`/background 5.42,
   /`surfaceContainerLowest` 5.68, /`surfaceContainerLow` 5.03, /`surfaceContainer` 4.49,
-  /`surfaceContainerHigh` 3.73, /`surfaceContainerHighest` 3.03, /`surfaceDim` 4.92.
+  /`surfaceContainerHigh` 3.73, /`surfaceContainerHighest` 3.03, /`surfaceDim` 4.92; `primary`/`surfaceContainerLowest` 7.24 (chart bars).
 - Land chips: 7.82 (Secano), 9.10 (Regadío), 13.26 (Ecológico), 7.92 (Neutral).
 
 Checks test the full listed pair set, not every mathematically possible combination of roles.
@@ -182,7 +182,7 @@ contract.
 
 ### Icon set
 
-- Sixteen outline glyphs (`ic_settings`, a gear for the `Ajustes` tab, and `ic_more`, three dots
+- Eighteen outline glyphs (`ic_arrow_up` and `ic_arrow_down`, decorative arrows for the campaña comparison sentence, added 2026-12-01, and the open/closed mark of a Cuaderno section header; `ic_settings`, a gear for the `Ajustes` tab, and `ic_more`, three dots
   for the top bar menu, both added 2026-11-08). `ic_edit`, `ic_delete` and `ic_chevron_down` were removed as unused (no screen draws them; add one back with the feature that needs it). A screen needing another glyph extends the inventory in its own feature
   instead of drawing a path inline.
 - Geometry: 24 dp on a 24×24 viewport, 2 dp stroke, round caps and joins, no fill, content inside the
@@ -220,6 +220,7 @@ contract.
 
 `ui_component_library` defines the presentational blocks used by the shell and refreshed screens:
 `ManijeroScreen`, `ManijeroCard`, `ManijeroSectionHeader`, `ManijeroCallout`, `ManijeroStatCard`,
+`ManijeroBarRow` (a label, amount and decorative bar row for the Cuaderno charts, with an optional thinner `outline` bar and `antes …` line for a comparison),
 `ManijeroEmptyState`, `ManijeroAttributeChip`, `ManijeroChoiceCard`, `ManijeroSearchField`,
 `ManijeroDropdownField`, `ManijeroMeasureField`, and the navigation components
 `ManijeroTopAppBar`, `ManijeroBottomNavigation` and `ManijeroNavigationRail`. They live under
@@ -231,7 +232,9 @@ them; feature specs own screen-specific behavior.
 
 - **Page frame.** `ManijeroScreen` paints `background`, owns one vertical scroll, applies 24 dp
   horizontal padding below 840 dp and 40 dp from it, 32 dp vertical padding, and centres a 720 dp
-  content column. It owns no window insets and no bars; `AppShell` is the single inset owner.
+  content column. It owns no window insets and no bars; `AppShell` is the single inset owner. An
+  optional `topBar` slot mirrors `bottomBar` (same column and padding, 1 dp divider below, not
+  scrolled).
 - **Containers.** `ManijeroCard` has `Surface`, `Tonal`, `Outlined` and `Danger` tones (24 dp
   radius by default, a caller-chosen shape such as the 32 dp chat hero; 1 dp `outlineVariant` or `error` border where the tone defines one) and is never
   clickable: a caller puts its own button, link or choice row inside. `ManijeroSectionHeader` emits
@@ -243,8 +246,8 @@ them; feature specs own screen-specific behavior.
   and an optional action slot that stays its own focusable node. `ManijeroAttributeChip` carries the
   four accepted chip pairs, always its own label, and no click or target.
 - **Choices and fields.** One `ManijeroChoiceCard` is one radio option (`Role.RadioButton`,
-  description merged into the announced name, error border); the consuming form owns the
-  `selectableGroup`. `ManijeroSearchField` has a named 48 dp clear action and filters nothing;
+  description merged into the announced name, error border, optional visible `supportingText` line);
+  the consuming form owns the `selectableGroup`. `ManijeroSearchField` has a named 48 dp clear action and filters nothing;
   `ManijeroDropdownField` renders an exposed menu; `ManijeroMeasureField` is a decimal field with no
   parser. Validation, formatting and totals stay in the owning feature.
 - **Navigation.** `ManijeroTopAppBar` is a flat `surfaceContainerLowest` bar with a 1 dp
@@ -336,7 +339,8 @@ component layer. These rules are durable:
   centred 720 dp column) and exactly one `heading()`: `¿En qué puedo ayudarte?` in
   `headlineMedium`. The hero is one `ManijeroCard(Tonal)` with the 32 dp decorative brand mark above
   the heading and the unchanged description in `bodyLarge`/`onSurfaceVariant`. The mark is identity,
-  never a badge, date, status, greeting or answer cue.
+  never a badge, date, status, greeting or answer cue. The hero shows only while the conversation is
+  empty; afterwards a non-visual 1 dp heading node with the same text keeps the one heading.
 - **Speakers.** Every transcript entry renders `Tú` or `Asistente` as visible text and stays one
   merged semantics node. A `Tú` entry is `primary`/`onPrimary`, end-aligned, at most 85 % of the
   column, and is never announced as a reply. An answered `Asistente` entry is an outlined neutral
@@ -346,8 +350,10 @@ component layer. These rules are durable:
   inside one politely announced node; it adds no confident colour, check or "verified" cue. The
   working state is a neutral `surfaceContainerLow` notice, text only. A failure is a
   `ManijeroCallout(Danger)` whose `Reintentar` is its own sibling control, never a transcript entry.
-- **Suggestions.** The three accepted example questions are wrapping pill `AssistChip`s with a
-  decorative `ic_chat`. They never truncate a question and only fill the composer; they never submit.
+- **Suggestions.** The three accepted example questions (and their title) show only while the
+  conversation is empty, as full-width outlined cards (at least 64 dp, `ManijeroCard(Outlined)` look)
+  with a decorative `ic_chat` (omitted from 1.5× text up, so words stay whole). They never truncate a question and only fill the composer; they never
+  submit.
 - **Composer (pinned, adopted 2026-11-08).** The composer is attached to the bottom of the screen
   through `ManijeroScreen`'s `bottomBar` slot: a 1 dp `outlineVariant` divider, the same centred
   column, and at most half the screen height with its own scroll, so 2× text never hides the
@@ -372,12 +378,13 @@ component layer. These rules are durable:
   target, the unchanged plain `LandDetails` below), and `Continuar`, enabled only after a selection.
   It shows nothing while the guarded local read is unresolved and the accepted fallback if no land
   matches; it never fabricates a land.
-- **Welcome card.** Until dismissed, an outlined `ManijeroCard` sits above the hero: a
+- **Welcome card.** Until dismissed, an outlined `ManijeroCard` sits above the hero (above the transcript once the hero is gone): a
   `titleMedium` title without heading semantics, four `bodyLarge` lines, and one `OutlinedButton`
   `Entendido`. It blocks nothing and pushes the hero down on compact screens.
 - **Compact layout.** At 360×800 dp with both shell bars, the pinned field, send button and
   `Ayúdanos a mejorar` row (or, while on, its one-line reminder) are always on screen; the privacy summary needs a scroll below the
-  suggestions. At 2× text the pinned bar may reach its half-screen cap and scroll on its own.
+  suggestions (below the transcript once a question exists). With one answered question, the `Tú`
+  entry, the answer's label, scope line and first lines are visible above the composer. At 2× text the pinned bar may reach its half-screen cap and scroll on its own.
 - **Answer feedback row.** Every finished answer (`answered` or `abstained`) carries one quiet row
   directly below the card and its source cards and above `Inspeccionar`: two neutral outlined
   buttons, `Útil` and `No útil` (never filled, never the screen's primary action), each with its own
@@ -414,20 +421,96 @@ does not fill it, sign it, or send it; the button only opens the Junta de Andalu
 the browser, and a browser that cannot open shows one `Caution` line with the manual way in. The card
 is not a coverage section and adds no destination. See the [DAT contract](docs/specs/dat_link.md).
 
+## Direction B: conversation first, Cuaderno charts (owner decision 2026-12-01)
+
+The owner chose direction B ("Conversación") from three explored directions. Audience note: mostly
+20–50 years old plus some over 50, on Android and Desktop, all daily WhatsApp users, so the chat
+follows messaging-app habits. The mockups are a private design canvas the owner reviewed
+(`https://claude.ai/artifact/15B9NSjEEs9SDnC98N4A94`); they illustrate these rules and never
+override a feature contract. What stays as it is: the palette, shapes, icon set and component layer;
+the four tabs and their order; `Cuaderno` as the launch tab when its store exists; the round,
+icon-only send button named `Preguntar`; the `Ayúdanos a mejorar` row under the chat field and in
+`Ajustes`; and the fixed abstention wording that sends the person to their oficina comarcal agraria
+or cooperativa. No "talk to a person" card is ever added. Each of the five features below has a
+design brief in [`docs/design/direction-b/`](docs/design/direction-b/) (`<feature-id>.brief.md`).
+The planner writes the feature's contract from its brief: the user-visible behavior, the owner
+decisions and the acceptance scenarios.
+
+- **Land context bar (chat, adopted 2026-12-01).** Directly under the top bar of `Asistente`, one full-width tonal
+  button: a small `Pregunto sobre` label, then the current choice (`Todos mis terrenos (N)` by
+  default, or one land's name), then `Cambiar`. It opens a bottom sheet (a 360 dp modal side panel
+  from 840 dp) titled `¿Sobre qué terrenos preguntas?` with `ManijeroChoiceCard` rows: `Todos mis
+  terrenos (N)`, then each active land in `Mis terrenos` order (name, plus `Zona` and `Municipio`
+  when set), plus `Añadir terreno`, `Editar terrenos` and `Cerrar`. The choice only selects which minimal land
+  context a question sends, and the existing land clarification still applies when the choice is
+  all lands. Every answer starts with one line naming its scope (`Sobre Los Olivos`, `Sobre tus N
+  terrenos`, or `Sobre N de tus terrenos` after a clarification choice). The bar is absent when
+  there are no lands.
+- **Conversation layout (adopted by `chat_conversation_layout`).** The `¿En qué puedo ayudarte?` hero
+  and the example questions (title and cards) show only before the first question of a conversation;
+  once one exists, the transcript starts at the top. The example questions are
+  full-width outlined cards with the chat icon (at least 64 dp tall), not small pills, and they still
+  only fill the field.
+- **Mis terrenos.** The lands come first. The three summary stat cards become one line of text above
+  the list that keeps the "counted only where noted" meaning. Each land card offers `Preguntar sobre
+  este terreno`, which opens `Asistente` with that land chosen in the context bar. Adopted by
+  `lands_list_lands_first`: the line reads `2 terrenos · 1,5 ha anotadas (en 1 de 2) · 85 olivos
+  anotados (en 1 de 2)` and wraps at large text; the ask is a full-width, 48 dp text button with the
+  chat icon after the land's details and before `Editar`, named `Preguntar sobre <nombre>`, and sends
+  nothing. The floating action's end clearance is measured, so it holds at 2× text. Adopted by
+  `cuaderno_screens_tidy`: no `Mis terrenos` heading is drawn (the tab names the screen), the first line
+  is the description, and `Terrenos eliminados` is a full-width 48 dp text button after the last land
+  card, never filtered by the search.
+- **Cuaderno charts.** These charts appear only on the existing read-only `Resumen` of a land and on
+  the all-lands detail, under the figures card, in this order: `Gastos e ingresos`, `Gastos por
+  categoría`, `Ingresos por categoría`. Every chart is a list of horizontal bars, never a pie or donut:
+  each row shows the label and the amount as text, with the bar under it, scaled to the largest row
+  of that chart, anchored at the start with a 4 dp rounded end. Rows run largest first. A category
+  chart shows the top five rows plus `Otras categorías (N)`, followed by `Ver todas las categorías`, which expands in place and reads `Ver menos categorías` to collapse. On `Resumen` the charts follow the nudge callout. Adopted by `cuaderno_category_charts` through `ManijeroBarRow`.
+  Each chart has a real heading, every value stays readable as text without the bars, and the bars
+  are decorative for screen readers. A side or category with no records is left out, and an empty
+  chart shows the existing `Sin datos` wording; nothing ever reads `0 €`. Bars are drawn in Compose
+  with no chart library. A land's charts count its shares of shared records; the all-lands detail counts each record once in full.
+- **Campaign comparison.** Below the shared campaña selector sits one outlined `Comparar con
+  <label>` selector with `Hasta la misma fecha` (the default), `Campaña entera` and `No comparar`.
+  `Hasta la misma fecha` is offered only while the viewed campaña is `En curso`; for any other
+  campaña it is replaced by `Campaña entera`. When the person compares, each bar row gains a
+  second, thinner bar for the earlier campaña directly below it, and each figure gains `· antes
+  <amount>`. A legend sits above the bars: `primary` for the viewed campaña and `outline` (4.49:1 on
+  `surfaceContainerLowest`) for the earlier one. The estimate gains one line with an arrow icon and
+  text, for example `500,00 € más que en 2025/2026 a estas alturas`; the arrow is never the only cue
+  and no success or danger colour is used. When the earlier campaña has no records for that scope,
+  the selector, legend, second bars and `antes` text are all omitted. The choice is screen state,
+  never stored. Adopted by `cuaderno_campaign_comparison` (2026-12-01): `Hasta la misma fecha` carries
+  the supporting line `Cuenta los apuntes hasta el <fecha>.`; an absent earlier side reads `antes Sin
+  datos` with no bar; equal estimates read `Lo mismo que en <label> a estas alturas` with no arrow;
+  the legend reads `<label> (barra gruesa)` and `<label> (barra fina)`; the choice returns to the
+  campaña's default when the viewed campaña changes.
+
 ## MVP surface intent
 
 - **Cuaderno:** the `Cuaderno` launch tab shows the all-lands summary and one non-clickable card per
   active land in `Mis terrenos` order, with its four named record buttons. A land row in `Mis terrenos`
   has one `Cuaderno` link that opens that tab with the land in view. The tab is absent without a
-  cuaderno store. `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
+  cuaderno store. Order (`cuaderno_screens_tidy`, no `Cuaderno de campaña` heading): description, campaña
+  selector with its `Campaña …` scope line, the all-lands section, the per-land section. Below
+  `WideWindowBreakpoint` each section header is a full-width 48 dp button (title, `ic_arrow_up` open /
+  `ic_arrow_down` closed, heading semantics, state `Abierta` / `Cerrada`); both sections start
+  open, the choice lives in memory for the session only, and the `Cuaderno`
+  link from a land opens the per-land section if it was folded. Wide windows never fold and draw plain headings. `Ajustes` → `Campañas` lists each campaña by its label with `En curso` / `Terminada` /
   `Todavía no ha empezado`, the `Del 1/3/2026 al 28/2/2027` line, `Fechas cambiadas` when its dates
   differ from the March default, and a counted line for its records dated outside the range; only the
-  dates are editable and the label is read-only. The shared campaña selector preselects the campaña
+  dates are editable and the label is read-only. `Añadir una campaña` (full width, 48 dp, absent while an editor is open or the store could not be read) opens a `Nueva campaña` card with a numeric `Primer año de la campaña`, the derived `Campaña 2027/2028` line and the March-to-February dates prefilled and editable; a campaña also comes from this explicit `Guardar`, and a stored label or an overlapping range is refused with its field message and the typed values kept. The shared campaña selector preselects the campaña
   advised for today (the one containing today, else the newest stored by label, else today's March
   draft), lists every stored campaña newest first with the same label, state and date line,
   shows `Se creará al guardar` only where a record can create it, and keeps the choice in screen
   state, never on the device. A new `Aceituna entregada` form opens on today's date and `Vuelo`, and
   a new `Gastos` or `Dinero recibido` form opens on today's date; an edit shows only stored values.
+  The `Gastos` form ends with the checkbox `Repartir en varias campañas` (off by default; 48 dp row): on, it asks
+  `¿En cuántas campañas?` (2 to 30) and relabels the campaña selector `¿Desde qué campaña?`; changing a spread gasto adds
+  `Terminar` with an end date, each refusal beside its field. A part row reads `Camión · parte 3 de 10 · 3 000 € (total
+  30 000 €)`, dated and sorted by its campaña's first day, plus `Incluye las partes que faltaban.` after `Terminar`, and the form says `Terminado en la campaña …` above its date; `Quitar`
+  says `Se quitará de todas sus campañas.` (`… y de todos sus terrenos.` when also shared) ([`cuaderno_amortized_expenses`](docs/specs/cuaderno_amortized_expenses.md)).
   In the date editor the six fields and `Cancelar`/`Guardar` take one
   full-width row each from 1.5× text, so a four-digit year never clips. See the [campaña contract](docs/specs/cuaderno_campaign.md).
   Each Cuaderno card ends with `Cuaderno de este terreno` and its plain entry buttons in a
@@ -436,19 +519,28 @@ is not a coverage section and adds no destination. See the [DAT contract](docs/s
   naming its land (`Aquí ves lo que has gastado y lo que has ingresado en El Llano.`), the same
   selector, then one card whose three lines read `Gastos` → `Ingresos` → `Rentabilidad estimada` as
   one sentence, the quiet line `Es una estimación: el dinero que has ingresado menos el que has
-  gastado.`, and the standing line that general gastos count only in the all-lands summary. An
+  gastado.`, and the standing line that a record of several lands counts here only this land's part. An
   absent side or figure reads `Sin datos`, never `0 €`, one `Info` callout names the missing side,
   and no kilos or litres figure appears. See the [resumen contract](docs/specs/land_profitability.md).
   On the Cuaderno tab, `Cuaderno de todos tus terrenos` carries the same shared selector and the three all-lands
   figures — `Gastos` → `Ingresos` → `Rentabilidad estimada` — with the estimate sentence and its own
   48 dp `Ver el desglose por terreno` `TextButton`; the card is never clickable, is not filtered by
   the land search, and is absent when the land store failed or no cuaderno exists. The detail opens
-  with the same selector and figures, then `Por terreno` and the note that general gastos count only
-  in the total of all: one row per active land in list order (or `Sin apuntes en esta campaña.`),
-  removed lands with records marked `Terreno quitado`, any unknown land id as `Otros terrenos`, and a
-  last `Gastos generales (sin terreno)` row; the rows plus that row always equal the all-lands
-  figures. Then `Gastos generales` lists its records and offers `Añadir un gasto general`, the same
-  gasto form with no land named, and an absent side reads `Sin datos`, never `0 €`. The
+  with the same selector and figures, then `Por terreno` and the note that what is shared between
+  lands is split among them and adds up to the total of all: one row per active land in list order (or `Sin apuntes en esta campaña.`),
+  removed lands with records marked `Terreno quitado`, any unknown land id as `Otros terrenos` and, only while old unassigned gastos exist, `Gastos generales (sin terreno)`; the
+  rows always equal the all-lands figures. Then `Gastos de varios terrenos` and `Dinero recibido de
+  varios terrenos` list the records of two or more lands, each with its total and an honest empty
+  line; `Gastos sin terreno` follows, only while old unassigned gastos exist (rows with `Cambiar`/`Quitar`
+  and a total; with no active land they can be changed and stay unassigned, otherwise saving needs a
+  ticked land); the two add actions (`Añadir gasto`, `Añadir ingreso`) sit in the top bar's `⋮` menu,
+  and the Cuaderno all-lands section carries the same two 48 dp buttons beside `Ver el desglose por
+  terreno`; with no active land they explain that a land must be added or recovered first and open no form. Both forms open with `¿A qué terrenos corresponde?`, a
+  48 dp checkbox per land (the land's own screen ticks that land; the all-lands entry ticks the lands
+  created by the record's date), `¿Cómo se reparte?` with `A partes iguales` or `Según el número de
+  olivos` once two lands are ticked, and one `Nombre: importe` preview line per land. A shared row
+  carries the `General` mark, the land's share as its amount and a line with the total and land
+  count. An absent side reads `Sin datos`, never `0 €`. The
   permanent-deletion confirmation states how many gastos, entregas and ingresos go with the land
   across every campaña, and ordinary removal says the records stay. See the
   [all-lands contract](docs/specs/all_lands_summary.md).

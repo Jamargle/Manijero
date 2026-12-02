@@ -145,4 +145,25 @@ class TranscriptScrollTest {
         assertEquals(answered, lateResponse)
         assertEquals(answered.key(), lateResponse.key())
     }
+
+    @Test
+    fun `target is the newest assistant entry after an answered or abstained response`() {
+        listOf(response(), response(status = AnswerStatus.abstained)).forEach { reply ->
+            val state = submitting().reduce(ChatHomeAction.ResponseReceived(reply)).state
+            assertEquals(TranscriptScrollTarget.NewestAssistantEntry, transcriptScrollTarget(state))
+        }
+    }
+
+    @Test
+    fun `target is the end for empty, submitting, failed and clarification states`() {
+        val clarification = submitting().reduce(
+            ChatHomeAction.ResponseReceived(
+                response(status = AnswerStatus.needs_land_clarification, landIds = listOf("a", "b")),
+            ),
+        ).state
+        val failed = submitting().reduce(ChatHomeAction.RequestFailed(RequestFailure.SERVICE_ERROR)).state
+        listOf(ChatHomeState(), submitting(), failed, clarification).forEach { state ->
+            assertEquals(TranscriptScrollTarget.End, transcriptScrollTarget(state))
+        }
+    }
 }

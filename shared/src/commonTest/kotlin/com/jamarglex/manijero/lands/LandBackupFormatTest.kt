@@ -4,6 +4,7 @@ import com.jamarglex.manijero.cuaderno.CuadernoBackup
 import com.jamarglex.manijero.cuaderno.PortableCampaign
 import com.jamarglex.manijero.cuaderno.PortableCategory
 import com.jamarglex.manijero.cuaderno.PortableGasto
+import com.jamarglex.manijero.cuaderno.PortableShare
 import com.jamarglex.manijero.cuaderno.PortableIngreso
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
@@ -100,7 +101,7 @@ class LandBackupFormatTest {
     @Test
     fun `another format version is refused before its contents are read`() {
         val lands = LandBackupFormat.portable(sampleSnapshot())
-        assertProblem(LandBackupProblem.UNSUPPORTED_VERSION, LandBackupFormat.encodeFile(lands, version = 4))
+        assertProblem(LandBackupProblem.UNSUPPORTED_VERSION, LandBackupFormat.encodeFile(lands, version = 6))
         assertProblem(LandBackupProblem.UNSUPPORTED_VERSION, LandBackupFormat.encodeFile(lands, version = 0))
         assertProblem(
             LandBackupProblem.DAMAGED,
@@ -150,14 +151,14 @@ class LandBackupFormatTest {
     }
 
     @Test
-    fun `the version 3 file holds both sections and a checksum for each`() {
+    fun `the version 5 file holds both sections and a checksum for each`() {
         val root = Json.parseToJsonElement(v2File()).jsonObject
 
         assertEquals(
             setOf("format", "version", "checksum", "lands", "cuaderno", "cuadernoChecksum"),
             root.keys,
         )
-        assertEquals(3, root.getValue("version").jsonPrimitive.int)
+        assertEquals(5, root.getValue("version").jsonPrimitive.int)
         assertEquals(
             setOf("campaigns", "categories", "gastos", "entregas", "ingresos"),
             root.getValue("cuaderno").jsonObject.keys,
@@ -192,7 +193,7 @@ class LandBackupFormatTest {
     fun `the size cap and the suggested name are the portable file's`() {
         assertEquals(8 * 1024 * 1024, MAX_BACKUP_BYTES)
         assertEquals("manijero-copia.json", LAND_BACKUP_SUGGESTED_FILE_NAME)
-        assertTrue(LandBackupFormat.VERSION == 3 && LandBackupFormat.NO_INGRESO_CATEGORY_VERSION == 2 && LandBackupFormat.LANDS_ONLY_VERSION == 1)
+        assertTrue(LandBackupFormat.VERSION == 5 && LandBackupFormat.SHARES_VERSION == 4 && LandBackupFormat.ONE_LAND_VERSION == 3 && LandBackupFormat.NO_INGRESO_CATEGORY_VERSION == 2 && LandBackupFormat.LANDS_ONLY_VERSION == 1)
     }
 
     @Test
@@ -354,7 +355,8 @@ private fun v2File() = LandBackupFormat.encode(sampleSnapshot(), sampleCuaderno(
 private fun portableGasto() = PortableGasto(
     id = "gasto-a",
     campaignId = "campaign-a",
-    landId = "land-1",
+    shares = listOf(PortableShare("land-1", 10_000)),
+    split = "EQUAL",
     date = "2026-04-02",
     categoryId = "abonos",
     description = "Abono de fondo",
@@ -365,7 +367,7 @@ private fun sampleCuaderno() = CuadernoBackup(
     campaigns = listOf(PortableCampaign("campaign-a", "2026/2027", "2026-03-01", "2027-02-28")),
     categories = listOf(PortableCategory("cat-a", "Vivero")),
     gastos = listOf(portableGasto()),
-    ingresos = listOf(PortableIngreso("ingreso-a", "campaign-a", "land-1", "2026-06-01", 5_000)),
+    ingresos = listOf(PortableIngreso("ingreso-a", "campaign-a", listOf(PortableShare("land-1", 5_000)), "EQUAL", "2026-06-01", 5_000)),
 )
 
 // Written once by the encoder and pinned: a change here is a portable-format change, not a refactor.

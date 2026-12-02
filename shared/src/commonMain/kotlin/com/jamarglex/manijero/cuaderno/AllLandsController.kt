@@ -10,8 +10,7 @@ import com.jamarglex.manijero.lands.Land
  *
  * It reads the cuaderno once per entry, once per retry, once per campaña choice and once per
  * explicit [refresh], and writes nothing at all: the whole picture is read-only. The figures come
- * from [campaignTotals], the rows from [campaignBreakdown] and the general share from
- * [generalGastosCents], so no screen sums a record itself.
+ * from [campaignTotals] and the rows from [campaignBreakdown], so no screen sums a record itself.
  *
  * [activeLands] and [removedLands] are the land store's two lists, supplied by the caller when the
  * card or the detail opens; the breakdown always lists every active land and a removed land only
@@ -40,7 +39,7 @@ internal class AllLandsController(
     fun open(activeLands: List<Land>, removedLands: List<Land>, selected: CampaignChoice? = null) {
         this.activeLands = activeLands
         this.removedLands = removedLands
-        state = state.copy(today = clock.today(), selected = selected)
+        state = state.copy(today = clock.today(), selected = selected, comparisonMode = null)
         read()
     }
 
@@ -49,17 +48,21 @@ internal class AllLandsController(
         when (action) {
             AllLandsAction.Retry -> read()
             is AllLandsAction.SelectCampaign -> {
-                state = state.copy(selected = action.choice)
+                state = state.copy(selected = action.choice, comparisonMode = null)
                 read()
                 // Reports what was actually resolved, so a choice the store no longer holds can
                 // never travel back to the caller as if it were the viewed campaña.
                 (state.selected as? CampaignChoice.Stored)?.let(onCampaignChosen)
             }
+            is AllLandsAction.SelectComparison -> {
+                state = state.copy(comparisonMode = action.mode)
+                read()
+            }
         }
     }
 
     /**
-     * Re-reads the store with the last land lists and campaña choice, so a general-gasto write made
+     * Re-reads the store with the last land lists and campaña choice, so a record written
      * elsewhere is reflected without the caller having to know which lands were loaded.
      */
     fun refresh() {
@@ -75,12 +78,14 @@ internal class AllLandsController(
                 campaigns = emptyList(),
                 totals = CuadernoTotals(),
                 breakdown = emptyList(),
-                generalCents = null,
+                categories = CategoryTotals(),
+                comparison = null,
             )
             return
         }
         val resolved = resolveSelected(state.selected, snapshot.campaigns, state.today)
-        val campaignId = (resolved as? CampaignChoice.Stored)?.campaign?.id
+        val viewed = (resolved as? CampaignChoice.Stored)?.campaign
+        val campaignId = viewed?.id
         state = state.copy(
             campaigns = snapshot.campaigns,
             selected = resolved,
@@ -88,21 +93,25 @@ internal class AllLandsController(
             breakdown = campaignId
                 ?.let { campaignBreakdown(snapshot, it, activeLands, removedLands) }
                 ?: emptyList(),
-            generalCents = campaignId?.let { generalGastosCents(snapshot, it) },
+            categories = campaignId?.let { campaignCategoryTotals(snapshot, it) }
+                ?: CategoryTotals(),
+            comparison = viewed?.let {
+                campaignComparison(snapshot, it, state.today, state.comparisonMode)
+            },
             apiState = AllLandsApiState.READY,
         )
     }
 
     private fun readSnapshot(): CuadernoSnapshot? = try {
-        repository.snapshot()
+        repository.effectiveSnapshot()
     } catch (_: Exception) {
         null
     }
 
     /**
      * Keeps the campaña the caller named when it is still stored, and otherwise falls back to the
-     * one advised for today, exactly like the gasto list and the land summary. This screen records
-     * only general gastos, which the general form creates, so it never offers a campaña to create.
+     * one advised for today, exactly like the gasto list and the land summary. It never offers a
+     * campaña to create; the forms opened from here do.
      */
     private fun resolveSelected(
         selected: CampaignChoice?,

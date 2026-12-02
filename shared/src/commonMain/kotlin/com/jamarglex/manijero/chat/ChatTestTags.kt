@@ -22,4 +22,6 @@ object ChatTestTags {
     const val FEEDBACK_NOT_USEFUL = "chat.feedbackNotUseful"
     const val FEEDBACK_SENT = "chat.feedbackSent"
     const val FEEDBACK_FAILED = "chat.feedbackFailed"
+    const val LAND_CONTEXT_BAR = "chat.landContextBar"
+    const val LAND_CONTEXT_CHOOSER = "chat.landContextChooser"
 }

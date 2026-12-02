@@ -1,5 +1,6 @@
 package com.jamarglex.manijero.cuaderno
 
+import kotlinx.serialization.json.Json
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -32,6 +33,32 @@ class CuadernoRestoreTest {
             "the state before the restore stays recoverable on this device",
         )
         assertNull(storage.purgeMarker, "a clean restore clears its marker")
+    }
+
+    @Test
+    fun `export then restore keeps the stored order of same-date records so newest-first survives`() {
+        val source = testCuadernoRepository(MemoryCuadernoStorage())
+        source.createCampaign(marchDraft())
+        val campaignId = source.campaignId()
+        // Same date, deliberately entered out of any alphabetical or amount order.
+        listOf("30,00", "10,00", "20,00").forEach { source.createGasto(gastoDraft(campaignId, amount = it)) }
+        listOf("300", "100", "200").forEach { source.createEntrega(entregaDraft(campaignId, weightKilos = it)) }
+        listOf("30,00", "10,00", "20,00").forEach { source.createIngreso(ingresoDraft(campaignId, amount = it)) }
+        val exported = source.snapshot()
+
+        val text = Json { encodeDefaults = true; explicitNulls = false }
+            .encodeToString(CuadernoBackup.serializer(), CuadernoBackup.of(exported))
+        val decoded = Json.decodeFromString(CuadernoBackup.serializer(), text)
+        val target = testCuadernoRepository(MemoryCuadernoStorage())
+        assertEquals(CuadernoReplaceResult.Replaced, target.replaceAll(assertNotNull(decoded.toSnapshotOrNull()), emptySet()))
+        val restored = target.snapshot()
+
+        assertEquals(exported.gastos.map { it.id }, restored.gastos.map { it.id })
+        assertEquals(exported.entregas.map { it.id }, restored.entregas.map { it.id })
+        assertEquals(exported.ingresos.map { it.id }, restored.ingresos.map { it.id })
+        assertEquals(listOf(2_000L, 1_000L, 3_000L), restored.gastos.newestFirst { it.date }.map { it.totalCents })
+        assertEquals(listOf(200_000L, 100_000L, 300_000L), restored.entregas.newestFirst { it.date }.map { it.weightGrams })
+        assertEquals(listOf(2_000L, 1_000L, 3_000L), restored.ingresos.newestFirst { it.date }.map { it.amountCents })
     }
 
     @Test
@@ -97,9 +124,9 @@ class CuadernoRestoreTest {
             "land-1 is named by the file, land-2 is not",
         )
         val restored = repository.snapshot()
-        assertTrue(restored.gastos.any { it.landId == "land-1" }, "the file's record for land-1 is visible")
-        assertTrue(restored.gastos.any { it.landId == "solo-en-apunte" })
-        assertTrue(restored.gastos.none { it.landId == "land-2" })
+        assertTrue(restored.gastos.any { it.onlyLandId == "land-1" }, "the file's record for land-1 is visible")
+        assertTrue(restored.gastos.any { it.onlyLandId == "solo-en-apunte" })
+        assertTrue(restored.gastos.none { it.onlyLandId == "land-2" })
         assertTrue(
             storage.copies.any { copy -> CuadernoSnapshotFormat.unwrap(copy) == replacement },
             "the restored content becomes the newest copy even when the rewrite fails",
@@ -112,9 +139,9 @@ class CuadernoRestoreTest {
         storage.copies.add(CuadernoSnapshotFormat.wrap(CuadernoStoreFormat.encode(seeded)))
         val reopened = testCuadernoRepository(storage, CuadernoIds())
         val recovered = reopened.snapshot()
-        assertTrue(recovered.gastos.none { it.landId == "land-2" })
+        assertTrue(recovered.gastos.none { it.onlyLandId == "land-2" })
         assertTrue(recovered.entregas.none { it.landId == "land-2" })
-        assertTrue(recovered.ingresos.none { it.landId == "land-2" })
+        assertTrue(recovered.ingresos.none { it.onlyLandId == "land-2" })
     }
 
     @Test
@@ -129,7 +156,7 @@ class CuadernoRestoreTest {
         )
 
         assertNull(storage.purgeMarker)
-        assertTrue(repository.snapshot().gastos.any { it.landId == "solo-en-apunte" })
+        assertTrue(repository.snapshot().gastos.any { it.onlyLandId == "solo-en-apunte" })
         assertTrue(
             repository.createGasto(
                 gastoDraft(repository.campaignId("2025/2026"), landId = "solo-en-apunte"),
@@ -203,7 +230,7 @@ class CuadernoRestoreTest {
         repository.createCategory(CategoryDraft("Vivero"))
         repository.createGasto(gastoDraft(campaignId, landId = "land-1", amount = "10,00"))
         repository.createGasto(gastoDraft(campaignId, landId = "land-2", amount = "20,00"))
-        repository.createGasto(gastoDraft(campaignId, landId = null, amount = "30,00"))
+        repository.createGasto(sharedGastoDraft(campaignId, amount = "30,00"))
         repository.createEntrega(entregaDraft(campaignId, landId = "land-1"))
         repository.createEntrega(entregaDraft(campaignId, landId = "land-2"))
         repository.createIngreso(ingresoDraft(campaignId, landId = "land-1"))
@@ -219,7 +246,8 @@ class CuadernoRestoreTest {
                 PortableGasto(
                     id = "gasto-n1",
                     campaignId = "campaign-n",
-                    landId = "land-1",
+                    shares = listOf(PortableShare("land-1", 10_000)),
+                    split = "EQUAL",
                     date = "2025-04-02",
                     categoryId = "cat-n",
                     amountCents = 10_000,
@@ -227,7 +255,8 @@ class CuadernoRestoreTest {
                 PortableGasto(
                     id = "gasto-n2",
                     campaignId = "campaign-n",
-                    landId = "solo-en-apunte",
+                    shares = listOf(PortableShare("solo-en-apunte", 20_000)),
+                    split = "EQUAL",
                     date = "2025-05-02",
                     categoryId = "cat-n",
                     amountCents = 20_000,
@@ -237,7 +266,9 @@ class CuadernoRestoreTest {
                 PortableEntrega("entrega-n1", "campaign-n", "land-1", "2025-12-03", 1_000_000, origin = "VUELO"),
             ),
             ingresos = listOf(
-                PortableIngreso("ingreso-n1", "campaign-n", "land-1", "2026-01-20", 5_000),
+                PortableIngreso(
+                    "ingreso-n1", "campaign-n", listOf(PortableShare("land-1", 5_000)), "EQUAL", "2026-01-20", 5_000,
+                ),
             ),
         ).toSnapshotOrNull(),
     )

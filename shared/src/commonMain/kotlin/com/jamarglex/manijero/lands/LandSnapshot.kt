@@ -19,11 +19,13 @@ data class RemovedLand(
  * Each list keeps its own documented order. [active] stays in creation order and a restored land is
  * appended at the end, so a restore can never reorder the lands the person did not touch. [removed]
  * stays in removal order, so the list reads the way the person emptied it and a restore never shuffles
- * the others.
+ * the others. [absences] keep when each recovered land was away, oldest first.
  */
 data class LandSnapshot(
     val active: List<Land> = emptyList(),
     val removed: List<RemovedLand> = emptyList(),
+    /** Closed removal periods of lands that were recovered; the current removal is in [removed]. */
+    val absences: List<LandAbsence> = emptyList(),
 )
 
 /**

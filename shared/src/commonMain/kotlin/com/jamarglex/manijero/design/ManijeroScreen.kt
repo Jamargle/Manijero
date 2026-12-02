@@ -44,10 +44,14 @@ internal val WideWindowBreakpoint = 840.dp
  * (the chat composer). It shares the same centred column and horizontal padding, is separated by a
  * 1 dp `outlineVariant` divider, and is capped at [BottomBarMaxHeightFraction] of the screen with
  * its own scroll so enlarged text can never push the content out of view.
+ *
+ * [topBar] mirrors [bottomBar] at the top (the chat's land context bar): the same centred column and
+ * padding, a 1 dp divider below it, pinned above the scrolling content and capped the same way.
  */
 @Composable
 internal fun ManijeroScreen(
     modifier: Modifier = Modifier,
+    topBar: (@Composable ColumnScope.() -> Unit)? = null,
     bottomBar: (@Composable ColumnScope.() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
@@ -60,6 +64,31 @@ internal fun ManijeroScreen(
             val horizontalPadding = screenHorizontalPadding(maxWidth)
             val screenHeight = maxHeight
             Column(modifier = Modifier.fillMaxSize()) {
+                if (topBar != null) {
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = screenHeight * BottomBarMaxHeightFraction)
+                            .verticalScroll(rememberScrollState())
+                            .padding(
+                                horizontal = horizontalPadding,
+                                vertical = ManijeroSpacing.Small,
+                            ),
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .widthIn(max = ManijeroLayout.ContentMaxWidth)
+                                .fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Compact),
+                            content = topBar,
+                        )
+                    }
+                    HorizontalDivider(
+                        thickness = ManijeroLayout.BorderWidth,
+                        color = MaterialTheme.colorScheme.outlineVariant,
+                    )
+                }
                 Column(
                     modifier = Modifier
                         .weight(1f)

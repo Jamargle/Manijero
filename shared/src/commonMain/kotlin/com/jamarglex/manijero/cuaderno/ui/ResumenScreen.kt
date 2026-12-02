@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.tooling.preview.Preview
 import com.jamarglex.manijero.cuaderno.CampaignChoice
+import com.jamarglex.manijero.cuaderno.CategoryTotal
+import com.jamarglex.manijero.cuaderno.CategoryTotals
 import com.jamarglex.manijero.cuaderno.Campaña
 import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.CuadernoTotals
@@ -38,7 +40,7 @@ import manijero.shared.generated.resources.cuaderno_rentabilidad_missing_note
 import manijero.shared.generated.resources.cuaderno_rentabilidad_note
 import manijero.shared.generated.resources.resumen_empty
 import manijero.shared.generated.resources.resumen_empty_no_campaign
-import manijero.shared.generated.resources.resumen_general_note
+import manijero.shared.generated.resources.resumen_shared_note
 import manijero.shared.generated.resources.resumen_intro
 import manijero.shared.generated.resources.resumen_missing_gastos
 import manijero.shared.generated.resources.resumen_missing_ingresos
@@ -91,9 +93,15 @@ internal fun ResumenScreen(
                 selected = state.selected,
                 onSelect = { choice -> onAction(ProfitabilityAction.SelectCampaign(choice)) },
             )
+            state.comparison?.let { comparison ->
+                ComparisonSelector(
+                    comparison = comparison,
+                    onSelect = { mode -> onAction(ProfitabilityAction.SelectComparison(mode)) },
+                )
+            }
             ProfitabilityCard(state)
             Text(
-                text = stringResource(Res.string.resumen_general_note),
+                text = stringResource(Res.string.resumen_shared_note),
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier
@@ -103,6 +111,13 @@ internal fun ResumenScreen(
             state.nudgeText()?.let { text ->
                 ManijeroCallout(text = text, tone = ManijeroCalloutTone.Info)
             }
+            CuadernoCharts(
+                totals = state.totals,
+                categories = state.categories,
+                resetKey = (state.selected as? CampaignChoice.Stored)?.campaign?.id,
+                comparison = state.comparison,
+                currentLabel = (state.selected as? CampaignChoice.Stored)?.campaign?.label,
+            )
         }
     }
 }
@@ -118,6 +133,7 @@ private fun ProfitabilityCard(state: ProfitabilityState) {
     val gastos = state.totals.gastosCents?.let(::formatCents) ?: noData
     val ingresos = state.totals.ingresosCents?.let(::formatCents) ?: noData
     val rentabilidad = state.totals.rentabilidadCents?.let(::formatCents) ?: noData
+    val comparison = state.comparison
     ManijeroCard(tone = ManijeroCardTone.Tonal) {
         Column(
             modifier = Modifier
@@ -126,17 +142,29 @@ private fun ProfitabilityCard(state: ProfitabilityState) {
             verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Micro),
         ) {
             Text(
-                text = stringResource(Res.string.cuaderno_line_gastos, gastos),
+                text = comparedFigureLine(
+                    stringResource(Res.string.cuaderno_line_gastos, gastos),
+                    comparison?.totals?.gastosCents,
+                    comparison,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(Res.string.cuaderno_line_ingresos, ingresos),
+                text = comparedFigureLine(
+                    stringResource(Res.string.cuaderno_line_ingresos, ingresos),
+                    comparison?.totals?.ingresosCents,
+                    comparison,
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurface,
             )
             Text(
-                text = stringResource(Res.string.cuaderno_line_rentabilidad, rentabilidad),
+                text = comparedFigureLine(
+                    stringResource(Res.string.cuaderno_line_rentabilidad, rentabilidad),
+                    comparison?.totals?.rentabilidadCents,
+                    comparison,
+                ),
                 style = MaterialTheme.typography.titleLarge,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -152,6 +180,7 @@ private fun ProfitabilityCard(state: ProfitabilityState) {
             style = MaterialTheme.typography.bodyMedium,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
+        EstimateDifferenceLine(state.totals, comparison)
     }
 }
 
@@ -177,8 +206,17 @@ private fun previewCampaign(): Campaña = Campaña(
     end = CuadernoDate(2027, 2, 28),
 )
 
+private fun categoriesFor(totals: CuadernoTotals): CategoryTotals = CategoryTotals(
+    gastos = totals.gastosCents?.let { listOf(CategoryTotal("recoleccion", "Recolección", it)) }
+        .orEmpty(),
+    ingresos = totals.ingresosCents
+        ?.let { listOf(CategoryTotal("venta_aceite", "Venta de aceite", it)) }
+        .orEmpty(),
+)
+
 private fun previewState(
     totals: CuadernoTotals = CuadernoTotals(gastosCents = 90_000L, ingresosCents = 145_000L),
+    categories: CategoryTotals = categoriesFor(totals),
 ): ProfitabilityState = ProfitabilityState(
     landId = "land-1",
     landName = "El Llano",
@@ -186,6 +224,7 @@ private fun previewState(
     campaigns = listOf(previewCampaign()),
     selected = CampaignChoice.Stored(previewCampaign()),
     totals = totals,
+    categories = categories,
 )
 
 private val unreadablePreview: ProfitabilityState = previewState().copy(

@@ -143,4 +143,99 @@ class CampaignsScreenInteractionTest {
             onNodeWithText("2026/2027").assertExists()
             onNodeWithText("No se ha podido abrir el cuaderno. Inténtalo otra vez.").assertDoesNotExist()
         }
+
+    @Test
+    fun theAddButtonOpensAPrefilledFormAndSavingAPastYearAddsItAfterTheNewerOnes() =
+        runDesktopComposeUiTest(width = 900, height = 1800) {
+            val storage = MemoryCuadernoStorage()
+            val repository = testCuadernoRepository(storage)
+            repository.createCampaign(marchDraft())
+            val before = storage.primary
+            setContent { App(cuadernoRepository = repository, cuadernoClock = clock) }
+
+            openCampaigns()
+            onNodeWithText("Añadir una campaña").assertHeightIsAtLeast(48.dp).performClick()
+            assertEquals(before, storage.primary, "opening the form writes nothing")
+
+            onNodeWithText("Nueva campaña").assertExists()
+            onNodeWithText("Añadir una campaña").assertDoesNotExist()
+            onNodeWithText("Cambiar las fechas").assertDoesNotExist()
+            onNodeWithText("Campaña 2027/2028").assertExists()
+
+            onNodeWithText("Primer año de la campaña").performTextReplacement("2024")
+            onNodeWithText("Campaña 2024/2025").assertExists()
+            onNodeWithText("Guardar").performScrollTo().performClick()
+
+            onNodeWithText("Campaña añadida.").assertExists()
+            onNodeWithText("2024/2025").assertExists()
+            onNodeWithText("Del 1/3/2024 al 28/2/2025").assertExists()
+            assertEquals(2, repository.snapshot().campaigns.size)
+        }
+
+    @Test
+    fun aStoredYearIsRefusedAndCancelLeavesTheListAsItWas() =
+        runDesktopComposeUiTest(width = 900, height = 1800) {
+            val storage = MemoryCuadernoStorage()
+            val repository = testCuadernoRepository(storage)
+            repository.createCampaign(marchDraft())
+            val before = storage.primary
+            setContent { App(cuadernoRepository = repository, cuadernoClock = clock) }
+
+            openCampaigns()
+            onNodeWithText("Añadir una campaña").performClick()
+            onNodeWithText("Primer año de la campaña").performTextReplacement("2026")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+            onNodeWithText("Esa campaña ya existe. Elige otro año.").assertExists()
+
+            onNodeWithText("Primer año de la campaña").performTextReplacement("2025")
+            onAllNodesWithText("Año")[1].performTextReplacement("2026")
+            onAllNodesWithText("Mes")[1].performTextReplacement("3")
+            onAllNodesWithText("Día")[1].performTextReplacement("1")
+            onNodeWithText("Guardar").performScrollTo().performClick()
+            onNodeWithText("Estas fechas se solapan con la campaña 2026/2027. Elige otras fechas.")
+                .assertExists()
+
+            onNodeWithText("Cancelar").performScrollTo().performClick()
+            onNodeWithText("Nueva campaña").assertDoesNotExist()
+            onNodeWithText("Añadir una campaña").assertExists()
+            assertEquals(before, storage.primary)
+        }
+
+    @Test
+    fun theAddButtonIsOfferedForAnEmptyStore() =
+        runDesktopComposeUiTest(width = 900, height = 1800) {
+            val storage = MemoryCuadernoStorage()
+            val repository = testCuadernoRepository(storage)
+            setContent { App(cuadernoRepository = repository, cuadernoClock = clock) }
+            openCampaigns()
+            onNodeWithText("Añadir una campaña").assertHeightIsAtLeast(48.dp)
+            onNodeWithText("Todavía no hay campañas.", substring = true).assertExists()
+        }
+
+    @Test
+    fun noAddButtonWhenTheStoreCannotBeRead() =
+        runDesktopComposeUiTest(width = 900, height = 1400) {
+            val storage = MemoryCuadernoStorage()
+            val repository = testCuadernoRepository(storage)
+            repository.createCampaign(marchDraft())
+            storage.refuseMarkerReadAfter = 0
+            setContent { App(cuadernoRepository = repository, cuadernoClock = clock) }
+
+            openCampaigns()
+
+            onNodeWithText("Añadir una campaña").assertDoesNotExist()
+        }
+
+    @Test
+    fun noAddButtonWhileADateEditorIsOpen() =
+        runDesktopComposeUiTest(width = 900, height = 1600) {
+            val repository = testCuadernoRepository(MemoryCuadernoStorage())
+            repository.createCampaign(marchDraft())
+            setContent { App(cuadernoRepository = repository, cuadernoClock = clock) }
+
+            openCampaigns()
+            onNodeWithText("Cambiar las fechas").performScrollTo().performClick()
+
+            onNodeWithText("Añadir una campaña").assertDoesNotExist()
+        }
 }

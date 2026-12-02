@@ -26,20 +26,23 @@ internal data class IngresoFormValidation(
     val amountCents: Long?,
     val amountProblem: CuadernoFieldProblem?,
     val categoryKnown: Boolean = true,
+    val landProblem: LandPickerProblem? = null,
 ) {
     val isValid: Boolean
-        get() = date != null && amountCents != null && amountProblem == null && categoryKnown
+        get() = date != null && amountCents != null && amountProblem == null && categoryKnown &&
+            landProblem == null
 
     val hasFieldProblem: Boolean get() = !isValid
 }
 
 /**
- * Pure state for one money form: the land, the campaña choice, the three date fields, the amount,
+ * Pure state for one money form: the land checklist, the campaña choice, the three date fields, the amount,
  * the refusal flags. Every typed value is kept verbatim; no clock and no store is touched here.
  */
 internal data class IngresoFormState(
-    val landId: String,
-    val landName: String,
+    val picker: LandPickerState,
+    /** The land's name when the form was opened from one land's screen, for the intro sentence. */
+    val landName: String?,
     val today: CuadernoDate,
     val campaigns: List<Campaña> = emptyList(),
     val selected: CampaignChoice? = null,
@@ -74,6 +77,7 @@ internal data class IngresoFormState(
             amountCents = (amountParsed as? ParsedCuadernoNumber.Present)?.value?.takeIf { it >= 1 },
             amountProblem = (amountParsed as? ParsedCuadernoNumber.Invalid)?.problem,
             categoryKnown = BUILT_IN_INGRESO_CATEGORIES.any { it.id == category },
+            landProblem = picker.problem(),
         )
     }
 
@@ -82,7 +86,8 @@ internal data class IngresoFormState(
         val valid = validation()
         return IngresoDraft(
             campaignId = campaignId,
-            landId = landId,
+            lands = picker.targets(),
+            split = picker.effectiveSplit,
             date = requireNotNull(valid.date) { "A valid ingreso needs its date" },
             categoryId = category,
             amount = amount.trim(),
@@ -90,15 +95,15 @@ internal data class IngresoFormState(
     }
 
     companion object {
-        /** A new form for [landId], with the shared March campaña offered for creation. */
+        /** A new form with the shared March campaña offered for creation; [picker] holds the entry's ticks. */
         fun newFor(
-            landId: String,
-            landName: String,
+            picker: LandPickerState,
+            landName: String?,
             today: CuadernoDate,
             campaigns: List<Campaña>,
             selected: CampaignChoice?,
         ): IngresoFormState = IngresoFormState(
-            landId = landId,
+            picker = picker,
             landName = landName,
             today = today,
             campaigns = campaigns,
@@ -112,13 +117,14 @@ internal data class IngresoFormState(
         /** Every stored value prefilled exactly, so an edit changes only what the person changes. */
         fun fromIngreso(
             ingreso: Ingreso,
-            landName: String,
+            picker: LandPickerState,
+            landName: String?,
             today: CuadernoDate,
             campaigns: List<Campaña>,
         ): IngresoFormState {
             val campaign = campaigns.firstOrNull { it.id == ingreso.campaignId }
             return IngresoFormState(
-                landId = ingreso.landId,
+                picker = picker,
                 landName = landName,
                 today = today,
                 campaigns = campaigns,
@@ -143,6 +149,8 @@ internal sealed interface IngresoFormAction {
     data class YearChanged(val value: String) : IngresoFormAction
     data class CategorySelected(val categoryId: String) : IngresoFormAction
     data class AmountChanged(val value: String) : IngresoFormAction
+    data class LandToggled(val landId: String) : IngresoFormAction
+    data class SplitChosen(val mode: SplitMode) : IngresoFormAction
     data object Save : IngresoFormAction
 }
 
@@ -161,16 +169,28 @@ internal fun IngresoFormState.reduce(action: IngresoFormAction): IngresoFormStat
         day = action.value,
         showProblems = false,
         storageFailed = false,
-    )
+    ).withDateTicks()
 
     is IngresoFormAction.MonthChanged -> copy(
         month = action.value,
         showProblems = false,
         storageFailed = false,
-    )
+    ).withDateTicks()
 
     is IngresoFormAction.YearChanged -> copy(
         year = action.value,
+        showProblems = false,
+        storageFailed = false,
+    ).withDateTicks()
+
+    is IngresoFormAction.LandToggled -> copy(
+        picker = picker.toggle(action.landId),
+        showProblems = false,
+        storageFailed = false,
+    )
+
+    is IngresoFormAction.SplitChosen -> copy(
+        picker = picker.withSplit(action.mode),
         showProblems = false,
         storageFailed = false,
     )
@@ -188,18 +208,32 @@ internal fun IngresoFormState.reduce(action: IngresoFormAction): IngresoFormStat
     )
 }
 
+/** Re-applies the date ticks for the typed date while no checkbox was touched. */
+private fun IngresoFormState.withDateTicks(): IngresoFormState {
+    val date = (parseRecordDate(day, month, year) as? ParsedRecordDate.Valid)?.date
+    return copy(picker = picker.withDate(date))
+}
+
+/**
+ * One list row: the stored ingreso and what this list counts for it: the viewed land's share on a
+ * land's list, the full amount on the shared list.
+ */
+internal data class IngresoRowState(val ingreso: Ingreso, val amountCents: Long = ingreso.amountCents)
+
 /**
  * Pure state for the `Dinero recibido` list: the land, the viewed campaña, its amounts newest first,
  * the total (never `0 €` when there is none), the guarded read state, one notice, and the one open
  * delete confirmation. Nothing here reads a delivery: money is recorded on its own.
  */
 internal data class IngresosListState(
-    val landId: String = "",
-    val landName: String = "",
+    val landId: String? = null,
+    val landName: String? = null,
+    /** `true` for the all-lands list: rows are exactly the ingresos of two or more lands, in full. */
+    val shared: Boolean = false,
     val today: CuadernoDate,
     val campaigns: List<Campaña> = emptyList(),
     val selected: CampaignChoice? = null,
-    val rows: List<Ingreso> = emptyList(),
+    val rows: List<IngresoRowState> = emptyList(),
     val ingresosCents: Long? = null,
     val apiState: IngresosApiState = IngresosApiState.READY,
     val notice: IngresosNotice? = null,

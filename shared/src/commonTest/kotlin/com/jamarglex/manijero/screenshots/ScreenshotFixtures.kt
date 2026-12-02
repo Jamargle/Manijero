@@ -7,6 +7,7 @@ import com.jamarglex.manijero.Speaker
 import com.jamarglex.manijero.chat.AnswerRating
 import com.jamarglex.manijero.chat.AnswerSource
 import com.jamarglex.manijero.chat.AnswerStatus
+import com.jamarglex.manijero.chat.AskedScope
 import com.jamarglex.manijero.chat.LandContextMode
 import com.jamarglex.manijero.inspector.AnswerInspection
 import com.jamarglex.manijero.inspector.InspectionClaim
@@ -67,6 +68,21 @@ internal object ScreenshotFixtures {
             ),
         ),
         lastResponseStatus = AnswerStatus.answered,
+    )
+
+    /** The answered chat after choosing `Los Olivos` in the land bar: its entry opens with the scope line. */
+    val answeredOneLandChat = answeredChat.copy(
+        landChoice = "land-1",
+        messages = answeredChat.messages.map { message ->
+            if (message.speaker == Speaker.ASSISTANT) {
+                message.copy(
+                    landScope = LandContextMode.selected,
+                    askedScope = AskedScope.OneLand("Los Olivos", LandContextMode.selected),
+                )
+            } else {
+                message
+            }
+        },
     )
 
     /**

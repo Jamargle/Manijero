@@ -100,7 +100,7 @@ internal fun ChatMessageBubble(
                 ) {
                     ChatAssistantCard(
                         text = message.text,
-                        scopeLabel = stringResource(landScopeCaption(message.landScope)),
+                        scopeLabel = message.askedScope?.label() ?: stringResource(landScopeCaption(message.landScope)),
                         annotatedText = answerAnnotations(presentation.segments),
                         // A newly appended answer is announced politely, exactly like the abstention.
                         liveRegionMode = LiveRegionMode.Polite,
@@ -126,7 +126,7 @@ internal fun ChatMessageBubble(
                 ) {
                     ChatAbstentionCard(
                         modifier = Modifier.testTag(ChatTestTags.ABSTAINED),
-                        scopeLabel = stringResource(landScopeCaption(message.landScope)),
+                        scopeLabel = message.askedScope?.label() ?: stringResource(landScopeCaption(message.landScope)),
                         stateLabel = stringResource(Res.string.chat_answer_state_abstained),
                         text = message.text,
                     )

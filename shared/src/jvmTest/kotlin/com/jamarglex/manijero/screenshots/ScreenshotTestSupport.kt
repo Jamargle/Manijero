@@ -122,6 +122,11 @@ abstract class ScreenshotTestSupport {
          * metrics still come from the host. The same four states are captured at this size so a
          * narrow-screen reflow that the 900 dp captures cannot show becomes visible.
          */
+        /** Tall captures that show the three Cuaderno charts below the figures. */
+        const val CHARTS_LAND_HEIGHT = 2000
+        const val COMPARE_LAND_HEIGHT = 2600
+        const val COMPARE_PHONE_HEIGHT = 6400
+        const val CHARTS_PHONE_HEIGHT = 4800
         const val PHONE_WIDTH = 360
         const val PHONE_HEIGHT = 800
 

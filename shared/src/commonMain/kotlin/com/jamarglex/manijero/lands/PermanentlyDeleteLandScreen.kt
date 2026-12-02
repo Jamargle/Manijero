@@ -28,6 +28,7 @@ import manijero.shared.generated.resources.permanently_delete_land_action
 import manijero.shared.generated.resources.permanently_delete_land_action_description
 import manijero.shared.generated.resources.permanently_delete_land_confirm
 import manijero.shared.generated.resources.permanently_delete_land_counts_failed
+import manijero.shared.generated.resources.permanently_delete_land_shared
 import manijero.shared.generated.resources.permanently_delete_land_entregas
 import manijero.shared.generated.resources.permanently_delete_land_failed
 import manijero.shared.generated.resources.permanently_delete_land_gastos
@@ -121,6 +122,15 @@ fun PermanentlyDeleteLandScreen(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.fillMaxWidth(),
                 )
+                // What the land shares with other lands is not deleted: it is split again among them.
+                if (counts.shared > 0) {
+                    Text(
+                        text = stringResource(Res.string.permanently_delete_land_shared),
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
             }
         }
 
@@ -328,7 +338,7 @@ private fun PermanentlyDeleteLandRecordsPreview() {
             state = previewPermanentlyDeleteLandState(
                 name = "La Loma",
                 municipality = "Martos",
-                counts = LandRecordCounts(gastos = 3, entregas = 12, ingresos = 2),
+                counts = LandRecordCounts(gastos = 3, entregas = 12, ingresos = 2, shared = 1),
             ),
             onDelete = {},
             onCancel = {},
