@@ -5,7 +5,9 @@ import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
@@ -110,6 +112,12 @@ internal fun AppShell(
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
+            // With the keyboard open the bottom inset belongs to the ime, not the system bar.
+            contentWindowInsets = if (imeVisible) {
+                WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            } else {
+                WindowInsets.systemBars
+            },
             topBar = {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
                     Column(modifier = Modifier.statusBarsPadding()) {
@@ -155,7 +163,6 @@ internal fun AppShell(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(innerPadding)
-                    .consumeWindowInsets(innerPadding)
                     .imePadding(),
             ) {
                 if (navigationVisible && wide) {
