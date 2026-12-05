@@ -31,7 +31,8 @@ import com.jamarglex.manijero.theme.ManijeroTheme
  * [optionDescription] lets the caller merge the option's group into the announced name (for example
  * "Riego: No lo sé"), which keeps two identically worded options distinguishable. Grouping
  * (`Modifier.selectableGroup()`) stays the caller's responsibility, and the component never hides an
- * option. [isError] adds the error boundary; the caller pairs it with its own visible error text.
+ * option. [supportingText], when given, is a visible second line under the [label] (for example a
+ * land's zone); it is merged into the same option. [isError] adds the error boundary; the caller pairs it with its own visible error text.
  */
 @Composable
 internal fun ManijeroChoiceCard(
@@ -41,6 +42,7 @@ internal fun ManijeroChoiceCard(
     modifier: Modifier = Modifier,
     optionDescription: String? = null,
     isError: Boolean = false,
+    supportingText: String? = null,
 ) {
     Surface(
         modifier = modifier
@@ -70,11 +72,19 @@ internal fun ManijeroChoiceCard(
             verticalAlignment = Alignment.CenterVertically,
         ) {
             RadioButton(selected = selected, onClick = null)
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyLarge,
+            Column(
                 modifier = Modifier.padding(start = ManijeroSpacing.Small),
-            )
+                verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Micro),
+            ) {
+                Text(text = label, style = MaterialTheme.typography.bodyLarge)
+                if (supportingText != null) {
+                    Text(
+                        text = supportingText,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
         }
     }
 }
@@ -93,6 +103,7 @@ private fun ManijeroChoiceCardPreviewContent() {
             selected = false,
             onSelect = {},
             optionDescription = "Riego: Secano",
+            supportingText = "Zona: Sierra · Municipio: Baeza",
         )
         ManijeroChoiceCard(
             label = "Regadío",

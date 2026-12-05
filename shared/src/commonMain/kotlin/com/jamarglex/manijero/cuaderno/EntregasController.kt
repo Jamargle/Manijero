@@ -290,7 +290,7 @@ internal class EntregasController(
             today = listState.today,
             campaigns = snapshot.campaigns,
             selected = resolved,
-            rows = matching.sortedByDescending { it.date },
+            rows = matching.newestFirst { it.date },
             kgTotalGrams = matching.takeIf { it.isNotEmpty() }?.sumOf { it.weightGrams },
             litresTenthsOfKnown = matching
                 .mapNotNull { it.litresTenths }

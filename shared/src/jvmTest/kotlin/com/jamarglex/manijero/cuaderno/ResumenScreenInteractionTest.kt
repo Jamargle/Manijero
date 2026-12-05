@@ -10,6 +10,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.v2.runDesktopComposeUiTest
+import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.App
 import com.jamarglex.manijero.cuaderno.ui.ResumenScreen
@@ -20,6 +21,7 @@ import com.jamarglex.manijero.theme.ManijeroTheme
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertTrue
 
 /**
  * The read-only `Resumen` as a person reads it: the three lines in one spoken unit with the estimate
@@ -66,8 +68,7 @@ class ResumenScreenInteractionTest {
             onNodeWithText("Es una estimación: el dinero que has ingresado menos el que has gastado.")
                 .assertExists()
             onNodeWithText(
-                "Los gastos generales, los que no son de un terreno, no entran aquí: cuentan solo en " +
-                    "el resumen de todos tus terrenos.",
+                "Si un gasto o un dinero recibido es de varios terrenos, aquí cuenta la parte de este terreno.",
             ).assertExists()
             onNodeWithText("Campaña").assertExists()
             onNodeWithText("Aquí ves lo que has gastado y lo que has ingresado en El Llano.")
@@ -196,9 +197,36 @@ class ResumenScreenInteractionTest {
             onAllNodesWithText("Sin datos").assertCountEquals(0)
             onAllNodesWithText("Para calcularla", substring = true).assertCountEquals(0)
             onAllNodes(hasText("Gastos:", substring = true)).assertCountEquals(0)
+            onNodeWithText("Gastos e ingresos").assertDoesNotExist()
+            onNodeWithText("Gastos por categoría").assertDoesNotExist()
+            onNodeWithText("Ingresos por categoría").assertDoesNotExist()
 
             onNodeWithText("Reintentar").performClick()
             assertEquals(listOf<ProfitabilityAction>(ProfitabilityAction.Retry), actions)
+        }
+
+    @Test
+    fun theThreeChartsComeAfterTheNudgeAndSumToTheFigures() =
+        runDesktopComposeUiTest(width = 900, height = 2600) {
+            setContent {
+                ManijeroTheme(darkTheme = false) {
+                    ResumenScreen(
+                        state = state(CuadernoTotals(gastosCents = 90_000L)).copy(
+                            categories = CategoryTotals(
+                                gastos = listOf(CategoryTotal("abonos", "Abonos", 90_000L)),
+                            ),
+                        ),
+                        onAction = {},
+                    )
+                }
+            }
+
+            val nudge = onNodeWithText("Todavía no has apuntado dinero recibido", substring = true).fetchSemanticsNode().positionInRoot.y
+            val charts = onNodeWithText("Gastos e ingresos").fetchSemanticsNode().positionInRoot.y
+            assertTrue(nudge < charts)
+            onNode(hasText("Abonos") and hasText("900,00 €")).assertExists()
+            onNodeWithText("Ingresos por categoría").assertExists()
+            onAllNodesWithText("Sin datos").assertCountEquals(1)
         }
 
     @Test
@@ -229,10 +257,11 @@ class ResumenScreenInteractionTest {
                 onNodeWithContentDescription("Resumen de El Llano").performScrollTo().performClick()
                 onNodeWithText("Aquí ves lo que has gastado y lo que has ingresado en El Llano.")
                     .assertExists()
+                // The earlier campaña has data, so each line also carries its `· antes …` amount.
                 onNode(
-                    hasText("Gastos: 900,00 €") and
-                        hasText("Ingresos: 1 450,00 €") and
-                        hasText("Rentabilidad estimada: 550,00 €"),
+                    hasText("Gastos: 900,00 €", substring = true) and
+                        hasText("Ingresos: 1 450,00 €", substring = true) and
+                        hasText("Rentabilidad estimada: 550,00 €", substring = true),
                 ).assertExists()
 
                 // Choosing the older campaña re-reads this land and keeps the choice in `App`.
@@ -307,7 +336,8 @@ class ResumenScreenInteractionTest {
 
                 onNodeWithContentDescription("Volver").performClick()
 
-                onNodeWithText("Cuaderno de campaña").assertExists()
+                onNodeWithText("Apunta la aceituna entregada, el dinero recibido y los gastos de cada terreno.")
+                    .assertExists()
                 onNodeWithContentDescription("Resumen de El Llano").assertExists()
             } finally {
                 directory.toFile().deleteRecursively()

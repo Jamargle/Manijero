@@ -3,18 +3,22 @@ package com.jamarglex.manijero.lands
 /**
  * The local land store: one versioned aggregate with an active section and a removed section.
  *
- * Current format (`land-store-v2`):
+ * Current format (`land-store-v3`):
  *
  * ```text
- * land-store-v2
+ * land-store-v3
  * active
  * id|name|zone|municipality|waterRegime|productionMethod|variety|varietyOther|areaHectares|treeCount|notes|createdAt|updatedAt
  * removed
  * id|name|zone|municipality|waterRegime|productionMethod|variety|varietyOther|areaHectares|treeCount|notes|createdAt|updatedAt|removedAt
+ * absences
+ * landId|removedAt|recoveredAt
  * ```
  *
- * Both section markers are always written, so an empty store is the three header lines and a reader
- * can tell a complete aggregate from a truncated one. A record line that cannot be decoded is skipped
+ * All three section markers are always written, so an empty store is the four header lines and a
+ * reader can tell a complete aggregate from a truncated one. `land-store-v2` (no `absences` section)
+ * is still read, with an empty history, and reported by [isLegacyAggregate] so a read writes it back
+ * as `v3`. A record line that cannot be decoded is skipped
  * whole, exactly as this format has always read it; a store with an unrecognised header, a missing
  * section marker, or a repeated removed marker is not a current store at all.
  *
@@ -23,10 +27,13 @@ package com.jamarglex.manijero.lands
  * store is never read as a current store, so after migration there is exactly one live decoder.
  */
 internal object LandStoreFormat {
-    private const val HEADER = "land-store-v2"
+    private const val HEADER = "land-store-v3"
+    private const val HEADER_V2 = "land-store-v2"
     private const val LEGACY_HEADER = "land-store-v1"
     private const val ACTIVE_SECTION = "active"
     private const val REMOVED_SECTION = "removed"
+    private const val ABSENCES_SECTION = "absences"
+    private const val ABSENCE_FIELD_COUNT = 3
     private const val SEPARATOR = "|"
     private const val FIELD_COUNT = 13
     private const val REMOVED_FIELD_COUNT = FIELD_COUNT + 1
@@ -47,7 +54,24 @@ internal object LandStoreFormat {
                 encodeLine(landFields(removed.land) + removed.removedAtEpochMillis.toString()),
             )
         }
+        append('\n')
+        append(ABSENCES_SECTION)
+        snapshot.absences.forEach { absence ->
+            append('\n')
+            append(
+                encodeLine(
+                    listOf(
+                        absence.landId,
+                        absence.removedAtEpochMillis.toString(),
+                        absence.recoveredAtEpochMillis.toString(),
+                    ),
+                ),
+            )
+        }
     }
+
+    /** `true` when [value] is a `land-store-v2` aggregate, which a read must write back as `v3`. */
+    fun isLegacyAggregate(value: String?): Boolean = value?.lineSequence()?.firstOrNull() == HEADER_V2
 
     /**
      * Reads one complete current store, or `null` when [value] is not one.
@@ -63,20 +87,27 @@ internal object LandStoreFormat {
     fun decode(value: String?, requireEveryRecord: Boolean = false): LandSnapshot? {
         if (value.isNullOrEmpty()) return null
         val lines = value.lineSequence().toList()
-        if (lines.firstOrNull() != HEADER) return null
+        val current = lines.firstOrNull() == HEADER
+        if (!current && lines.firstOrNull() != HEADER_V2) return null
         val body = lines.drop(1)
         if (body.firstOrNull() != ACTIVE_SECTION) return null
         val removedStart = body.indexOf(REMOVED_SECTION)
         if (removedStart < 0) return null
+        val absencesStart = if (current) body.indexOf(ABSENCES_SECTION) else body.size
+        if (absencesStart < removedStart) return null
         if (body.drop(removedStart + 1).contains(REMOVED_SECTION)) return null
+        if (current && body.drop(absencesStart + 1).contains(ABSENCES_SECTION)) return null
+        if (current && body.drop(removedStart + 1).take(absencesStart - removedStart - 1).contains(ABSENCES_SECTION)) return null
         val active = body.subList(1, removedStart).map(::decodeLand)
-        val removed = body.subList(removedStart + 1, body.size).map(::decodeRemoved)
-        if (requireEveryRecord && (active.any { it == null } || removed.any { it == null })) {
+        val removed = body.subList(removedStart + 1, absencesStart).map(::decodeRemoved)
+        val absences = if (current) body.drop(absencesStart + 1).map(::decodeAbsence) else emptyList()
+        if (requireEveryRecord && (active.any { it == null } || removed.any { it == null } || absences.any { it == null })) {
             return null
         }
         return LandSnapshot(
             active = active.filterNotNull(),
             removed = removed.filterNotNull(),
+            absences = absences.filterNotNull(),
         )
     }
 
@@ -105,6 +136,12 @@ internal object LandStoreFormat {
         require(fields.size == REMOVED_FIELD_COUNT)
         val land = decodeFields(fields.take(FIELD_COUNT)) ?: return null
         RemovedLand(land = land, removedAtEpochMillis = fields[FIELD_COUNT].toLong())
+    }.getOrNull()
+
+    private fun decodeAbsence(line: String): LandAbsence? = runCatching {
+        val fields = line.split(SEPARATOR).map(::unescapeToken)
+        require(fields.size == ABSENCE_FIELD_COUNT)
+        LandAbsence(fields[0], fields[1].toLong(), fields[2].toLong())
     }.getOrNull()
 
     private fun landFields(land: Land): List<String> = listOf(

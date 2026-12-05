@@ -6,6 +6,7 @@ import androidx.compose.runtime.setValue
 import com.jamarglex.manijero.chat.AnswerService
 import com.jamarglex.manijero.chat.AnswerServiceUnavailableException
 import com.jamarglex.manijero.chat.RequestFailure
+import com.jamarglex.manijero.chat.askedScopeFor
 import com.jamarglex.manijero.lands.Land
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -45,8 +46,11 @@ class ChatConversation(
         // A failing local read degrades to the accepted `general` request instead of turning a
         // question into a failure; the throwable is never logged or surfaced.
         val lands = runCatching { landsProvider() }.getOrElse { emptyList() }
+        val request = effect.request(lands)
+        // The scope line names what was actually sent, so it is computed here from the request.
+        val askedScope = askedScopeFor(request, lands)
         try {
-            onAction(ChatHomeAction.ResponseReceived(answerService.ask(effect.request(lands))))
+            onAction(ChatHomeAction.ResponseReceived(answerService.ask(request), askedScope))
         } catch (cancellation: CancellationException) {
             throw cancellation
         } catch (_: AnswerServiceUnavailableException) {

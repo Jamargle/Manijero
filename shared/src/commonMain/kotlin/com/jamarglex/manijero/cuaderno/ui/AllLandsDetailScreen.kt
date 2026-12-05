@@ -19,6 +19,9 @@ import com.jamarglex.manijero.cuaderno.AllLandsState
 import com.jamarglex.manijero.cuaderno.BreakdownRow
 import com.jamarglex.manijero.cuaderno.BreakdownRowKind
 import com.jamarglex.manijero.cuaderno.CampaignChoice
+import com.jamarglex.manijero.cuaderno.CampaignComparison
+import com.jamarglex.manijero.cuaderno.CategoryTotal
+import com.jamarglex.manijero.cuaderno.CategoryTotals
 import com.jamarglex.manijero.cuaderno.Campaña
 import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.CuadernoTotals
@@ -27,6 +30,14 @@ import com.jamarglex.manijero.cuaderno.GastosAction
 import com.jamarglex.manijero.cuaderno.GastosApiState
 import com.jamarglex.manijero.cuaderno.GastosListState
 import com.jamarglex.manijero.cuaderno.GastosNotice
+import com.jamarglex.manijero.cuaderno.IngresoRowState
+import com.jamarglex.manijero.cuaderno.IngresosAction
+import com.jamarglex.manijero.cuaderno.IngresosApiState
+import com.jamarglex.manijero.cuaderno.IngresosListState
+import com.jamarglex.manijero.cuaderno.Gasto
+import com.jamarglex.manijero.cuaderno.Ingreso
+import com.jamarglex.manijero.cuaderno.LandShare
+import com.jamarglex.manijero.cuaderno.SplitMode
 import com.jamarglex.manijero.cuaderno.formatCents
 import com.jamarglex.manijero.design.ManijeroCallout
 import com.jamarglex.manijero.design.ManijeroCalloutTone
@@ -41,16 +52,20 @@ import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.all_lands_breakdown_note
 import manijero.shared.generated.resources.all_lands_breakdown_title
 import manijero.shared.generated.resources.all_lands_empty
-import manijero.shared.generated.resources.all_lands_general_add
-import manijero.shared.generated.resources.all_lands_general_empty
-import manijero.shared.generated.resources.all_lands_general_row
-import manijero.shared.generated.resources.all_lands_general_title
-import manijero.shared.generated.resources.all_lands_general_total
+import manijero.shared.generated.resources.all_lands_add_gasto
+import manijero.shared.generated.resources.all_lands_add_ingreso
+import manijero.shared.generated.resources.all_lands_shared_gastos_empty
+import manijero.shared.generated.resources.all_lands_shared_gastos_title
+import manijero.shared.generated.resources.all_lands_unassigned_gastos_title
+import manijero.shared.generated.resources.all_lands_unassigned_gastos_total
+import manijero.shared.generated.resources.all_lands_shared_gastos_total
+import manijero.shared.generated.resources.all_lands_shared_ingresos_empty
+import manijero.shared.generated.resources.all_lands_shared_ingresos_title
+import manijero.shared.generated.resources.all_lands_shared_ingresos_total
 import manijero.shared.generated.resources.all_lands_land_empty
+import manijero.shared.generated.resources.all_lands_general_row
 import manijero.shared.generated.resources.all_lands_land_removed
 import manijero.shared.generated.resources.all_lands_open
-import manijero.shared.generated.resources.all_lands_scope
-import manijero.shared.generated.resources.all_lands_title
 import manijero.shared.generated.resources.all_lands_unknown_land
 import manijero.shared.generated.resources.campaigns_read_failed
 import manijero.shared.generated.resources.campaigns_retry
@@ -63,9 +78,9 @@ import manijero.shared.generated.resources.cuaderno_rentabilidad_note
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The read-only all-lands card on `Mis terrenos`: the `Cuaderno de todos tus terrenos` heading, the
- * shared campaña selector, the three figures of every land together, the empty-campaña sentence when
- * there is one, and `Ver el desglose por terreno` as its own 48 dp button.
+ * The body of the all-lands section on the Cuaderno tab: the three figures of every land together,
+ * the empty-campaña sentence when there is one, and `Ver el desglose por terreno` as its own 48 dp
+ * button. The section header, the campaña selector and its scope line are the screen's.
  *
  * The card is never clickable: only the button navigates. An absent side reads `Sin datos`, never
  * `0 €`, and the empty sentence names the campaña only when the store holds one, so a store with no
@@ -75,46 +90,47 @@ import org.jetbrains.compose.resources.stringResource
 internal fun AllLandsCard(
     state: AllLandsCardState,
     onOpen: () -> Unit,
-    onSelectCampaign: (CampaignChoice) -> Unit,
     modifier: Modifier = Modifier,
+    onAddGasto: (() -> Unit)? = null,
+    onAddIngreso: (() -> Unit)? = null,
 ) {
-    Column(
-        modifier = modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-    ) {
-        val campaignLabel = state.campaignLabel
-        ManijeroSectionHeader(
-            title = stringResource(Res.string.all_lands_title),
-            heading = true,
-        )
-        CampaignSelector(
-            campaigns = state.campaigns,
-            today = state.today,
-            selected = state.selected,
-            onSelect = onSelectCampaign,
-        )
-        ManijeroCard(tone = ManijeroCardTone.Tonal) {
-            state.campaignLabel?.let { label ->
-                Text(
-                    text = stringResource(Res.string.all_lands_scope, label),
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            CuadernoTotalsFigures(state.totals)
-            if (state.isEmpty && campaignLabel != null) {
-                ManijeroCallout(
-                    text = stringResource(Res.string.all_lands_empty, campaignLabel),
-                    tone = ManijeroCalloutTone.Info,
-                )
-            }
+    val campaignLabel = state.campaignLabel
+    ManijeroCard(tone = ManijeroCardTone.Tonal, modifier = modifier.fillMaxWidth()) {
+        CuadernoTotalsFigures(state.totals)
+        if (state.isEmpty && campaignLabel != null) {
+            ManijeroCallout(
+                text = stringResource(Res.string.all_lands_empty, campaignLabel),
+                tone = ManijeroCalloutTone.Info,
+            )
+        }
+        TextButton(
+            onClick = onOpen,
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = ManijeroLayout.MinTouchTarget),
+        ) {
+            Text(stringResource(Res.string.all_lands_open))
+        }
+        // `Añadir gasto` and `Añadir dinero recibido` sit with the breakdown button; the caller
+        // passes them only when an active land exists and the store could be read.
+        if (onAddGasto != null) {
             TextButton(
-                onClick = onOpen,
+                onClick = onAddGasto,
                 modifier = Modifier
                     .fillMaxWidth()
                     .heightIn(min = ManijeroLayout.MinTouchTarget),
             ) {
-                Text(stringResource(Res.string.all_lands_open))
+                Text(stringResource(Res.string.all_lands_add_gasto))
+            }
+        }
+        if (onAddIngreso != null) {
+            TextButton(
+                onClick = onAddIngreso,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = ManijeroLayout.MinTouchTarget),
+            ) {
+                Text(stringResource(Res.string.all_lands_add_ingreso))
             }
         }
     }
@@ -122,10 +138,11 @@ internal fun AllLandsCard(
 
 /**
  * The all-lands detail of the viewed campaña: the shared selector, the three figures of every land
- * together, `Por terreno` with one card per row of [AllLandsState.breakdown], and the general gastos
- * section with its rows, total and one primary action.
+ * together, `Por terreno` with one card per row of [AllLandsState.breakdown], and the shared gastos
+ * and shared dinero recibido sections (records of two or more lands) with their rows, totals and
+ * honest empty lines. The add actions live in the top bar, not here.
  *
- * The breakdown rows plus the general row always equal the all-lands figures, because every figure
+ * The breakdown rows always equal the all-lands figures, because every figure
  * comes from the pure helpers over the one snapshot that was read. A land with no apunte of the
  * campaña reads `Sin apuntes en esta campaña.` instead of three figures, a removed land's row carries
  * `Terreno quitado`, and a record naming a land the app no longer lists is one `Otros terrenos` row.
@@ -136,9 +153,11 @@ internal fun AllLandsCard(
 @Composable
 internal fun AllLandsDetailScreen(
     state: AllLandsState,
-    general: GastosListState,
+    sharedGastos: GastosListState,
+    sharedIngresos: IngresosListState,
     onAction: (AllLandsAction) -> Unit,
-    onGeneralAction: (GastosAction) -> Unit,
+    onGastosAction: (GastosAction) -> Unit,
+    onIngresosAction: (IngresosAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     ManijeroScreen(modifier = modifier) {
@@ -160,11 +179,26 @@ internal fun AllLandsDetailScreen(
             selected = state.selected,
             onSelect = { choice -> onAction(AllLandsAction.SelectCampaign(choice)) },
         )
-        ManijeroCard(tone = ManijeroCardTone.Tonal) {
-            CuadernoTotalsFigures(state.totals)
+        state.comparison?.let { comparison ->
+            ComparisonSelector(
+                comparison = comparison,
+                onSelect = { mode -> onAction(AllLandsAction.SelectComparison(mode)) },
+            )
         }
+        ManijeroCard(tone = ManijeroCardTone.Tonal) {
+            CuadernoTotalsFigures(state.totals, state.comparison)
+        }
+        CuadernoCharts(
+            totals = state.totals,
+            categories = state.categories,
+            resetKey = (state.selected as? CampaignChoice.Stored)?.campaign?.id,
+            comparison = state.comparison,
+            currentLabel = state.campaignLabel,
+        )
         AllLandsBreakdown(state)
-        AllLandsGeneralSection(state, general, onGeneralAction)
+        SharedGastosSection(sharedGastos, onGastosAction)
+        UnassignedGastosSection(sharedGastos, onGastosAction)
+        SharedIngresosSection(sharedIngresos, onIngresosAction)
     }
 }
 
@@ -174,7 +208,7 @@ internal fun AllLandsDetailScreen(
  * with them.
  */
 @Composable
-private fun CuadernoTotalsFigures(totals: CuadernoTotals) {
+private fun CuadernoTotalsFigures(totals: CuadernoTotals, comparison: CampaignComparison? = null) {
     val noData = stringResource(Res.string.cuaderno_no_data)
     val gastos = totals.gastosCents?.let(::formatCents) ?: noData
     val ingresos = totals.ingresosCents?.let(::formatCents) ?: noData
@@ -186,17 +220,29 @@ private fun CuadernoTotalsFigures(totals: CuadernoTotals) {
         verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Micro),
     ) {
         Text(
-            text = stringResource(Res.string.cuaderno_line_gastos, gastos),
+            text = comparedFigureLine(
+                stringResource(Res.string.cuaderno_line_gastos, gastos),
+                comparison?.totals?.gastosCents,
+                comparison,
+            ),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stringResource(Res.string.cuaderno_line_ingresos, ingresos),
+            text = comparedFigureLine(
+                stringResource(Res.string.cuaderno_line_ingresos, ingresos),
+                comparison?.totals?.ingresosCents,
+                comparison,
+            ),
             style = MaterialTheme.typography.titleMedium,
             color = MaterialTheme.colorScheme.onSurface,
         )
         Text(
-            text = stringResource(Res.string.cuaderno_line_rentabilidad, rentabilidad),
+            text = comparedFigureLine(
+                stringResource(Res.string.cuaderno_line_rentabilidad, rentabilidad),
+                comparison?.totals?.rentabilidadCents,
+                comparison,
+            ),
             style = MaterialTheme.typography.titleLarge,
             color = MaterialTheme.colorScheme.onSurface,
         )
@@ -212,6 +258,7 @@ private fun CuadernoTotalsFigures(totals: CuadernoTotals) {
         style = MaterialTheme.typography.bodyMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )
+    EstimateDifferenceLine(totals, comparison)
 }
 
 /** `Por terreno` plus one card per breakdown row, in the exact order the helper derived. */
@@ -225,7 +272,7 @@ private fun AllLandsBreakdown(state: AllLandsState) {
     state.breakdown.forEach { row -> BreakdownRowCard(row) }
 }
 
-/** One breakdown row: a land's own figures, the unknown lands, or the general share. */
+/** One breakdown row: a land's own figures (its shares) or the unknown lands. */
 @Composable
 private fun BreakdownRowCard(row: BreakdownRow) {
     val noData = stringResource(Res.string.cuaderno_no_data)
@@ -292,78 +339,138 @@ private fun BreakdownRowCard(row: BreakdownRow) {
 
 @Composable
 private fun rowTitle(row: BreakdownRow): String = when (row.kind) {
-    BreakdownRowKind.GENERAL -> stringResource(Res.string.all_lands_general_row)
     BreakdownRowKind.UNKNOWN -> stringResource(Res.string.all_lands_unknown_land)
+    BreakdownRowKind.GENERAL -> stringResource(Res.string.all_lands_general_row)
     BreakdownRowKind.LAND,
     BreakdownRowKind.REMOVED,
     -> row.landName ?: stringResource(Res.string.all_lands_unknown_land)
 }
 
 /**
- * The general gastos section: one row per general record with its own `Cambiar`/`Quitar`, the
- * campaign total, the honest empty line, and `Añadir un gasto general` as the one primary action.
+ * The shared gastos section: one row per gasto of two or more lands with its own `Cambiar`/`Quitar`,
+ * the total of those gastos and the honest empty line.
  *
- * The general list is a separate read from the all-lands picture, so it can fail on its own. When it
- * does, the section shows the same failure and retry as every other cuaderno read and claims
- * neither an empty campaña nor a total it did not read.
+ * The list is a separate read from the all-lands picture, so it can fail on its own. When it does,
+ * the section shows the same failure and retry as every other cuaderno read and claims neither an
+ * empty campaña nor a total it did not read.
  */
 @Composable
-private fun AllLandsGeneralSection(
-    state: AllLandsState,
-    general: GastosListState,
-    onGeneralAction: (GastosAction) -> Unit,
-) {
+private fun SharedGastosSection(shared: GastosListState, onAction: (GastosAction) -> Unit) {
     ManijeroSectionHeader(
-        title = stringResource(Res.string.all_lands_general_title),
+        title = stringResource(Res.string.all_lands_shared_gastos_title),
         heading = true,
     )
-    if (general.apiState == GastosApiState.UNREADABLE) {
-        ManijeroCallout(
-            text = stringResource(Res.string.campaigns_read_failed),
-            tone = ManijeroCalloutTone.Danger,
-            action = {
-                TextButton(onClick = { onGeneralAction(GastosAction.Retry) }) {
-                    Text(stringResource(Res.string.campaigns_retry))
-                }
-            },
-        )
-    } else {
-        general.notice?.let { notice -> GastosNoticeCallout(notice) }
-        if (general.rows.isEmpty()) {
-            ManijeroCallout(
-                text = stringResource(Res.string.all_lands_general_empty, general.campaignLabel),
-                tone = ManijeroCalloutTone.Info,
-            )
-        } else {
-            general.rows.forEach { row ->
-                GastoRow(
-                    row = row,
-                    deleteOpen = general.deleteId == row.gasto.id,
-                    deleteFailed = general.deleteFailed,
-                    onEdit = { onGeneralAction(GastosAction.StartEdit(row.gasto.id)) },
-                    onRemove = { onGeneralAction(GastosAction.AskDelete(row.gasto.id)) },
-                    onCancelDelete = { onGeneralAction(GastosAction.CancelDelete) },
-                    onConfirmDelete = { onGeneralAction(GastosAction.ConfirmDelete) },
-                )
-            }
-            Text(
-                text = stringResource(
-                    Res.string.all_lands_general_total,
-                    state.generalCents?.let(::formatCents) ?: stringResource(Res.string.cuaderno_no_data),
-                ),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
-        }
-        Button(
-            onClick = { onGeneralAction(GastosAction.StartAdd) },
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(min = ManijeroLayout.MinTouchTarget),
-        ) {
-            Text(stringResource(Res.string.all_lands_general_add))
-        }
+    if (shared.apiState == GastosApiState.UNREADABLE) {
+        SharedReadFailure { onAction(GastosAction.Retry) }
+        return
     }
+    shared.notice?.let { notice -> GastosNoticeCallout(notice) }
+    val rows = shared.rows.filterNot { it.gasto.isUnassigned }
+    if (rows.isEmpty()) {
+        ManijeroCallout(
+            text = stringResource(Res.string.all_lands_shared_gastos_empty, shared.campaignLabel),
+            tone = ManijeroCalloutTone.Info,
+        )
+        return
+    }
+    rows.forEach { row ->
+        GastoRow(
+            row = row,
+            deleteOpen = shared.deleteId == row.gasto.id,
+            deleteFailed = shared.deleteFailed,
+            onEdit = { onAction(GastosAction.StartEdit(row.gasto.id)) },
+            onRemove = { onAction(GastosAction.AskDelete(row.gasto.id)) },
+            onCancelDelete = { onAction(GastosAction.CancelDelete) },
+            onConfirmDelete = { onAction(GastosAction.ConfirmDelete) },
+        )
+    }
+    SharedTotal(stringResource(Res.string.all_lands_shared_gastos_total, totalText(rows.sumOf { it.amountCents })))
+}
+
+/**
+ * Old general gastos that no land holds yet, in their own section shown only while such gastos exist
+ * in the viewed campaña. Each has `Cambiar`/`Quitar`; editing one needs a ticked land once a land exists.
+ */
+@Composable
+private fun UnassignedGastosSection(shared: GastosListState, onAction: (GastosAction) -> Unit) {
+    if (shared.apiState == GastosApiState.UNREADABLE) return
+    val rows = shared.rows.filter { it.gasto.isUnassigned }
+    if (rows.isEmpty()) return
+    ManijeroSectionHeader(
+        title = stringResource(Res.string.all_lands_unassigned_gastos_title),
+        heading = true,
+    )
+    rows.forEach { row ->
+        GastoRow(
+            row = row,
+            deleteOpen = shared.deleteId == row.gasto.id,
+            deleteFailed = shared.deleteFailed,
+            onEdit = { onAction(GastosAction.StartEdit(row.gasto.id)) },
+            onRemove = { onAction(GastosAction.AskDelete(row.gasto.id)) },
+            onCancelDelete = { onAction(GastosAction.CancelDelete) },
+            onConfirmDelete = { onAction(GastosAction.ConfirmDelete) },
+        )
+    }
+    SharedTotal(stringResource(Res.string.all_lands_unassigned_gastos_total, totalText(rows.sumOf { it.amountCents })))
+}
+
+/** The shared dinero recibido section, on the same terms as [SharedGastosSection]. */
+@Composable
+private fun SharedIngresosSection(shared: IngresosListState, onAction: (IngresosAction) -> Unit) {
+    ManijeroSectionHeader(
+        title = stringResource(Res.string.all_lands_shared_ingresos_title),
+        heading = true,
+    )
+    if (shared.apiState == IngresosApiState.UNREADABLE) {
+        SharedReadFailure { onAction(IngresosAction.Retry) }
+        return
+    }
+    shared.notice?.let { notice -> IngresosNoticeCallout(notice) }
+    if (shared.rows.isEmpty()) {
+        ManijeroCallout(
+            text = stringResource(Res.string.all_lands_shared_ingresos_empty, shared.campaignLabel),
+            tone = ManijeroCalloutTone.Info,
+        )
+        return
+    }
+    shared.rows.forEach { row ->
+        IngresoRow(
+            row = row,
+            deleteOpen = shared.deleteId == row.ingreso.id,
+            deleteFailed = shared.deleteFailed,
+            onEdit = { onAction(IngresosAction.StartEdit(row.ingreso.id)) },
+            onRemove = { onAction(IngresosAction.AskDelete(row.ingreso.id)) },
+            onCancelDelete = { onAction(IngresosAction.CancelDelete) },
+            onConfirmDelete = { onAction(IngresosAction.ConfirmDelete) },
+        )
+    }
+    SharedTotal(stringResource(Res.string.all_lands_shared_ingresos_total, totalText(shared.ingresosCents)))
+}
+
+@Composable
+private fun totalText(cents: Long?): String =
+    cents?.let(::formatCents) ?: stringResource(Res.string.cuaderno_no_data)
+
+@Composable
+private fun SharedTotal(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.titleMedium,
+        color = MaterialTheme.colorScheme.onSurface,
+    )
+}
+
+@Composable
+private fun SharedReadFailure(onRetry: () -> Unit) {
+    ManijeroCallout(
+        text = stringResource(Res.string.campaigns_read_failed),
+        tone = ManijeroCalloutTone.Danger,
+        action = {
+            TextButton(onClick = onRetry) {
+                Text(stringResource(Res.string.campaigns_retry))
+            }
+        },
+    )
 }
 
 // --- Previews -----------------------------------------------------------------------------------
@@ -388,13 +495,14 @@ private fun previewCard(
     totals = totals,
 )
 
-private fun previewGeneral(
+private fun previewSharedGastos(
     rows: List<GastoRowState> = listOf(
         GastoRowState(
-            gasto = com.jamarglex.manijero.cuaderno.Gasto(
-                id = "g-general",
+            gasto = Gasto(
+                id = "g-shared",
                 campaignId = "c-running",
-                landId = null,
+                shares = listOf(LandShare("land-1", 45_000L), LandShare("land-2", 45_000L)),
+                split = SplitMode.EQUAL,
                 date = CuadernoDate(2026, 5, 4),
                 categoryId = "seguros",
                 description = "Seguro del tractor",
@@ -403,18 +511,45 @@ private fun previewGeneral(
                 jornales = null,
             ),
             categoryLabel = "Seguros",
+            amountCents = 90_000L,
         ),
     ),
     apiState: GastosApiState = GastosApiState.READY,
 ): GastosListState = GastosListState(
     today = previewToday,
-    general = true,
+    shared = true,
     campaigns = listOf(previewCampaign()),
     selected = CampaignChoice.Stored(previewCampaign()),
     rows = rows,
-    totalCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.gasto.totalCents },
+    totalCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.amountCents },
     apiState = apiState,
     notice = null,
+)
+
+private fun previewSharedIngresos(
+    rows: List<IngresoRowState> = listOf(
+        IngresoRowState(
+            Ingreso(
+                id = "i-shared",
+                campaignId = "c-running",
+                shares = listOf(LandShare("land-1", 100_000L), LandShare("land-2", 50_000L)),
+                split = SplitMode.TREES,
+                date = CuadernoDate(2026, 12, 3),
+                categoryId = "subvenciones_ayudas",
+                amountCents = 150_000L,
+            ).let { it.copy(shares = it.shares.map { share -> share.copy(trees = if (share.landId == "land-1") 80 else 40) }) },
+            150_000L,
+        ),
+    ),
+    apiState: IngresosApiState = IngresosApiState.READY,
+): IngresosListState = IngresosListState(
+    today = previewToday,
+    shared = true,
+    campaigns = listOf(previewCampaign()),
+    selected = CampaignChoice.Stored(previewCampaign()),
+    rows = rows,
+    ingresosCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.amountCents },
+    apiState = apiState,
 )
 
 private fun previewDetail(
@@ -432,28 +567,27 @@ private fun previewDetail(
             landName = "La Loma",
             totals = CuadernoTotals(gastosCents = 45_000L, ingresosCents = 145_000L),
         ),
-        BreakdownRow(
-            kind = BreakdownRowKind.GENERAL,
-            landId = null,
-            landName = null,
-            totals = CuadernoTotals(gastosCents = 90_000L),
-        ),
     ),
-    generalCents: Long? = 90_000L,
 ): AllLandsState = AllLandsState(
     today = previewToday,
     campaigns = listOf(previewCampaign()),
     selected = CampaignChoice.Stored(previewCampaign()),
     totals = totals,
     breakdown = breakdown,
-    generalCents = generalCents,
+    categories = CategoryTotals(
+        gastos = totals.gastosCents?.let { listOf(CategoryTotal("recoleccion", "Recolección", it)) }
+            .orEmpty(),
+        ingresos = totals.ingresosCents
+            ?.let { listOf(CategoryTotal("venta_aceite", "Venta de aceite", it)) }
+            .orEmpty(),
+    ),
 )
 
 @Preview(name = "Todos los terrenos — tarjeta clara")
 @Composable
 private fun AllLandsCardLightPreview() {
     ManijeroTheme(darkTheme = false) {
-        AllLandsCard(state = previewCard(), onOpen = {}, onSelectCampaign = {})
+        AllLandsCard(state = previewCard(), onOpen = {})
     }
 }
 
@@ -461,7 +595,7 @@ private fun AllLandsCardLightPreview() {
 @Composable
 private fun AllLandsCardEmptyPreview() {
     ManijeroTheme(darkTheme = false) {
-        AllLandsCard(state = previewCard(totals = CuadernoTotals()), onOpen = {}, onSelectCampaign = {})
+        AllLandsCard(state = previewCard(totals = CuadernoTotals()), onOpen = {})
     }
 }
 
@@ -472,7 +606,6 @@ private fun AllLandsCardNoCampaignPreview() {
         AllLandsCard(
             state = previewCard(totals = CuadernoTotals(), campaigns = emptyList(), selected = null),
             onOpen = {},
-            onSelectCampaign = {},
         )
     }
 }
@@ -481,7 +614,7 @@ private fun AllLandsCardNoCampaignPreview() {
 @Composable
 private fun AllLandsCardLargeTextPreview() {
     ManijeroTheme(darkTheme = false) {
-        AllLandsCard(state = previewCard(), onOpen = {}, onSelectCampaign = {})
+        AllLandsCard(state = previewCard(), onOpen = {})
     }
 }
 
@@ -491,9 +624,11 @@ private fun AllLandsDetailLightPreview() {
     ManijeroTheme(darkTheme = false) {
         AllLandsDetailScreen(
             state = previewDetail(),
-            general = previewGeneral(),
+            sharedGastos = previewSharedGastos(),
+            sharedIngresos = previewSharedIngresos(),
             onAction = {},
-            onGeneralAction = {},
+            onGastosAction = {},
+            onIngresosAction = {},
         )
     }
 }
@@ -513,34 +648,12 @@ private fun AllLandsDetailEmptyPreview() {
                         totals = CuadernoTotals(),
                     ),
                 ),
-                generalCents = null,
             ),
-            general = previewGeneral(rows = emptyList()),
+            sharedGastos = previewSharedGastos(rows = emptyList()),
+            sharedIngresos = previewSharedIngresos(rows = emptyList()),
             onAction = {},
-            onGeneralAction = {},
-        )
-    }
-}
-
-@Preview(name = "Todos los terrenos — solo gastos generales", widthDp = 400)
-@Composable
-private fun AllLandsDetailGeneralOnlyPreview() {
-    ManijeroTheme(darkTheme = false) {
-        AllLandsDetailScreen(
-            state = previewDetail(
-                totals = CuadernoTotals(gastosCents = 90_000L),
-                breakdown = listOf(
-                    BreakdownRow(
-                        kind = BreakdownRowKind.GENERAL,
-                        landId = null,
-                        landName = null,
-                        totals = CuadernoTotals(gastosCents = 90_000L),
-                    ),
-                ),
-            ),
-            general = previewGeneral(),
-            onAction = {},
-            onGeneralAction = {},
+            onGastosAction = {},
+            onIngresosAction = {},
         )
     }
 }
@@ -554,22 +667,26 @@ private fun AllLandsDetailUnreadablePreview() {
                 today = previewToday,
                 apiState = AllLandsApiState.UNREADABLE,
             ),
-            general = previewGeneral(rows = emptyList()),
+            sharedGastos = previewSharedGastos(rows = emptyList()),
+            sharedIngresos = previewSharedIngresos(rows = emptyList()),
             onAction = {},
-            onGeneralAction = {},
+            onGastosAction = {},
+            onIngresosAction = {},
         )
     }
 }
 
-@Preview(name = "Todos los terrenos — gastos generales ilegibles", widthDp = 400)
+@Preview(name = "Todos los terrenos — gastos de varios terrenos ilegibles", widthDp = 400)
 @Composable
-private fun AllLandsDetailGeneralUnreadablePreview() {
+private fun AllLandsDetailSharedUnreadablePreview() {
     ManijeroTheme(darkTheme = false) {
         AllLandsDetailScreen(
             state = previewDetail(),
-            general = previewGeneral(rows = emptyList(), apiState = GastosApiState.UNREADABLE),
+            sharedGastos = previewSharedGastos(rows = emptyList(), apiState = GastosApiState.UNREADABLE),
+            sharedIngresos = previewSharedIngresos(rows = emptyList(), apiState = IngresosApiState.UNREADABLE),
             onAction = {},
-            onGeneralAction = {},
+            onGastosAction = {},
+            onIngresosAction = {},
         )
     }
 }
@@ -580,9 +697,11 @@ private fun AllLandsDetailLargeTextPreview() {
     ManijeroTheme(darkTheme = false) {
         AllLandsDetailScreen(
             state = previewDetail(),
-            general = previewGeneral(rows = emptyList()),
+            sharedGastos = previewSharedGastos(rows = emptyList()),
+            sharedIngresos = previewSharedIngresos(rows = emptyList()),
             onAction = {},
-            onGeneralAction = {},
+            onGastosAction = {},
+            onIngresosAction = {},
         )
     }
 }
@@ -593,9 +712,11 @@ private fun AllLandsDetailDarkPreview() {
     ManijeroTheme(darkTheme = true) {
         AllLandsDetailScreen(
             state = previewDetail(),
-            general = previewGeneral(),
+            sharedGastos = previewSharedGastos(),
+            sharedIngresos = previewSharedIngresos(),
             onAction = {},
-            onGeneralAction = {},
+            onGastosAction = {},
+            onIngresosAction = {},
         )
     }
 }

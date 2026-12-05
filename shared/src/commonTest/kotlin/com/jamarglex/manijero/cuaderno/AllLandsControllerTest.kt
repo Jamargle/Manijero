@@ -39,7 +39,7 @@ class AllLandsControllerTest {
         val previous = repository.campaignId("2025/2026")
         repository.createGasto(gastoDraft(current, landId = llano.id, amount = "900,00"))
         repository.createGasto(gastoDraft(current, landId = loma.id, amount = "700,00"))
-        repository.createGasto(gastoDraft(current, landId = null, amount = "100,00"))
+        repository.createGasto(sharedGastoDraft(current, amount = "100,00"))
         repository.createGasto(gastoDraft(current, landId = olivar.id, amount = "1600,00"))
         repository.createIngreso(ingresoDraft(current, landId = llano.id, amount = "1450,00"))
         repository.createIngreso(ingresoDraft(current, landId = "land-gone", amount = "1300,00"))
@@ -61,7 +61,6 @@ class AllLandsControllerTest {
         assertEquals("2026/2027", state.campaignLabel)
         assertEquals(AllLandsApiState.READY, state.apiState)
         assertEquals(CuadernoTotals(gastosCents = 330_000, ingresosCents = 275_000), state.totals)
-        assertEquals(10_000L, state.generalCents)
         assertEquals(
             listOf(
                 Triple(BreakdownRowKind.LAND, "land-1", "El Llano"),
@@ -69,7 +68,6 @@ class AllLandsControllerTest {
                 Triple(BreakdownRowKind.LAND, "land-3", "El Cerro"),
                 Triple(BreakdownRowKind.REMOVED, "land-removed", "El Olivar"),
                 Triple(BreakdownRowKind.UNKNOWN, "land-gone", null),
-                Triple(BreakdownRowKind.GENERAL, null, null),
             ),
             state.breakdown.map { Triple(it.kind, it.landId, it.landName) },
         )
@@ -97,7 +95,6 @@ class AllLandsControllerTest {
         assertEquals(CuadernoTotals(gastosCents = 9_000), controller.state.totals)
         assertNull(controller.state.totals.ingresosCents)
         assertNull(controller.state.totals.rentabilidadCents)
-        assertNull(controller.state.generalCents)
         assertEquals(1, controller.state.breakdown.size)
         assertEquals(BreakdownRowKind.LAND, controller.state.breakdown.single().kind)
     }
@@ -127,7 +124,6 @@ class AllLandsControllerTest {
         assertNull(card.campaignLabel)
         assertTrue(card.isEmpty)
         assertTrue(controller.state.breakdown.isEmpty())
-        assertNull(controller.state.generalCents)
     }
 
     @Test
@@ -169,7 +165,6 @@ class AllLandsControllerTest {
         assertEquals(CampaignChoice.Stored(previous), controller.state.selected)
         assertEquals("2025/2026", controller.state.campaignLabel)
         assertEquals(CuadernoTotals(gastosCents = 1_000), controller.state.totals)
-        assertNull(controller.state.generalCents)
         assertEquals(
             listOf(BreakdownRowKind.LAND, BreakdownRowKind.LAND),
             controller.state.breakdown.map { it.kind },
@@ -179,19 +174,17 @@ class AllLandsControllerTest {
     }
 
     @Test
-    fun refresh_rereads_with_the_loaded_lands_so_a_new_general_gasto_counts() {
+    fun refresh_rereads_with_the_loaded_lands_so_a_new_shared_gasto_counts() {
         val storage = populatedStorage()
         val repository = testCuadernoRepository(storage)
         val controller = controller(repository)
         controller.open(listOf(llano, loma, cerro), listOf(olivar, vacant))
         val writes = storage.primaryWrites
 
-        repository.createGasto(gastoDraft(repository.campaignId(), landId = null, amount = "50,00"))
+        repository.createGasto(sharedGastoDraft(repository.campaignId(), amount = "50,00"))
         controller.refresh()
 
-        assertEquals(15_000L, controller.state.generalCents)
         assertEquals(335_000L, controller.state.totals.gastosCents)
-        assertEquals(CuadernoTotals(gastosCents = 15_000), controller.state.breakdown.last().totals)
         assertEquals(3, controller.state.breakdown.count { it.kind == BreakdownRowKind.LAND })
         assertEquals(writes + 1, storage.primaryWrites, "the refresh itself writes nothing")
     }
@@ -203,4 +196,49 @@ class AllLandsControllerTest {
         createdAtEpochMillis = 0,
         updatedAtEpochMillis = 0,
     )
+
+    @Test
+    fun the_categories_cover_every_land_and_the_general_gastos_and_reset_when_unreadable() {
+        val storage = populatedStorage()
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+        controller.open(listOf(llano, loma), listOf(olivar))
+
+        assertEquals(
+            CategoryTotals(
+                gastos = listOf(CategoryTotal("abonos", "Abonos", 330_000L)),
+                ingresos = listOf(CategoryTotal("venta_aceituna", "Venta de aceituna", 275_000L)),
+            ),
+            controller.state.categories,
+        )
+
+        storage.refuseMarkerReadAfter = 0
+        controller.onAction(AllLandsAction.Retry)
+        assertEquals(CategoryTotals(), controller.state.categories)
+        assertNull(controller.state.cardState)
+    }
+
+    @Test
+    fun the_comparison_covers_every_land_and_general_gastos_and_resets_with_the_campaign() {
+        val storage = populatedStorage()
+        val repository = testCuadernoRepository(storage)
+        val controller = controller(repository)
+        controller.open(listOf(llano, loma), listOf(olivar))
+
+        assertEquals(ComparisonMode.SAME_DATE, controller.state.comparison?.mode)
+        val writes = storage.primaryWrites
+        controller.onAction(AllLandsAction.SelectComparison(ComparisonMode.WHOLE))
+        assertEquals(CuadernoTotals(gastosCents = 1_000L), controller.state.comparison?.totals)
+        assertEquals(controller.state.cardState?.totals, controller.state.totals, "the card is unchanged")
+        assertEquals(writes, storage.primaryWrites)
+
+        val previous = repository.snapshot().campaigns.first { it.label == "2025/2026" }
+        controller.onAction(AllLandsAction.SelectCampaign(CampaignChoice.Stored(previous)))
+        assertNull(controller.state.comparisonMode)
+        assertNull(controller.state.comparison)
+
+        storage.refuseMarkerReadAfter = 0
+        controller.onAction(AllLandsAction.Retry)
+        assertNull(controller.state.comparison)
+    }
 }

@@ -12,24 +12,28 @@ class CuadernoPurgeTest {
         val storage = MemoryCuadernoStorage()
         val repository = seededRepository(storage)
         val before = repository.snapshot()
-        val general = before.gastos.first { it.landId == null }
-        val otherLand = before.gastos.first { it.landId == "land-2" }
+        val general = before.gastos.first { it.onlyLandId == null }
+        val otherLand = before.gastos.first { it.onlyLandId == "land-2" }
 
         assertEquals(CuadernoPurgeResult.Done, repository.purgeLand("land-1"))
 
         val after = repository.snapshot()
-        assertEquals(listOf(otherLand, general), after.gastos)
+        assertEquals(
+            listOf(otherLand, general.copy(shares = listOf(LandShare("land-2", 3_000)))),
+            after.gastos,
+            "a shared gasto keeps the other land's whole part and re-splits the rest",
+        )
         assertEquals(emptyList(), after.entregas.filter { it.landId == "land-1" })
-        assertEquals(emptyList(), after.ingresos.filter { it.landId == "land-1" })
+        assertEquals(emptyList(), after.ingresos.filter { it.includes("land-1") })
         assertEquals(1, after.campaigns.size, "the campaña is not a record of a land")
         assertEquals(1, after.categories.size)
         assertNull(storage.purgeMarker, "a complete purge clears its marker")
         assertTrue(storage.copies.isNotEmpty())
         storage.copies.forEach { copy ->
             val decoded = assertNotNull(CuadernoSnapshotFormat.unwrap(copy))
-            assertTrue(decoded.gastos.none { it.landId == "land-1" })
+            assertTrue(decoded.gastos.none { it.includes("land-1") })
             assertTrue(decoded.entregas.none { it.landId == "land-1" })
-            assertTrue(decoded.ingresos.none { it.landId == "land-1" })
+            assertTrue(decoded.ingresos.none { it.includes("land-1") })
             assertTrue(copy.contains("land-2"), "the other land's record stays in the copy")
         }
         assertTrue(
@@ -47,11 +51,11 @@ class CuadernoPurgeTest {
 
         assertEquals(CuadernoPurgeResult.Pending, repository.purgeLand("land-1"))
         assertNotNull(storage.purgeMarker)
-        assertTrue(repository.snapshot().gastos.none { it.landId == "land-1" })
+        assertTrue(repository.snapshot().gastos.none { it.includes("land-1") })
 
         val reopened = testCuadernoRepository(storage, ids)
         assertTrue(reopened.snapshot().entregas.none { it.landId == "land-1" })
-        assertTrue(reopened.snapshot().ingresos.none { it.landId == "land-1" })
+        assertTrue(reopened.snapshot().ingresos.none { it.includes("land-1") })
 
         storage.refusePrimaryWrite = false
         assertEquals(CuadernoPurgeResult.Done, reopened.purgeLand("land-1"))
@@ -67,7 +71,7 @@ class CuadernoPurgeTest {
 
         assertEquals(CuadernoPurgeResult.Pending, repository.purgeLand("land-1"))
         assertNotNull(storage.purgeMarker)
-        assertEquals(emptyList(), repository.snapshot().gastos.filter { it.landId == "land-1" })
+        assertEquals(emptyList(), repository.snapshot().gastos.filter { it.includes("land-1") })
         assertTrue(storage.copies.any { it.contains("land-1") }, "the old bytes are still there")
 
         storage.refuseCopyWrite = false
@@ -130,7 +134,7 @@ class CuadernoPurgeTest {
         assertNull(storage.purgeMarker, "a refused marker leaves nothing pending")
         assertEquals(writes, storage.primaryWrites, "nothing was rewritten")
         assertEquals(before, repository.snapshot(), "every record is still readable")
-        assertTrue(before.gastos.any { it.landId == "land-1" })
+        assertTrue(before.gastos.any { it.includes("land-1") })
     }
 
     @Test
@@ -150,7 +154,7 @@ class CuadernoPurgeTest {
         val writeRepository = seededRepository(writeStorage)
         val campaignId = writeRepository.campaignId()
         val ingresos = writeRepository.snapshot().ingresos
-        val target = ingresos.first { it.landId == "land-1" }
+        val target = ingresos.first { it.includes("land-1") }
         val writes = writeStorage.primaryWrites
         writeStorage.refuseMarkerReadAfter = 1
 
@@ -172,7 +176,7 @@ class CuadernoPurgeTest {
         repository.createCategory(CategoryDraft("Vivero"))
         repository.createGasto(gastoDraft(campaignId, landId = "land-1", amount = "10,00"))
         repository.createGasto(gastoDraft(campaignId, landId = "land-2", amount = "20,00"))
-        repository.createGasto(gastoDraft(campaignId, landId = null, amount = "30,00"))
+        repository.createGasto(sharedGastoDraft(campaignId, amount = "30,00"))
         repository.createEntrega(entregaDraft(campaignId, landId = "land-1"))
         repository.createEntrega(entregaDraft(campaignId, landId = "land-2"))
         repository.createIngreso(ingresoDraft(campaignId, landId = "land-1"))

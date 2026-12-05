@@ -19,19 +19,20 @@ data class CuadernoTotals(val gastosCents: Long? = null, val ingresosCents: Long
 }
 
 /**
- * One land's totals in one campaña: only that land's gastos and ingresos. General gastos, other
- * lands, and other campañas never leak in.
+ * One land's totals in one campaña: exactly the land's stored share of every gasto and ingreso that
+ * includes it, so a shared record counts its part and an ordinary one counts in full. Other lands and
+ * other campañas never leak in.
  */
 fun landTotals(snapshot: CuadernoSnapshot, campaignId: String, landId: String): CuadernoTotals {
-    val gastos = snapshot.gastos.filter { it.campaignId == campaignId && it.landId == landId }
-    val ingresos = snapshot.ingresos.filter { it.campaignId == campaignId && it.landId == landId }
+    val gastos = snapshot.gastos.filter { it.campaignId == campaignId && it.includes(landId) }
+    val ingresos = snapshot.ingresos.filter { it.campaignId == campaignId && it.includes(landId) }
     return CuadernoTotals(
-        gastosCents = sumOrNull(gastos.map { it.totalCents }),
-        ingresosCents = sumOrNull(ingresos.map { it.amountCents }),
+        gastosCents = sumOrNull(gastos.map { it.shareOf(landId) }),
+        ingresosCents = sumOrNull(ingresos.map { it.shareOf(landId) }),
     )
 }
 
-/** The campaña's totals, general gastos included, so it matches what the person spent that year. */
+/** The campaña's totals: every record once, at its full amount, whatever lands share it. */
 fun campaignTotals(snapshot: CuadernoSnapshot, campaignId: String): CuadernoTotals =
     CuadernoTotals(
         gastosCents = sumOrNull(
@@ -41,13 +42,6 @@ fun campaignTotals(snapshot: CuadernoSnapshot, campaignId: String): CuadernoTota
             snapshot.ingresos.filter { it.campaignId == campaignId }.map { it.amountCents },
         ),
     )
-
-/** The general (no land) gastos of one campaña, or `null` when there are none. */
-fun generalGastosCents(snapshot: CuadernoSnapshot, campaignId: String): Long? = sumOrNull(
-    snapshot.gastos
-        .filter { it.campaignId == campaignId && it.landId == null }
-        .map { it.totalCents },
-)
 
 /** Which collection a [BreakdownRow] stands for, so the screen can name it without guessing. */
 enum class BreakdownRowKind {
@@ -60,16 +54,16 @@ enum class BreakdownRowKind {
     /** Records naming a land neither list holds any more, grouped as `Otros terrenos`. */
     UNKNOWN,
 
-    /** The general gastos of the campaña, which belong to no land. */
+    /** Old general gastos that no land holds yet; listed only while such gastos exist. */
     GENERAL,
 }
 
 /**
- * One row of the all-lands breakdown: a land, the unknown lands, or the general gastos, with the
- * figures of exactly that one group of records.
+ * One row of the all-lands breakdown: a land or the unknown lands, with the figures of exactly that
+ * one group of shares.
  *
- * [landName] is the stored name for a land row and `null` for the general or unknown rows, which
- * the screen names with its own copy. A row with both sides `null` is a land with no record of the
+ * [landName] is the stored name for a land row and `null` for the unknown row, which the screen
+ * names with its own copy. A row with both sides `null` is a land with no record of the
  * campaña; it is listed so a land never disappears from the breakdown.
  */
 data class BreakdownRow(
@@ -84,14 +78,13 @@ data class BreakdownRow(
 }
 
 /**
- * The per-land rows of one campaña plus its general row, derived so they cannot disagree with the
- * campaign total: every land of `Mis terrenos` in its own order, then every removed land that still
- * has a record, then one `Otros terrenos` row for the ids neither list holds, then the general
- * gastos. Each land row is exactly [landTotals] for that land, so the rows plus the general row
- * always add up to [campaignTotals] and a land row always reads the same as its `Resumen`.
+ * The per-land rows of one campaña, derived so they cannot disagree with the campaign total: every
+ * land of `Mis terrenos` in its own order, then every removed land that still has a record, then one
+ * `Otros terrenos` row for the ids neither list holds. Each land row is exactly [landTotals] for that
+ * land, so the rows always add up to [campaignTotals] (every record's shares sum to its amount) and
+ * a land row always reads the same as its `Resumen`.
  *
- * A general gasto belongs to no land, so it is only ever in the general row; a removed land's
- * records stay counted until the land is deleted for good.
+ * A removed land's shares stay counted until the land is deleted for good.
  */
 fun campaignBreakdown(
     snapshot: CuadernoSnapshot,
@@ -100,12 +93,8 @@ fun campaignBreakdown(
     removedLands: List<Land>,
 ): List<BreakdownRow> {
     val recordedLandIds: Set<String> = buildSet {
-        snapshot.gastos
-            .filter { it.campaignId == campaignId }
-            .mapNotNullTo(this) { it.landId }
-        snapshot.ingresos
-            .filter { it.campaignId == campaignId }
-            .mapTo(this) { it.landId }
+        snapshot.gastos.filter { it.campaignId == campaignId }.forEach { addAll(it.landIds) }
+        snapshot.ingresos.filter { it.campaignId == campaignId }.forEach { addAll(it.landIds) }
     }
     val activeIds = activeLands.mapTo(mutableSetOf()) { it.id }
     val activeRows = activeLands.map { land ->
@@ -135,8 +124,8 @@ fun campaignBreakdown(
             totals = landTotals(snapshot, campaignId, landId),
         )
     }
-    val general = generalGastosCents(snapshot, campaignId)
-    val generalRows = if (general == null) {
+    val unassigned = snapshot.gastos.filter { it.campaignId == campaignId && it.isUnassigned }
+    val generalRows = if (unassigned.isEmpty()) {
         emptyList()
     } else {
         listOf(
@@ -144,7 +133,7 @@ fun campaignBreakdown(
                 kind = BreakdownRowKind.GENERAL,
                 landId = null,
                 landName = null,
-                totals = CuadernoTotals(gastosCents = general),
+                totals = CuadernoTotals(gastosCents = unassigned.sumOf { it.totalCents }),
             ),
         )
     }
@@ -152,13 +141,16 @@ fun campaignBreakdown(
 }
 
 /**
- * How many cuaderno records one land owns, counted across every campaña and both of its kinds:
- * gastos, entregas and ingresos. General gastos (`landId == null`) and every other land stay out.
+ * How many cuaderno records go with one land, counted across every campaña and all three kinds:
+ * gastos and ingresos that include the land (a shared one counts here too), and its entregas. [shared]
+ * is how many of those gastos and ingresos also belong to other lands, which a deletion re-splits
+ * instead of removing.
  */
 data class LandRecordCounts(
     val gastos: Int = 0,
     val entregas: Int = 0,
     val ingresos: Int = 0,
+    val shared: Int = 0,
 ) {
     /** `true` when the land owns no cuaderno record, so a deletion takes no apunte with it. */
     val isEmpty: Boolean
@@ -168,9 +160,11 @@ data class LandRecordCounts(
 /** Counts every record [landId] owns, across every campaña, so a deletion warning can name them. */
 fun landRecordCounts(snapshot: CuadernoSnapshot, landId: String): LandRecordCounts =
     LandRecordCounts(
-        gastos = snapshot.gastos.count { it.landId == landId },
+        gastos = snapshot.gastos.count { it.includes(landId) },
         entregas = snapshot.entregas.count { it.landId == landId },
-        ingresos = snapshot.ingresos.count { it.landId == landId },
+        ingresos = snapshot.ingresos.count { it.includes(landId) },
+        shared = snapshot.gastos.count { it.includes(landId) && it.isShared } +
+            snapshot.ingresos.count { it.includes(landId) && it.isShared },
     )
 
 private fun sumOrNull(values: List<Long>): Long? = values.takeIf { it.isNotEmpty() }?.sum()

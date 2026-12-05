@@ -29,7 +29,7 @@ class LandMigrationTest {
 
         val stored = storage.value!!
         assertTrue(
-            stored.startsWith("land-store-v2\nactive\n"),
+            stored.startsWith("land-store-v3\nactive\n"),
             "the migrated store must be the current aggregate",
         )
         assertEquals(emptyList(), repository(storage).listRemoved())
@@ -69,7 +69,7 @@ class LandMigrationTest {
 
         assertEquals(emptyList(), repository(storage).list())
 
-        assertEquals("land-store-v2\nactive\nremoved", storage.value)
+        assertEquals("land-store-v3\nactive\nremoved\nabsences", storage.value)
         assertEquals(emptyList(), repository(storage).listRemoved())
     }
 

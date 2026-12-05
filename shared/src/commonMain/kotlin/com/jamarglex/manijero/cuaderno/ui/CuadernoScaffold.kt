@@ -123,6 +123,7 @@ internal fun CuadernoFormScaffold(
     onCancel: () -> Unit,
     fields: @Composable () -> Unit,
     modifier: Modifier = Modifier,
+    selectorLabel: String? = null,
 ) {
     ManijeroScreen(modifier = modifier) {
         Text(
@@ -136,6 +137,7 @@ internal fun CuadernoFormScaffold(
             selected = selected,
             onSelect = onSelect,
             includeNew = includeNew,
+            label = selectorLabel,
         )
         fields()
         totalLine()
@@ -216,10 +218,13 @@ internal fun CuadernoDeleteConfirmation(
     failed: Boolean,
     onCancel: () -> Unit,
     onConfirm: () -> Unit,
+    /** An extra sentence for a record of several lands, e.g. that it leaves all of them. */
+    note: String? = null,
 ) {
+    val body = stringResource(Res.string.cuaderno_delete_body)
     ManijeroCallout(
         title = question,
-        text = stringResource(Res.string.cuaderno_delete_body),
+        text = if (note == null) body else "$body $note",
         tone = ManijeroCalloutTone.Danger,
         action = {
             if (usesLargeText()) {

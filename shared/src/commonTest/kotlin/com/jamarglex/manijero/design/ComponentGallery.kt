@@ -181,6 +181,22 @@ internal fun ComponentGallery() {
                     errorText = "Escribe solo números.",
                 )
 
+                GalleryLabel(text = "BarRow")
+                ManijeroCard(tone = ManijeroCardTone.Outlined) {
+                    ManijeroBarRow(label = "Recolección", value = "1 200,00 €", fraction = 1f)
+                    ManijeroBarRow(
+                        label = "Cuotas (cooperativa, almazara, asociación)",
+                        value = "12,00 €",
+                        fraction = 0.02f,
+                    )
+                    ManijeroBarRow(
+                        label = "Recolección",
+                        value = "900,00 €",
+                        fraction = 1f,
+                        earlier = BarComparison(value = "antes 700,00 €", fraction = 0.78f),
+                    )
+                }
+
                 GalleryLabel(text = "BottomNavigation")
                 ManijeroBottomNavigation(
                     destinations = galleryDestinations,

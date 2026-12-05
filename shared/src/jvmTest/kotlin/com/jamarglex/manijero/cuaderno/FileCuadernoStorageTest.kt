@@ -30,7 +30,7 @@ class FileCuadernoStorageTest {
 
             assertEquals(saved, reopened.snapshot())
             assertNull(reopened.consumeRecovery())
-            assertTrue(Files.readString(path).startsWith("cuaderno-store-v2\ncampaigns\n"))
+            assertTrue(Files.readString(path).startsWith("cuaderno-store-v4\ncampaigns\n"))
             val fileNames = directory.toFile().listFiles()?.map { it.name }.orEmpty()
             assertTrue(fileNames.all { it == "cuaderno-v1.txt" || it.startsWith("cuaderno-v1.txt.") })
             assertTrue(fileNames.none { it.endsWith(".tmp") }, "no temporary file survives a completed write")

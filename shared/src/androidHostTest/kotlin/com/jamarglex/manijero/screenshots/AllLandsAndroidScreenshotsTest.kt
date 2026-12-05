@@ -21,9 +21,11 @@ class AllLandsAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) {
                 AllLandsDetailScreen(
                     state = AllLandsScreenshotFixtures.detail,
-                    general = AllLandsScreenshotFixtures.general,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
                     onAction = {},
-                    onGeneralAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
                 )
             }
         }
@@ -34,9 +36,75 @@ class AllLandsAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) {
                 AllLandsDetailScreen(
                     state = AllLandsScreenshotFixtures.detail,
-                    general = AllLandsScreenshotFixtures.general,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
                     onAction = {},
-                    onGeneralAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
+                )
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w900dp-h2000dp-mdpi")
+    fun allLandsChartsLight() =
+        capture("all_lands_charts_light") {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.detail,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
+                    onAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
+                )
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h4800dp-mdpi")
+    fun allLandsChartsLargeText() =
+        capture("all_lands_charts_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.detail,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
+                    onAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
+                )
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w900dp-h2600dp-mdpi")
+    fun allLandsCompareLight() =
+        capture("all_lands_compare_light") {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.comparingDetail,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
+                    onAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
+                )
+            }
+        }
+
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h6400dp-mdpi")
+    fun allLandsCompareLargeText() =
+        capture("all_lands_compare_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                AllLandsDetailScreen(
+                    state = AllLandsScreenshotFixtures.comparingDetail,
+                    sharedGastos = AllLandsScreenshotFixtures.sharedGastos,
+                    sharedIngresos = AllLandsScreenshotFixtures.sharedIngresos,
+                    onAction = {},
+                    onGastosAction = {},
+                    onIngresosAction = {},
                 )
             }
         }

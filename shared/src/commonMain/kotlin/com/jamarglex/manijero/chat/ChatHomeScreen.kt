@@ -7,14 +7,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.relocation.BringIntoViewRequester
 import androidx.compose.foundation.relocation.bringIntoViewRequester
-import androidx.compose.material3.AssistChip
+import androidx.compose.material3.Surface
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material3.Switch
 import androidx.compose.material3.FilledIconButton
 import androidx.compose.material3.MaterialTheme
@@ -24,16 +24,28 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import com.jamarglex.manijero.ChatHomeAction
 import com.jamarglex.manijero.ChatHomeState
@@ -46,9 +58,13 @@ import com.jamarglex.manijero.design.ManijeroIcon
 import com.jamarglex.manijero.design.ManijeroScreen
 import com.jamarglex.manijero.lands.Land
 import com.jamarglex.manijero.theme.ManijeroIconSize
+import com.jamarglex.manijero.theme.ManijeroLayout
 import com.jamarglex.manijero.theme.ManijeroShapes
 import com.jamarglex.manijero.theme.ManijeroSpacing
+import com.jamarglex.manijero.TranscriptScrollTarget
+import com.jamarglex.manijero.Speaker
 import com.jamarglex.manijero.transcriptScrollKey
+import com.jamarglex.manijero.transcriptScrollTarget
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.chat_home_ask
 import manijero.shared.generated.resources.chat_home_description
@@ -77,14 +93,16 @@ import manijero.shared.generated.resources.welcome_title
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * The assistant surface inside the one app shell: one tonal hero, the transcript in order, the
- * accepted suggested questions, the always-visible privacy summary, and the composer (question
- * field, round send button and retention choice) pinned to the bottom of the screen.
+ * The assistant surface inside the one app shell: while the conversation is empty, one tonal hero
+ * and the accepted example questions as cards; once a question exists, the transcript starts at the
+ * top (with a non-visual heading). Then the always-visible privacy summary, and the composer
+ * (question field, round send button and retention choice) pinned to the bottom of the screen.
  *
  * The screen owns no request, land read or validation rule; it renders the pure state it is given.
  * Newest transcript content is brought into view once per appended element — a new entry, the
  * working indication, a failure notice, or the chooser. `transcriptScrollKey` (pure, tested) decides
- * when; the end marker below is the only thing that moves. The key at first composition is
+ * when and `transcriptScrollTarget` where (the end marker, or the top of a newly answered entry so a
+ * long answer is read from its start); those two requesters are the only things that move. The key at first composition is
  * remembered, so opening or returning to the chat never scrolls, and nothing else on the page
  * (composer text, focus, page bottom) is touched.
  */
@@ -98,84 +116,150 @@ internal fun ChatHomeScreen(
     onDismissWelcome: () -> Unit = {},
     onInspect: ((ChatMessage) -> Unit)? = null,
     onRetentionInfoClick: (() -> Unit)? = null,
+    landContext: List<Land>? = null,
+    onOpenLandChooser: () -> Unit = {},
+    onAddLand: () -> Unit = {},
+    onEditLands: () -> Unit = {},
+    focusQuestion: Boolean = false,
+    onQuestionFocusHandled: () -> Unit = {},
 ) {
     val transcriptEndRequester = remember { BringIntoViewRequester() }
+    val newestEntryRequester = remember { BringIntoViewRequester() }
     val scrollKey = transcriptScrollKey(state)
     val initialScrollKey = remember { scrollKey }
     LaunchedEffect(scrollKey) {
-        if (scrollKey != initialScrollKey) transcriptEndRequester.bringIntoView()
+        if (scrollKey != initialScrollKey) {
+            when (transcriptScrollTarget(state)) {
+                TranscriptScrollTarget.NewestAssistantEntry -> newestEntryRequester.bringIntoView()
+                TranscriptScrollTarget.End -> transcriptEndRequester.bringIntoView()
+            }
+        }
     }
 
-    ManijeroScreen(
-        modifier = modifier,
-        // The composer stays attached to the bottom of the screen; the transcript scrolls above it.
-        bottomBar = {
-            ChatComposer(
-                state = state,
-                onAction = onAction,
-                onRetentionInfoClick = onRetentionInfoClick,
-            )
-        },
-    ) {
-        if (showWelcome) WelcomeCard(onDismiss = onDismissWelcome)
-        ChatHero()
-
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-        ) {
-            state.messages.forEachIndexed { index, message ->
-                ChatMessageBubble(
-                    message = message,
-                    index = index,
-                    onFeedback = { messageIndex, rating ->
-                        onAction(ChatHomeAction.FeedbackClicked(messageIndex, rating))
-                    },
-                    onInspect = onInspect,
-                )
-            }
-
-            // A failure is state, never a transcript entry, so it can never be read as an
-            // assistant answer. It is mutually exclusive with the working indication
-            // (failure != null only when idle, the working notice only while submitting).
-            state.failure?.let { failure ->
-                ChatFailureNotice(
-                    failure = failure,
-                    onRetry = { onAction(ChatHomeAction.RetryClicked) },
-                )
-            }
-
-            if (state.phase == SubmissionPhase.SUBMITTING) {
-                ChatNoticeBubble(
-                    text = stringResource(Res.string.chat_home_working),
-                    liveRegionMode = LiveRegionMode.Polite,
-                )
-            }
-
-            if (state.awaitingLandClarification) {
-                LandClarificationChooser(
-                    lands = clarificationLands?.filter { land -> land.id in state.landIdsToChoose },
-                    landIdsToChoose = state.landIdsToChoose,
+    // The land context bar exists only with at least one active land; a missing, empty or failed
+    // read sends and shows exactly what the chat did before the bar.
+    val hasLandBar = !landContext.isNullOrEmpty()
+    var chooserOpen by remember { mutableStateOf(false) }
+    val behindModal = hasLandBar && chooserOpen
+    Box(modifier = modifier.fillMaxSize()) {
+        ManijeroScreen(
+            // While the chooser is open, nothing behind it can be touched, focused or announced.
+            modifier = if (behindModal) {
+                Modifier.clearAndSetSemantics {}.focusProperties { canFocus = false }
+            } else {
+                Modifier
+            },
+            topBar = if (hasLandBar) {
+                {
+                    LandContextBar(
+                        model = landContextBarModel(landContext.orEmpty(), state.landChoice),
+                        onClick = {
+                            onOpenLandChooser()
+                            chooserOpen = true
+                        },
+                    )
+                }
+            } else {
+                null
+            },
+            // The composer stays attached to the bottom of the screen; the transcript scrolls above it.
+            bottomBar = {
+                ChatComposer(
+                    state = state,
                     onAction = onAction,
+                    onRetentionInfoClick = onRetentionInfoClick,
+                    focusQuestion = focusQuestion,
+                    onQuestionFocusHandled = onQuestionFocusHandled,
+                )
+            },
+        ) {
+            if (showWelcome) WelcomeCard(onDismiss = onDismissWelcome)
+            if (state.isConversationEmpty) ChatHero()
+
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
+            ) {
+                if (!state.isConversationEmpty) ConversationHeading()
+                state.messages.forEachIndexed { index, message ->
+                    val isNewestAssistantEntry =
+                        index == state.messages.lastIndex && message.speaker == Speaker.ASSISTANT
+                    ChatMessageBubble(
+                        message = message,
+                        index = index,
+                        modifier = if (isNewestAssistantEntry) {
+                            Modifier.bringIntoViewRequester(newestEntryRequester)
+                        } else {
+                            Modifier
+                        },
+                        onFeedback = { messageIndex, rating ->
+                            onAction(ChatHomeAction.FeedbackClicked(messageIndex, rating))
+                        },
+                        onInspect = onInspect,
+                    )
+                }
+
+                // A failure is state, never a transcript entry, so it can never be read as an
+                // assistant answer. It is mutually exclusive with the working indication
+                // (failure != null only when idle, the working notice only while submitting).
+                state.failure?.let { failure ->
+                    ChatFailureNotice(
+                        failure = failure,
+                        onRetry = { onAction(ChatHomeAction.RetryClicked) },
+                    )
+                }
+
+                if (state.phase == SubmissionPhase.SUBMITTING) {
+                    ChatNoticeBubble(
+                        text = stringResource(Res.string.chat_home_working),
+                        liveRegionMode = LiveRegionMode.Polite,
+                    )
+                }
+
+                if (state.awaitingLandClarification) {
+                    LandClarificationChooser(
+                        lands = clarificationLands?.filter { land -> land.id in state.landIdsToChoose },
+                        landIdsToChoose = state.landIdsToChoose,
+                        onAction = onAction,
+                    )
+                }
+
+                // The end-of-transcript marker: a 1dp, decorative node after every transcript element.
+                // `bringIntoView` on it scrolls just enough to show the newest content, not to the bottom
+                // of the page (the composer and the privacy summary stay below it). The height must not
+                // be zero: `NodeCoordinator.localBoundingBoxOf` collapses an empty (zero-height) rect to
+                // `Rect.Zero`, which the scroll responder then reads as "already visible at the container
+                // origin" and silently drops the request (verified on the Android emulator).
+                Spacer(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .bringIntoViewRequester(transcriptEndRequester),
                 )
             }
 
-            // The end-of-transcript marker: a 1dp, decorative node after every transcript element.
-            // `bringIntoView` on it scrolls just enough to show the newest content, not to the bottom
-            // of the page (the composer and the privacy summary stay below it). The height must not
-            // be zero: `NodeCoordinator.localBoundingBoxOf` collapses an empty (zero-height) rect to
-            // `Rect.Zero`, which the scroll responder then reads as "already visible at the container
-            // origin" and silently drops the request (verified on the Android emulator).
-            Spacer(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .bringIntoViewRequester(transcriptEndRequester),
+            if (state.isConversationEmpty) SuggestedQuestions(onAction = onAction)
+            ChatFooter()
+        }
+        if (behindModal) {
+            LandContextChooserLayer(
+                lands = landContext.orEmpty(),
+                choice = state.landChoice,
+                onChoose = { landId ->
+                    onAction(ChatHomeAction.LandContextChosen(landId))
+                    chooserOpen = false
+                },
+                onAddLand = {
+                    chooserOpen = false
+                    onAddLand()
+                },
+                onEditLands = {
+                    chooserOpen = false
+                    onEditLands()
+                },
+                onDismiss = { chooserOpen = false },
             )
         }
-
-        SuggestedQuestions(onAction = onAction)
-        ChatFooter()
     }
 }
 
@@ -233,11 +317,29 @@ private fun ChatHero() {
 }
 
 /**
- * The three accepted example questions as wrapping, named controls. Selecting one only fills the
- * composer through [ChatHomeAction.SuggestedQuestionSelected]; it never submits. The wrapping is the
- * requirement: a question is never truncated to fit a chip.
+ * The non-visual heading of a conversation: once the hero is gone the surface still exposes exactly
+ * one heading, `¿En qué puedo ayudarte?`. It is 1 dp (a zero-size node is invisible to TalkBack),
+ * draws nothing and takes no keyboard focus.
  */
-@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ConversationHeading() {
+    val title = stringResource(Res.string.chat_home_title)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(1.dp)
+            .semantics {
+                heading()
+                contentDescription = title
+            },
+    )
+}
+
+/**
+ * The three accepted example questions as full-width outlined cards, shown only while the
+ * conversation is empty. Selecting one only fills the composer through
+ * [ChatHomeAction.SuggestedQuestionSelected]; it never submits. A question is never truncated.
+ */
 @Composable
 private fun SuggestedQuestions(onAction: (ChatHomeAction) -> Unit) {
     val suggestedQuestionResources = listOf(
@@ -253,28 +355,50 @@ private fun SuggestedQuestions(onAction: (ChatHomeAction) -> Unit) {
             text = stringResource(Res.string.chat_home_suggestions_title),
             style = MaterialTheme.typography.titleMedium,
         )
-        FlowRow(
-            horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-            verticalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
-        ) {
-            suggestedQuestionResources.forEach { resource ->
-                val question = stringResource(resource)
-                AssistChip(
-                    onClick = { onAction(ChatHomeAction.SuggestedQuestionSelected(question)) },
-                    label = { Text(text = question) },
-                    shape = ManijeroShapes.Pill,
-                    leadingIcon = {
-                        ManijeroIcon(
-                            resource = Res.drawable.ic_chat,
-                            contentDescription = null,
-                            size = ManijeroIconSize.Inline,
-                        )
-                    },
-                )
-            }
+        suggestedQuestionResources.forEach { resource ->
+            val question = stringResource(resource)
+            ExampleQuestionCard(
+                question = question,
+                onClick = { onAction(ChatHomeAction.SuggestedQuestionSelected(question)) },
+            )
         }
     }
 }
+
+/** One example question: a focusable outlined card (the `ManijeroCard` outlined look) at least 64 dp tall. */
+@Composable
+private fun ExampleQuestionCard(question: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = ExampleCardMinHeight)
+            .semantics(mergeDescendants = true) { role = Role.Button },
+        shape = ManijeroShapes.Large,
+        color = MaterialTheme.colorScheme.surfaceContainerLowest,
+        border = BorderStroke(ManijeroLayout.BorderWidth, MaterialTheme.colorScheme.outlineVariant),
+    ) {
+        Row(
+            modifier = Modifier.padding(ManijeroSpacing.Comfortable),
+            horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Small),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            // At large text the decorative icon (no description) is dropped so words stay whole.
+            if (LocalDensity.current.fontScale < LargeTextFontScale) {
+                ManijeroIcon(
+                    resource = Res.drawable.ic_chat,
+                    contentDescription = null,
+                    size = ManijeroIconSize.Inline,
+                )
+            }
+            Text(text = question, style = MaterialTheme.typography.bodyLarge)
+        }
+    }
+}
+
+private val ExampleCardMinHeight: Dp = 64.dp
+
+private const val LargeTextFontScale = 1.5f
 
 /**
  * The pinned composer: the question field with a round send button beside it (messaging-app
@@ -287,8 +411,18 @@ private fun ChatComposer(
     state: ChatHomeState,
     onAction: (ChatHomeAction) -> Unit,
     onRetentionInfoClick: (() -> Unit)?,
+    focusQuestion: Boolean,
+    onQuestionFocusHandled: () -> Unit,
 ) {
     val askLabel = stringResource(Res.string.chat_home_ask)
+    // One-shot request from outside the chat (the land list's ask action); nothing is typed or sent.
+    val questionFocus = remember { FocusRequester() }
+    LaunchedEffect(focusQuestion) {
+        if (focusQuestion) {
+            runCatching { questionFocus.requestFocus() }
+            onQuestionFocusHandled()
+        }
+    }
     Row(
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.spacedBy(ManijeroSpacing.Compact),
@@ -297,7 +431,7 @@ private fun ChatComposer(
         OutlinedTextField(
             value = state.question,
             onValueChange = { onAction(ChatHomeAction.QuestionChanged(it)) },
-            modifier = Modifier.weight(1f).testTag(ChatTestTags.QUESTION_FIELD),
+            modifier = Modifier.weight(1f).focusRequester(questionFocus).testTag(ChatTestTags.QUESTION_FIELD),
             label = { Text(stringResource(Res.string.chat_home_question_label)) },
             placeholder = { Text(stringResource(Res.string.chat_home_question_hint)) },
             isError = state.isOverCharacterLimit,

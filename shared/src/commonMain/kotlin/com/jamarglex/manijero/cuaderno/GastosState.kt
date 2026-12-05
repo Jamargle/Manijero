@@ -222,9 +222,23 @@ internal data class GastoFormValidation(
     val jornalesRequired: Boolean,
     val missingAmount: Boolean,
     val totalCents: Long?,
+    val landProblem: LandPickerProblem? = null,
+    /** The total the land split previews: set only while every amount field is valid. */
+    val previewCents: Long? = null,
+    /** The valid spread the form hands over, or `null` when the option is off or refused. */
+    val spreadPlan: SpreadPlan? = null,
+    val spreadCountProblem: SpreadCountProblem? = null,
+    /** `true` when the typed end date is not inside a stored campaña of the gasto's series. */
+    val spreadEndProblem: Boolean = false,
+    /** `true` when the ending kept from before no longer falls inside the gasto's campañas. */
+    val spreadEndOutside: Boolean = false,
 ) {
     val isValid: Boolean
         get() = date != null &&
+            spreadCountProblem == null &&
+            !spreadEndProblem &&
+            !spreadEndOutside &&
+            landProblem == null &&
             !categoryMissing &&
             categoryProblem == null &&
             descriptionProblem == null &&
@@ -244,7 +258,8 @@ internal data class GastoFormValidation(
  * is the March campaña a valid save may create. No clock is read and no store is touched here.
  */
 internal data class GastoFormState(
-    val landId: String?,
+    val picker: LandPickerState,
+    /** The land's name when the form was opened from one land's screen, for the intro sentence. */
     val landName: String?,
     val today: CuadernoDate,
     val campaigns: List<Campaña> = emptyList(),
@@ -271,8 +286,41 @@ internal data class GastoFormState(
     val showProblems: Boolean = false,
     val storageFailed: Boolean = false,
     val campaignProblem: GastoCampaignProblem? = null,
+    /** `Repartir en varias campañas`: off by default. */
+    val spreadEnabled: Boolean = false,
+    val spreadCount: String = "",
+    val spreadEndDay: String = "",
+    val spreadEndMonth: String = "",
+    val spreadEndYear: String = "",
+    /** The plan the gasto being changed was stored with; `Terminar` is offered only when it exists. */
+    val spreadOriginal: SpreadPlan? = null,
+    /** `Quitar el final` was chosen: the stored ending is dropped when the form is saved. */
+    val spreadEndCleared: Boolean = false,
 ) {
+    /** The ending the form still holds: the stored one until `Quitar el final` is chosen. */
+    val heldEnding: String? get() = if (spreadEndCleared) null else spreadOriginal?.endedCampaign
+
     val isEditing: Boolean get() = editingId != null
+
+    /**
+     * The campaña the selector may offer to create: the one the typed date falls in while spreading
+     * (the first campaña may be the date's own), a campaña already chosen to create, or today's.
+     */
+    val offeredNew: CampaignChoice.New?
+        get() {
+            val chosen = selected as? CampaignChoice.New
+            if (chosen != null) return chosen
+            val date = (parseRecordDate(day, month, year) as? ParsedRecordDate.Valid)?.date
+            return if (spreadEnabled && date != null) campaignCreationChoice(date) else includeNew
+        }
+
+    /** The campaña the series starts at: the stored one chosen, or the one a save would create. */
+    private val firstLabel: CampaignLabel?
+        get() = when (val choice = selected) {
+            is CampaignChoice.Stored -> CampaignLabel.parse(choice.campaign.label)
+            is CampaignChoice.New -> CampaignLabel.parse(choice.label)
+            null -> null
+        }
 
     /** The stored campaign the form is saving into, if it is not a new one. */
     val storedChoice: CampaignChoice.Stored?
@@ -307,10 +355,42 @@ internal data class GastoFormState(
         } else {
             null
         }
+        val amountsValid = amountProblem == null &&
+            products.all { it.isBlank || (it.line != null && !it.problems.hasAny) } &&
+            (jornalesValidation == null ||
+                (jornalesValidation.jornales != null && !jornalesValidation.problems.hasAny))
         val componentTotals = buildList {
             amountCents?.let(::add)
             products.mapNotNullTo(this) { it.line?.totalCents }
             jornalesValidation?.jornales?.let { add(it.totalCents) }
+        }
+        val previewTotal = componentTotals.takeIf { amountsValid && it.isNotEmpty() }?.sum()
+        val spreadCount = parseSpreadCount(spreadCount)
+        val spreadCountProblem = when {
+            !spreadEnabled -> null
+            spreadCount == null -> SpreadCountProblem.INVALID
+            previewTotal != null && spreadTooSmall(previewTotal, spreadCount) -> SpreadCountProblem.TOO_SMALL
+            else -> null
+        }
+        val endTyped = spreadOriginal != null &&
+            (spreadEndDay.isNotBlank() || spreadEndMonth.isNotBlank() || spreadEndYear.isNotBlank())
+        var spreadEndProblem = false
+        // The ending is tied to its campaña: it survives a new count or first campaña, and is
+        // refused while that campaña would fall outside the gasto's own campañas.
+        var endedCampaign: String? = heldEnding
+        val first = firstLabel
+        if (spreadEnabled && endTyped && spreadCount != null) {
+            val endDate = (parseRecordDate(spreadEndDay, spreadEndMonth, spreadEndYear) as? ParsedRecordDate.Valid)?.date
+            val number = if (endDate != null && first != null) partContaining(endDate, first, spreadCount, campaigns) else null
+            if (number == null) spreadEndProblem = true else endedCampaign = first?.plusYears(number - 1)?.text
+        }
+        val spreadEndOutside = spreadEnabled && spreadCount != null && !spreadEndProblem &&
+            endedCampaign != null && first != null &&
+            SpreadPlan(spreadCount, endedCampaign).endedPart(first) == null
+        val spreadPlan = if (spreadEnabled && spreadCount != null && spreadCountProblem != SpreadCountProblem.TOO_SMALL) {
+            SpreadPlan(spreadCount, endedCampaign)
+        } else {
+            null
         }
         return GastoFormValidation(
             date = (date as? ParsedRecordDate.Valid)?.date,
@@ -326,6 +406,12 @@ internal data class GastoFormState(
             jornalesRequired = jornalesEnabled,
             missingAmount = missingAmount,
             totalCents = componentTotals.takeIf { it.isNotEmpty() }?.sum(),
+            landProblem = picker.problem(),
+            previewCents = previewTotal,
+            spreadPlan = spreadPlan,
+            spreadCountProblem = spreadCountProblem,
+            spreadEndProblem = spreadEndProblem,
+            spreadEndOutside = spreadEndOutside,
         )
     }
 
@@ -339,7 +425,8 @@ internal data class GastoFormState(
             campaignId = campaignId,
             date = requireNotNull(valid.date) { "A valid gasto needs its date" },
             categoryId = categoryId,
-            landId = landId,
+            lands = picker.targets(),
+            split = picker.effectiveSplit,
             description = description.trim().ifEmpty { null },
             amount = amount.trim().ifEmpty { null },
             productLines = valid.products.filterNot { it.isBlank }.map { product ->
@@ -355,23 +442,24 @@ internal data class GastoFormState(
             } else {
                 null
             },
+            spread = valid.spreadPlan,
         )
     }
 
     companion object {
         /**
-         * A new form for [landId], with the shared March campaña offered for creation. A `null`
-         * [landId] is a general gasto: the shared form with no land named anywhere.
+         * A new form with the shared March campaña offered for creation. [picker] carries the
+         * entry's ticks; [landName] names the land when the form was opened from one land's screen.
          */
         fun newFor(
-            landId: String?,
+            picker: LandPickerState,
             landName: String?,
             today: CuadernoDate,
             campaigns: List<Campaña>,
             categories: List<GastoCategory>,
             selected: CampaignChoice?,
         ): GastoFormState = GastoFormState(
-            landId = landId,
+            picker = picker,
             landName = landName,
             today = today,
             campaigns = campaigns,
@@ -385,11 +473,12 @@ internal data class GastoFormState(
         )
 
         /**
-         * Every stored value prefilled exactly, so an edit changes only what the person changes. A
-         * general gasto keeps its `null` land, so the edit can never attach it to a land.
+         * Every stored value prefilled exactly, so an edit changes only what the person changes: all
+         * its lands ticked (one that is no longer active included) and its split chosen.
          */
         fun fromGasto(
             gasto: Gasto,
+            picker: LandPickerState,
             landName: String?,
             today: CuadernoDate,
             campaigns: List<Campaña>,
@@ -397,7 +486,7 @@ internal data class GastoFormState(
         ): GastoFormState {
             val campaign = campaigns.firstOrNull { it.id == gasto.campaignId }
             return GastoFormState(
-                landId = gasto.landId,
+                picker = picker,
                 landName = landName,
                 today = today,
                 campaigns = campaigns,
@@ -424,6 +513,9 @@ internal data class GastoFormState(
                 jornalesEnabled = gasto.jornales != null,
                 jornalesDays = gasto.jornales?.let { quantityInputText(it.personDaysMilli) }.orEmpty(),
                 jornalesPrice = gasto.jornales?.let { priceInputText(it.pricePerJornalCents) }.orEmpty(),
+                spreadEnabled = gasto.spread != null,
+                spreadCount = gasto.spread?.count?.toString().orEmpty(),
+                spreadOriginal = gasto.spread,
             )
         }
     }
@@ -452,6 +544,14 @@ internal sealed interface GastoFormAction {
     data object ToggleJornales : GastoFormAction
     data class JornalesDaysChanged(val value: String) : GastoFormAction
     data class JornalesPriceChanged(val value: String) : GastoFormAction
+    data class LandToggled(val landId: String) : GastoFormAction
+    data class SplitChosen(val mode: SplitMode) : GastoFormAction
+    data object SpreadToggled : GastoFormAction
+    data object SpreadEndCleared : GastoFormAction
+    data class SpreadCountChanged(val value: String) : GastoFormAction
+    data class SpreadEndDayChanged(val value: String) : GastoFormAction
+    data class SpreadEndMonthChanged(val value: String) : GastoFormAction
+    data class SpreadEndYearChanged(val value: String) : GastoFormAction
     data object Save : GastoFormAction
     data object SaveCategoryName : GastoFormAction
 }
@@ -476,16 +576,31 @@ internal fun GastoFormState.reduce(action: GastoFormAction): GastoFormState = wh
         day = action.value,
         showProblems = false,
         storageFailed = false,
-    )
+    ).withDateTicks()
+
 
     is GastoFormAction.MonthChanged -> copy(
         month = action.value,
         showProblems = false,
         storageFailed = false,
-    )
+    ).withDateTicks()
+
 
     is GastoFormAction.YearChanged -> copy(
         year = action.value,
+        showProblems = false,
+        storageFailed = false,
+    ).withDateTicks()
+
+
+    is GastoFormAction.LandToggled -> copy(
+        picker = picker.toggle(action.landId),
+        showProblems = false,
+        storageFailed = false,
+    )
+
+    is GastoFormAction.SplitChosen -> copy(
+        picker = picker.withSplit(action.mode),
         showProblems = false,
         storageFailed = false,
     )
@@ -613,6 +728,49 @@ internal fun GastoFormState.reduce(action: GastoFormAction): GastoFormState = wh
         showProblems = false,
         storageFailed = false,
     )
+
+    GastoFormAction.SpreadToggled -> if (spreadEnabled) {
+        // Turning it off keeps the selected campaña; the ending only means something while spread.
+        copy(spreadEnabled = false, spreadEndDay = "", spreadEndMonth = "", spreadEndYear = "", showProblems = false, storageFailed = false)
+    } else {
+        copy(spreadEnabled = true, showProblems = false, storageFailed = false).withDateCampaign()
+    }
+
+    GastoFormAction.SpreadEndCleared -> copy(
+        spreadEndCleared = true,
+        spreadEndDay = "",
+        spreadEndMonth = "",
+        spreadEndYear = "",
+        showProblems = false,
+        storageFailed = false,
+    )
+
+    is GastoFormAction.SpreadCountChanged -> copy(spreadCount = action.value, showProblems = false, storageFailed = false)
+    is GastoFormAction.SpreadEndDayChanged -> copy(spreadEndDay = action.value, showProblems = false, storageFailed = false)
+    is GastoFormAction.SpreadEndMonthChanged -> copy(spreadEndMonth = action.value, showProblems = false, storageFailed = false)
+    is GastoFormAction.SpreadEndYearChanged -> copy(spreadEndYear = action.value, showProblems = false, storageFailed = false)
+}
+
+/**
+ * While a new gasto is turned into a spread one, the first campaña starts on the campaña its date
+ * falls in: a stored one by its dates, else the stored one with the date's March label, else that
+ * label offered for creation. A form being changed keeps the campaña it has; a bad date changes nothing.
+ */
+private fun GastoFormState.withDateCampaign(): GastoFormState {
+    if (isEditing) return this
+    val date = (parseRecordDate(day, month, year) as? ParsedRecordDate.Valid)?.date ?: return this
+    val label = CampaignLabel.forDate(date)
+    val stored = campaigns.firstOrNull { date >= it.start && date <= it.end }
+        ?: campaigns.firstOrNull { it.label == label.text }
+    val choice = stored?.let { CampaignChoice.Stored(it) }
+        ?: CampaignChoice.New(label.text, label.defaultStart, label.defaultEnd)
+    return copy(selected = choice, campaignProblem = null)
+}
+
+/** Re-applies the date ticks for the typed date while no checkbox was touched. */
+private fun GastoFormState.withDateTicks(): GastoFormState {
+    val date = (parseRecordDate(day, month, year) as? ParsedRecordDate.Valid)?.date
+    return copy(picker = picker.withDate(date))
 }
 
 private fun GastoFormState.productChanged(
@@ -731,8 +889,12 @@ internal fun campaignCreationChoice(today: CuadernoDate): CampaignChoice.New {
     )
 }
 
-/** One list row: the stored gasto and the category name the person reads, or `null` if unknown. */
-internal data class GastoRowState(val gasto: Gasto, val categoryLabel: String?)
+/**
+ * One list row: the stored gasto and the category name the person reads, or `null` if unknown.
+ * [amountCents] is what this list counts for the row: the viewed land's share on a land's list, the
+ * full amount on the shared list.
+ */
+internal data class GastoRowState(val gasto: Gasto, val categoryLabel: String?, val amountCents: Long = gasto.totalCents)
 
 /**
  * Pure state for the `Gastos` list: the land, the viewed campaña, its rows newest first, the
@@ -742,8 +904,8 @@ internal data class GastoRowState(val gasto: Gasto, val categoryLabel: String?)
 internal data class GastosListState(
     val landId: String? = null,
     val landName: String? = null,
-    /** `true` for the general list: rows are exactly the gastos with no land (`landId == null`). */
-    val general: Boolean = false,
+    /** `true` for the all-lands list: rows are exactly the gastos of two or more lands, in full. */
+    val shared: Boolean = false,
     val today: CuadernoDate,
     val campaigns: List<Campaña> = emptyList(),
     val categories: List<GastoCategory> = emptyList(),

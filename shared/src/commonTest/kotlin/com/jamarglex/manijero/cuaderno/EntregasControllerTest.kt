@@ -69,6 +69,28 @@ class EntregasControllerTest {
     }
 
     @Test
+    fun entregas_on_the_same_date_list_the_most_recently_entered_first_and_an_edit_keeps_its_place() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(marchDraft("2026/2027"))
+        val campaignId = repository.campaignId()
+        listOf("100", "200", "300").forEach { repository.createEntrega(entregaDraft(campaignId, weightKilos = it)) }
+        repository.createEntrega(
+            EntregaDraft(campaignId, "land-1", CuadernoDate(2026, 12, 20), "400", EntregaOrigin.SUELO),
+        )
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        assertEquals(listOf(400_000L, 300_000L, 200_000L, 100_000L), controller.listState.rows.map { it.weightGrams })
+
+        val oldest = repository.snapshot().entregas.first()
+        repository.updateEntrega(oldest.id, entregaDraft(campaignId, weightKilos = "900"))
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        assertEquals(listOf(400_000L, 300_000L, 200_000L, 900_000L), controller.listState.rows.map { it.weightGrams })
+    }
+
+    @Test
     fun aCampaignWithoutEntregasShowsNoTotals() = runTest {
         val repository = testCuadernoRepository(MemoryCuadernoStorage())
         repository.createCampaign(marchDraft("2026/2027"))

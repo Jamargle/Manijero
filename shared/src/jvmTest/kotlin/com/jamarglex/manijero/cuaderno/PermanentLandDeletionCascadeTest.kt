@@ -38,7 +38,7 @@ class PermanentLandDeletionCascadeTest {
                 val cuaderno = testCuadernoRepository(FileCuadernoStorage(cuadernoPath))
                 cuaderno.createCampaign(marchDraft())
                 val campaignId = cuaderno.campaignId()
-                cuaderno.createGasto(gastoDraft(campaignId, landId = null, amount = "30,00"))
+                cuaderno.createGasto(sharedGastoDraft(campaignId, amount = "30,00"))
                 cuaderno.createGasto(gastoDraft(campaignId, landId = other.id, amount = "20,00"))
                 cuaderno.createGasto(gastoDraft(campaignId, landId = target.id, amount = "10,00"))
                 cuaderno.createEntrega(entregaDraft(campaignId, landId = other.id))
@@ -64,14 +64,14 @@ class PermanentLandDeletionCascadeTest {
 
                 val reopened = testCuadernoRepository(FileCuadernoStorage(cuadernoPath))
                 val after = reopened.snapshot()
-                assertEquals(emptyList(), after.gastos.filter { it.landId == target.id })
+                assertEquals(emptyList(), after.gastos.filter { it.includes(target.id) })
                 assertEquals(emptyList(), after.entregas.filter { it.landId == target.id })
-                assertEquals(emptyList(), after.ingresos.filter { it.landId == target.id })
+                assertEquals(emptyList(), after.ingresos.filter { it.includes(target.id) })
                 assertEquals(listOf(30_00L, 20_00L), after.gastos.map { it.totalCents })
                 assertEquals(1, after.entregas.size)
                 assertEquals(1, after.ingresos.size)
                 assertEquals(listOf(other.id), after.entregas.map { it.landId })
-                assertEquals(listOf(other.id), after.ingresos.map { it.landId })
+                assertEquals(listOf(other.id), after.ingresos.map { it.onlyLandId })
                 assertTrue(
                     FileCuadernoStorage(cuadernoPath).readSnapshots().none { it.contains(target.id) },
                     "every retained copy is clean",

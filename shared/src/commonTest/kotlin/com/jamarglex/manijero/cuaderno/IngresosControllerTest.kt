@@ -24,12 +24,35 @@ class IngresosControllerTest {
         onSaved: () -> Unit = {},
     ): IngresosController = IngresosController(
         repository = repository,
+        landsProvider = { testLands() },
         clock = { today },
         scope = this,
         onSaved = onSaved,
     )
 
     private fun form(state: IngresosController): IngresoFormState = requireNotNull(state.formState)
+
+    @Test
+    fun ingresos_on_the_same_date_list_the_most_recently_entered_first_and_an_edit_keeps_its_place() = runTest {
+        val repository = testCuadernoRepository(MemoryCuadernoStorage())
+        repository.createCampaign(marchDraft("2026/2027"))
+        val campaignId = repository.campaignId()
+        listOf("1,00", "2,00", "3,00").forEach { repository.createIngreso(ingresoDraft(campaignId, amount = it)) }
+        repository.createIngreso(
+            IngresoDraft(campaignId, "land-1", CuadernoDate(2027, 2, 3), "venta_aceituna", "4,00"),
+        )
+        val controller = controller(repository)
+
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        assertEquals(listOf(400L, 300L, 200L, 100L), controller.listState.rows.map { it.amountCents })
+
+        val oldest = repository.snapshot().ingresos.first()
+        repository.updateIngreso(oldest.id, ingresoDraft(campaignId, amount = "9,00"))
+        controller.open("land-1", "El Llano")
+        advanceUntilIdle()
+        assertEquals(listOf(400L, 300L, 200L, 900L), controller.listState.rows.map { it.amountCents })
+    }
 
     @Test
     fun opening_reads_one_lands_viewed_campaign_newest_first_without_writing() = runTest {
@@ -53,7 +76,7 @@ class IngresosControllerTest {
 
         assertEquals(
             listOf(CuadernoDate(2027, 2, 3), CuadernoDate(2027, 1, 20)),
-            controller.listState.rows.map { it.date },
+            controller.listState.rows.map { it.ingreso.date },
         )
         assertEquals(170_000L, controller.listState.ingresosCents)
         assertEquals(IngresosApiState.READY, controller.listState.apiState)

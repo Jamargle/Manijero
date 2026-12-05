@@ -3,6 +3,8 @@ package com.jamarglex.manijero.screenshots
 import androidx.compose.runtime.Composable
 import com.jamarglex.manijero.AppSection
 import com.jamarglex.manijero.AppShell
+import com.jamarglex.manijero.ChatHomeState
+import com.jamarglex.manijero.lands.Land
 import com.jamarglex.manijero.chat.ChatHomeScreen
 import com.jamarglex.manijero.settings.SettingsScreen
 import com.jamarglex.manijero.coverage.CoverageScreen
@@ -33,6 +35,18 @@ class AppShellScreenshotsTest : AndroidScreenshotTestSupport() {
             ManijeroTheme(darkTheme = false) { AssistantShell() }
         }
 
+    /** Scenario 3: one answered question at 360x800 with both shell bars and the land bar. */
+    @Test
+    fun appShellAssistantAnsweredCompactLight() =
+        capture("app_shell_assistant_answered_compact_light") {
+            ManijeroTheme(darkTheme = false) {
+                AssistantShell(
+                    state = ScreenshotFixtures.answeredOneLandChat,
+                    landContext = ScreenshotFixtures.twoLands.lands,
+                )
+            }
+        }
+
     @Test
     @Config(qualifiers = "es-rES-w900dp-h1000dp-mdpi")
     fun appShellLandsRailDark() =
@@ -60,6 +74,18 @@ class AppShellScreenshotsTest : AndroidScreenshotTestSupport() {
         }
 
     @Test
+    fun appShellLandsCompactLight() =
+        capture("app_shell_lands_compact_light") {
+            ManijeroTheme(darkTheme = false) { LandsShell() }
+        }
+
+    @Test
+    fun appShellLandsCompactLargeText() =
+        capture("app_shell_lands_compact_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) { LandsShell() }
+        }
+
+    @Test
     fun appShellAssistantCompactLargeText() =
         capture("app_shell_assistant_compact_large_text", fontScale = 2f) {
             ManijeroTheme(darkTheme = false) { AssistantShell() }
@@ -79,12 +105,15 @@ class AppShellScreenshotsTest : AndroidScreenshotTestSupport() {
 }
 
 @Composable
-private fun AssistantShell() {
+private fun AssistantShell(
+    state: ChatHomeState = ScreenshotFixtures.idleChat,
+    landContext: List<Land>? = null,
+) {
     ShellFrame(
         AppSection.Assistant,
         menuItems = listOf(ManijeroTopBarMenuItem("Privacidad y ayuda", onClick = {})),
     ) {
-        ChatHomeScreen(state = ScreenshotFixtures.idleChat, onAction = {})
+        ChatHomeScreen(state = state, onAction = {}, landContext = landContext)
     }
 }
 
@@ -112,6 +141,7 @@ private fun LandsShell(searchOpen: Boolean = false) {
             onRemoveLand = {},
             onRetry = {},
             onQueryChange = {},
+            onAskAboutLand = {},
         )
     }
 }

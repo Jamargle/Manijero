@@ -41,6 +41,10 @@ import com.jamarglex.manijero.cuaderno.GastosApiState
 import com.jamarglex.manijero.cuaderno.GastosListState
 import com.jamarglex.manijero.cuaderno.GastosNotice
 import com.jamarglex.manijero.cuaderno.Jornales
+import com.jamarglex.manijero.cuaderno.LandPickerState
+import com.jamarglex.manijero.cuaderno.LandShare
+import com.jamarglex.manijero.cuaderno.PickerLand
+import com.jamarglex.manijero.cuaderno.SplitMode
 import com.jamarglex.manijero.cuaderno.ProductLine
 import com.jamarglex.manijero.cuaderno.ProductLineFormState
 import com.jamarglex.manijero.cuaderno.ProductLineValidation
@@ -112,7 +116,15 @@ import manijero.shared.generated.resources.gasto_product_total
 import manijero.shared.generated.resources.gasto_product_unit
 import manijero.shared.generated.resources.gasto_product_unit_too_long
 import manijero.shared.generated.resources.gasto_total_line
-import manijero.shared.generated.resources.general_gastos_intro
+import manijero.shared.generated.resources.gastos_shared_intro
+import manijero.shared.generated.resources.shared_delete_note
+import manijero.shared.generated.resources.shared_mark
+import manijero.shared.generated.resources.shared_row_total
+import manijero.shared.generated.resources.spread_delete_note
+import manijero.shared.generated.resources.spread_delete_shared_note
+import manijero.shared.generated.resources.spread_first_label
+import manijero.shared.generated.resources.spread_includes_remaining
+import manijero.shared.generated.resources.spread_row
 import manijero.shared.generated.resources.gastos_add_action
 import manijero.shared.generated.resources.gastos_changed
 import manijero.shared.generated.resources.gastos_count
@@ -214,7 +226,7 @@ private fun GastosTotalCard(state: GastosListState) {
 /**
  * One stored gasto: date and category, its parts, the amount, and its two own actions. The delete
  * question lives inside exactly this row; opening it writes nothing. The parameters are narrow so
- * the same row renders a land's list and the all-lands general section without either screen owning
+ * the same row renders a land's list and the all-lands shared section without either screen owning
  * the other's list state.
  */
 @Composable
@@ -238,6 +250,29 @@ internal fun GastoRow(
         jornalesCountText(jornales.personDaysMilli)
     }
     val parts = listOfNotNull(productText, jornalesText).joinToString(" · ")
+    val sharedMark = stringResource(Res.string.shared_mark)
+    val sharedTotal = if (gasto.isShared) {
+        stringResource(Res.string.shared_row_total, formatCents(gasto.totalCents), gasto.shares.size)
+    } else {
+        null
+    }
+    val part = gasto.part
+    val spreadLine = part?.let {
+        stringResource(
+            Res.string.spread_row,
+            gasto.description ?: category,
+            it.number,
+            it.count,
+            formatCents(row.amountCents),
+            formatCents(it.wholeCents),
+        )
+    }
+    val deleteNote = when {
+        part != null && gasto.isShared -> stringResource(Res.string.spread_delete_shared_note)
+        part != null -> stringResource(Res.string.spread_delete_note)
+        gasto.isShared -> stringResource(Res.string.shared_delete_note)
+        else -> null
+    }
     val changeDescription = stringResource(Res.string.gastos_row_change_description, date)
     val removeDescription = stringResource(Res.string.gastos_row_remove_description, date)
 
@@ -254,11 +289,30 @@ internal fun GastoRow(
                 verticalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Text(
-                    text = "$date · $category",
+                    text = if (gasto.isShared || gasto.isUnassigned) "$sharedMark · $date · $category" else "$date · $category",
                     style = MaterialTheme.typography.titleMedium,
                     color = MaterialTheme.colorScheme.onSurface,
                 )
-                gasto.description?.let { description ->
+                Text(
+                    text = spreadLine ?: formatCents(row.amountCents),
+                    style = MaterialTheme.typography.titleMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                if (part?.includesRemaining == true) {
+                    Text(
+                        text = stringResource(Res.string.spread_includes_remaining),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                sharedTotal?.let { line ->
+                    Text(
+                        text = line,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                gasto.description?.takeIf { part == null }?.let { description ->
                     Text(
                         text = description,
                         style = MaterialTheme.typography.bodyLarge,
@@ -273,11 +327,6 @@ internal fun GastoRow(
                     )
                 }
             }
-            Text(
-                text = formatCents(gasto.totalCents),
-                style = MaterialTheme.typography.titleMedium,
-                color = MaterialTheme.colorScheme.onSurface,
-            )
         }
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -306,6 +355,7 @@ internal fun GastoRow(
                 failed = deleteFailed,
                 onCancel = onCancelDelete,
                 onConfirm = onConfirmDelete,
+                note = deleteNote,
             )
         }
     }
@@ -316,8 +366,8 @@ internal fun GastoRow(
  * repeatable product lines, and the jornales block. Every field reports its own plain-Spanish
  * problem; the total line is the stored formula over whatever is valid so far.
  *
- * A general gasto ([GastoFormState.landId] `null`) mounts the same frame with no land named anywhere:
- * only the intro sentence changes, and its draft stores `landId = null`.
+ * Opened from one land's screen the intro names the land; from the all-lands entry (and when editing
+ * a shared gasto) it is the shared intro. The land checklist sits under the date.
  */
 @Composable
 internal fun GastoFormScreen(
@@ -329,15 +379,16 @@ internal fun GastoFormScreen(
 ) {
     val validation = state.validation()
     CuadernoFormScaffold(
-        intro = if (state.landId == null) {
-            stringResource(Res.string.general_gastos_intro)
+        intro = if (state.landName == null) {
+            stringResource(Res.string.gastos_shared_intro)
         } else {
-            stringResource(Res.string.gastos_intro, state.landName.orEmpty())
+            stringResource(Res.string.gastos_intro, state.landName)
         },
         campaigns = state.campaigns,
         today = state.today,
         selected = state.selected,
-        includeNew = state.includeNew,
+        includeNew = state.offeredNew,
+        selectorLabel = if (state.spreadEnabled) stringResource(Res.string.spread_first_label) else null,
         onSelect = { choice -> onAction(GastoFormAction.CampaignSelected(choice)) },
         hasFieldProblem = state.showProblems && validation.hasFieldProblem,
         storageFailed = state.storageFailed,
@@ -389,6 +440,13 @@ private fun GastoFormFields(
             color = MaterialTheme.colorScheme.error,
         )
     }
+    LandPickerSection(
+        picker = state.picker,
+        previewCents = validation.previewCents,
+        showProblem = state.showProblems,
+        onToggle = { onAction(GastoFormAction.LandToggled(it)) },
+        onSplit = { onAction(GastoFormAction.SplitChosen(it)) },
+    )
     GastoCategoryFields(state, validation, onAction)
     ManijeroMeasureField(
         value = state.description,
@@ -421,6 +479,7 @@ private fun GastoFormFields(
     )
     GastoProductFields(state, validation, onAction)
     GastoJornalesFields(state, validation, onAction)
+    SpreadSection(state, validation, onAction)
 }
 
 /**
@@ -863,12 +922,20 @@ private fun previewListState(
     categories = previewCategories(),
     selected = CampaignChoice.Stored(previewCampaign("c-running", "2026/2027", CuadernoDate(2027, 2, 28))),
     rows = rows,
-    totalCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.gasto.totalCents },
+    totalCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.amountCents },
 )
 
-private fun previewFormState(): GastoFormState = GastoFormState.newFor(
-    landId = "land-1",
-    landName = "El Llano",
+private val previewLands = listOf(
+    PickerLand("land-1", "El Llano", 120, CuadernoDate(2020, 1, 1)),
+    PickerLand("land-2", "La Loma", null, CuadernoDate(2021, 5, 1)),
+)
+
+private fun previewFormState(
+    picker: LandPickerState = LandPickerState.forLand(previewLands, "land-1"),
+    landName: String? = "El Llano",
+): GastoFormState = GastoFormState.newFor(
+    picker = picker,
+    landName = landName,
     today = previewToday,
     campaigns = listOf(previewCampaign("c-running", "2026/2027", CuadernoDate(2027, 2, 28))),
     categories = previewCategories(),
@@ -882,6 +949,41 @@ private fun previewFormState(): GastoFormState = GastoFormState.newFor(
 private fun GastosListLightPreview() {
     ManijeroTheme(darkTheme = false) {
         GastosListScreen(state = previewListState(), onAction = {})
+    }
+}
+
+@Preview(name = "Gastos — lista con un gasto de varios terrenos", widthDp = 360, fontScale = 2f)
+@Composable
+private fun GastosListSharedRowPreview() {
+    val shared = Gasto(
+        id = "g-shared",
+        campaignId = "c-running",
+        shares = listOf(LandShare("land-1", 33_334), LandShare("land-2", 33_333), LandShare("land-3", 33_333)),
+        split = SplitMode.EQUAL,
+        date = CuadernoDate(2026, 5, 4),
+        categoryId = "seguros",
+        description = "Seguro",
+        amountCents = 100_000,
+        productLines = emptyList(),
+        jornales = null,
+    )
+    ManijeroTheme(darkTheme = false) {
+        GastosListScreen(
+            state = previewListState(rows = listOf(GastoRowState(shared, "Seguros", 33_334))).copy(deleteId = "g-shared"),
+            onAction = {},
+        )
+    }
+}
+
+@Preview(name = "Gastos — formulario de varios terrenos", widthDp = 360, fontScale = 2f)
+@Composable
+private fun GastoFormSharedPreview() {
+    val state = previewFormState(
+        picker = LandPickerState(previewLands, setOf("land-1", "land-2")),
+        landName = null,
+    ).copy(amount = "100,01")
+    ManijeroTheme(darkTheme = false) {
+        GastoFormScreen(state = state, onAction = {}, onSave = {}, onCancel = {})
     }
 }
 

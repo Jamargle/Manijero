@@ -10,6 +10,7 @@ internal data class CuadernoHomeState(
     val allLands: AllLandsCardState? = null,
     val cuadernoUnreadable: Boolean = false,
     val focusLandId: String? = null,
+    val folds: CuadernoFolds = CuadernoFolds(),
 )
 
 /** The requested card's index, or null when the id is absent or no card was requested. */

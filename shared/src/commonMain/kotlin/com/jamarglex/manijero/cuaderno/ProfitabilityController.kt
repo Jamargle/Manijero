@@ -41,11 +41,15 @@ internal class ProfitabilityController(
         when (action) {
             ProfitabilityAction.Retry -> refresh()
             is ProfitabilityAction.SelectCampaign -> {
-                state = state.copy(selected = action.choice)
+                state = state.copy(selected = action.choice, comparisonMode = null)
                 refresh()
                 // Reports what was actually resolved, so a choice the store no longer holds can
                 // never travel back to the caller as if it were the viewed campaña.
                 state.selected?.let(onCampaignChosen)
+            }
+            is ProfitabilityAction.SelectComparison -> {
+                state = state.copy(comparisonMode = action.mode)
+                refresh()
             }
         }
     }
@@ -57,22 +61,30 @@ internal class ProfitabilityController(
                 apiState = ProfitabilityApiState.UNREADABLE,
                 campaigns = emptyList(),
                 totals = CuadernoTotals(),
+                categories = CategoryTotals(),
+                comparison = null,
             )
             return
         }
         val resolved = resolveSelected(state.selected, snapshot.campaigns, state.today)
-        val campaignId = (resolved as? CampaignChoice.Stored)?.campaign?.id
+        val viewed = (resolved as? CampaignChoice.Stored)?.campaign
+        val campaignId = viewed?.id
         state = state.copy(
             campaigns = snapshot.campaigns,
             selected = resolved,
             totals = campaignId?.let { landTotals(snapshot, it, state.landId) }
                 ?: CuadernoTotals(),
+            categories = campaignId?.let { landCategoryTotals(snapshot, it, state.landId) }
+                ?: CategoryTotals(),
+            comparison = viewed?.let {
+                landComparison(snapshot, it, state.landId, state.today, state.comparisonMode)
+            },
             apiState = ProfitabilityApiState.READY,
         )
     }
 
     private fun readSnapshot(): CuadernoSnapshot? = try {
-        repository.snapshot()
+        repository.effectiveSnapshot()
     } catch (_: Exception) {
         null
     }

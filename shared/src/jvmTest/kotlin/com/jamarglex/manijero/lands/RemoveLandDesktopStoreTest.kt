@@ -38,7 +38,7 @@ class RemoveLandDesktopStoreTest {
                 LandRepository(FileLandStorage(path)).moveToRemoved(removedId, now = 3),
             )
 
-            assertTrue(Files.readString(path).startsWith("land-store-v2\nactive\n"))
+            assertTrue(Files.readString(path).startsWith("land-store-v3\nactive\n"))
             assertTrue(
                 directory.toFile().listFiles()?.map { it.name }.orEmpty().none { it.endsWith(".tmp") },
                 "an atomic write must leave no temporary file behind",

@@ -4,6 +4,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.only
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -15,6 +20,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import com.jamarglex.manijero.design.ManijeroBottomNavigation
@@ -48,7 +54,7 @@ import org.jetbrains.compose.resources.stringResource
  * bar below [WideWindowBreakpoint] or a labelled navigation rail from it.
  *
  * The shell is the single window-inset owner. It paints the bar surfaces behind the status and
- * navigation bars, applies the ime inset so the bottom bar stays above the keyboard, and passes the
+ * navigation bars, hides the bottom bar while the keyboard is open and applies the ime inset to the content only, and passes the
  * remaining scaffold padding to [content]. It owns the navigation copy and section callbacks; the
  * screens it hosts keep their own state, copy, padding and scroll.
  *
@@ -100,11 +106,18 @@ internal fun AppShell(
         sections.getOrNull(index)?.let(onSectionSelect)
     }
 
-    BoxWithConstraints(modifier = modifier.fillMaxSize().imePadding()) {
+    val imeVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    BoxWithConstraints(modifier = modifier.fillMaxSize()) {
         val wide = maxWidth >= WideWindowBreakpoint
         Scaffold(
             modifier = Modifier.fillMaxSize(),
             containerColor = MaterialTheme.colorScheme.background,
+            // With the keyboard open the bottom inset belongs to the ime, not the system bar.
+            contentWindowInsets = if (imeVisible) {
+                WindowInsets.systemBars.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
+            } else {
+                WindowInsets.systemBars
+            },
             topBar = {
                 Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
                     Column(modifier = Modifier.statusBarsPadding()) {
@@ -129,7 +142,7 @@ internal fun AppShell(
                 }
             },
             bottomBar = {
-                if (navigationVisible && !wide) {
+                if (navigationVisible && !wide && !imeVisible) {
                     Surface(color = MaterialTheme.colorScheme.surfaceContainerLowest) {
                         Column(modifier = Modifier.navigationBarsPadding()) {
                             ManijeroBottomNavigation(
@@ -149,7 +162,8 @@ internal fun AppShell(
             Row(
                 modifier = Modifier
                     .fillMaxSize()
-                    .padding(innerPadding),
+                    .padding(innerPadding)
+                    .imePadding(),
             ) {
                 if (navigationVisible && wide) {
                     ManijeroNavigationRail(

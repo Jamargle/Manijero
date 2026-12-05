@@ -82,6 +82,7 @@ class EntregasScreenInteractionTest {
     private fun ingresosController(repository: CuadernoRepository): IngresosController =
         IngresosController(
             repository = repository,
+            landsProvider = { testLands() },
             clock = clock,
             scope = CoroutineScope(Dispatchers.Unconfined),
         )

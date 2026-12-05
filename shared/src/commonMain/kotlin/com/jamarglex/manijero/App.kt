@@ -4,15 +4,23 @@ import com.jamarglex.manijero.design.ManijeroTopBarMenuItem
 import com.jamarglex.manijero.design.ManijeroTopBarSearch
 import manijero.shared.generated.resources.Res
 import manijero.shared.generated.resources.chat_home_privacy
+import manijero.shared.generated.resources.shared_no_land_dismiss
+import manijero.shared.generated.resources.shared_no_land_message
 import manijero.shared.generated.resources.coverage_open
 import manijero.shared.generated.resources.dat_link_open_failed
+import manijero.shared.generated.resources.ic_add
 import manijero.shared.generated.resources.ic_help
+import manijero.shared.generated.resources.all_lands_add_gasto
+import manijero.shared.generated.resources.all_lands_add_ingreso
 import manijero.shared.generated.resources.ic_info
 import manijero.shared.generated.resources.land_search_clear
 import manijero.shared.generated.resources.land_search_close
 import manijero.shared.generated.resources.land_search_hint
 import manijero.shared.generated.resources.land_search_label
 import org.jetbrains.compose.resources.stringResource
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -40,8 +48,10 @@ import com.jamarglex.manijero.cuaderno.AllLandsController
 import com.jamarglex.manijero.cuaderno.AllLandsApiState
 import com.jamarglex.manijero.cuaderno.CuadernoClock
 import com.jamarglex.manijero.cuaderno.CuadernoRepository
+import com.jamarglex.manijero.cuaderno.CuadernoFolds
 import com.jamarglex.manijero.cuaderno.CuadernoHomeLand
 import com.jamarglex.manijero.cuaderno.CuadernoHomeState
+import com.jamarglex.manijero.cuaderno.CuadernoSection
 import com.jamarglex.manijero.cuaderno.EntregaFormAction
 import com.jamarglex.manijero.cuaderno.EntregasAction
 import com.jamarglex.manijero.cuaderno.EntregasController
@@ -208,14 +218,24 @@ fun App(
         mutableStateOf(initialDestination(landsAvailable, cuadernoAvailable))
     }
     var focusLandId by remember { mutableStateOf<String?>(null) }
+    // One-shot request to focus the chat question field after `Preguntar sobre este terreno`.
+    var focusChatQuestion by remember { mutableStateOf(false) }
     // Where `Ayuda`'s own `Volver` returns to: `Ajustes`, the chat footer, or the privacy notice.
     var coverageReturn by remember { mutableStateOf(AppDestination.Settings) }
+    // Where the gasto or dinero recibido form of several lands returns: the Cuaderno section it was
+    // opened from, or the all-lands detail.
+    var sharedFormReturn by remember { mutableStateOf(AppDestination.AllLandsDetail) }
+    // The explanation shown when an add action is tapped with no active land: no form opens.
+    var noLandPrompt by remember { mutableStateOf(false) }
     // The transcript entry whose `Inspeccionar` link was tapped. In memory only; never persisted.
     var inspected by remember { mutableStateOf<ChatMessage?>(null) }
     // The one campaña the cuaderno is reading, shared by every surface of this session: the Resumen
     // opens with it and reports a new choice back. In memory only, never `rememberSaveable`, never
     // stored, so a restart starts again from the campaña advised for today.
     var viewedCampaign by remember { mutableStateOf<CampaignChoice?>(null) }
+    // Open or closed state of the two Cuaderno sections on a phone. Session-only, like
+    // `viewedCampaign`: never `rememberSaveable`, never stored.
+    var cuadernoFolds by remember { mutableStateOf(CuadernoFolds()) }
     // The land the `Resumen` route was opened for. The route reads the store once for exactly it.
     var resumenLand by remember { mutableStateOf<Land?>(null) }
     var addLandState by remember { mutableStateOf(AddLandState()) }
@@ -249,6 +269,20 @@ fun App(
         } else {
             null
         }
+    }
+
+    // The land context bar reads the active lands when the chat is entered and again when its
+    // chooser opens, so a land added, renamed or removed elsewhere is reflected. The read is guarded
+    // and never logged; a failure means no bar and the chat sends exactly what it did before. A chosen
+    // land that is gone resets to all lands through `ActiveLandsRead`.
+    var chatLands by remember { mutableStateOf<List<Land>?>(null) }
+    val readChatLands: () -> Unit = {
+        val read = runCatching { landRepository?.list() }.getOrNull()
+        chatLands = read
+        if (read != null) conversation.onAction(ChatHomeAction.ActiveLandsRead(read.map { it.id }))
+    }
+    LaunchedEffect(destination == AppDestination.Chat) {
+        if (destination == AppDestination.Chat) readChatLands()
     }
 
     // The read-only all-lands picture. It exists with the same two dependencies as every cuaderno
@@ -387,18 +421,20 @@ fun App(
                 repository = repository,
                 clock = clock,
                 scope = scope,
-                // A general gasto returns to the all-lands detail it was entered from; a land's own
-                // gasto returns to that land's list.
+                // The checklist offers the land list the lands screen holds; `null` is an unreadable one.
+                landsProvider = { if (landListState.loadFailed) null else landListState.lands },
+                // A gasto opened from the all-lands section or detail returns to the screen it was
+                // opened from; a land's own gasto returns to that land's list.
                 onSaved = {
                     destination = when (destination) {
-                        AppDestination.AddGeneralGasto,
-                        AppDestination.EditGeneralGasto,
-                        -> AppDestination.AllLandsDetail
+                        AppDestination.AddSharedGasto,
+                        AppDestination.EditSharedGasto,
+                        -> sharedFormReturn
 
                         else -> AppDestination.Gastos
                     }
                 },
-                // Every confirmed write re-reads the all-lands overview, so a general gasto counts
+                // Every confirmed write re-reads the all-lands overview, so a shared gasto counts
                 // there the moment it is saved or removed.
                 onChanged = { allLands?.refresh() },
             )
@@ -431,7 +467,17 @@ fun App(
                 repository = repository,
                 clock = clock,
                 scope = scope,
-                onSaved = { destination = AppDestination.Ingresos },
+                landsProvider = { if (landListState.loadFailed) null else landListState.lands },
+                onSaved = {
+                    destination = when (destination) {
+                        AppDestination.AddSharedIngreso,
+                        AppDestination.EditSharedIngreso,
+                        -> sharedFormReturn
+
+                        else -> AppDestination.Ingresos
+                    }
+                },
+                onChanged = { allLands?.refresh() },
             )
         } else {
             null
@@ -487,6 +533,7 @@ fun App(
         privacyReturn = privacyReturn,
         coverageReturn = coverageReturn,
         cuadernoAvailable = cuadernoAvailable,
+        sharedFormReturn = sharedFormReturn,
     )
     // System back and the top bar's up arrow share one route step.
     val goBack: (AppDestination) -> Unit = { target ->
@@ -508,8 +555,9 @@ fun App(
         if (target == AppDestination.Gastos) {
             gastos?.cancelForm()
         }
-        if (target == AppDestination.AllLandsDetail) {
+        if (target == AppDestination.AllLandsDetail || target == AppDestination.CuadernoHome) {
             gastos?.cancelForm()
+            ingresos?.cancelForm()
         }
         destination = target
         // Back to a top-level tab also makes it the remembered section, so a later `Ajustes`
@@ -569,9 +617,64 @@ fun App(
         ),
     )
 
+    // The all-lands detail's two add actions, in its top bar's `⋮` menu. They need an active land to
+    // tick and a readable store, like the buttons of the Cuaderno section.
+    val sharedAddItems = if (
+        destination == AppDestination.AllLandsDetail &&
+        gastos != null && ingresos != null &&
+        !landListState.loadFailed &&
+        allLands?.state?.apiState != AllLandsApiState.UNREADABLE
+    ) {
+        listOf(
+            ManijeroTopBarMenuItem(
+                label = stringResource(Res.string.all_lands_add_gasto),
+                icon = Res.drawable.ic_add,
+                onClick = {
+                    if (landListState.lands.isEmpty()) {
+                        noLandPrompt = true
+                        return@ManijeroTopBarMenuItem
+                    }
+                    gastos.onAction(GastosAction.StartAdd)
+                    if (gastos.formState != null) {
+                        sharedFormReturn = AppDestination.AllLandsDetail
+                        destination = AppDestination.AddSharedGasto
+                    }
+                },
+            ),
+            ManijeroTopBarMenuItem(
+                label = stringResource(Res.string.all_lands_add_ingreso),
+                icon = Res.drawable.ic_add,
+                onClick = {
+                    if (landListState.lands.isEmpty()) {
+                        noLandPrompt = true
+                        return@ManijeroTopBarMenuItem
+                    }
+                    ingresos.onAction(IngresosAction.StartAdd)
+                    if (ingresos.formState != null) {
+                        sharedFormReturn = AppDestination.AllLandsDetail
+                        destination = AppDestination.AddSharedIngreso
+                    }
+                },
+            ),
+        )
+    } else {
+        emptyList()
+    }
+
     // One shared theme and one shell for every destination; the platform entry points stay
     // theme-free. The shell owns the bars, the section callbacks and the window insets.
     ManijeroTheme {
+        if (noLandPrompt) {
+            AlertDialog(
+                onDismissRequest = { noLandPrompt = false },
+                text = { Text(stringResource(Res.string.shared_no_land_message)) },
+                confirmButton = {
+                    TextButton(onClick = { noLandPrompt = false }) {
+                        Text(stringResource(Res.string.shared_no_land_dismiss))
+                    }
+                },
+            )
+        }
         AppShell(
             selectedSection = selectedSection,
             landsAvailable = landsAvailable,
@@ -580,7 +683,11 @@ fun App(
             onSectionSelect = openSection,
             onBack = upTarget?.let { target -> { goBack(target) } },
             // The assistant's `⋮` menu: the privacy notice and what the app covers.
-            menuItems = if (destination == AppDestination.Chat) chatMenuItems else emptyList(),
+            menuItems = when (destination) {
+                AppDestination.Chat -> chatMenuItems
+                AppDestination.AllLandsDetail -> sharedAddItems
+                else -> emptyList()
+            },
             screenTitle = screenTitleResource(destination)?.let { stringResource(it) },
             search = landSearch,
             topBarAction = if (
@@ -604,6 +711,16 @@ fun App(
                     },
                     onRetentionInfoClick = { openSection(AppSection.Settings) },
                     clarificationLands = clarificationLands,
+                    landContext = chatLands,
+                    onOpenLandChooser = readChatLands,
+                    onAddLand = {
+                        addLandState = AddLandState()
+                        landConfirmation = null
+                        destination = AppDestination.AddLand
+                    },
+                    onEditLands = { openSection(AppSection.Lands) },
+                    focusQuestion = focusChatQuestion,
+                    onQuestionFocusHandled = { focusChatQuestion = false },
                     showWelcome = welcome?.visible == true,
                     onDismissWelcome = { welcome?.dismiss() },
                     // `Inspeccionar` exists only for an entry that kept an inspection, which the
@@ -691,6 +808,7 @@ fun App(
                         allLands = if (landListState.loadFailed) null else allLands?.state?.cardState,
                         cuadernoUnreadable = allLands?.state?.apiState == AllLandsApiState.UNREADABLE,
                         focusLandId = focusLandId,
+                        folds = cuadernoFolds,
                     ),
                     entries = buildList {
                         if (profitability != null) add(CuadernoEntry.RESUMEN)
@@ -704,8 +822,29 @@ fun App(
                             .getOrElse { emptyList() }
                             .map { it.land }
                         allLands?.open(landListState.lands, removed, viewedCampaign)
-                        gastos?.openGeneral(viewedCampaign)
+                        gastos?.openShared(viewedCampaign)
+                        ingresos?.openShared(viewedCampaign)
                         destination = AppDestination.AllLandsDetail
+                    },
+                    onAddSharedGasto = {
+                        if (landListState.lands.isEmpty()) noLandPrompt = true
+                        else gastos?.let { controller ->
+                            controller.startSharedAdd(viewedCampaign)
+                            if (controller.formState != null) {
+                                sharedFormReturn = AppDestination.CuadernoHome
+                                destination = AppDestination.AddSharedGasto
+                            }
+                        }
+                    },
+                    onAddSharedIngreso = {
+                        if (landListState.lands.isEmpty()) noLandPrompt = true
+                        else ingresos?.let { controller ->
+                            controller.startSharedAdd(viewedCampaign)
+                            if (controller.formState != null) {
+                                sharedFormReturn = AppDestination.CuadernoHome
+                                destination = AppDestination.AddSharedIngreso
+                            }
+                        }
                     },
                     onOpenEntry = { id, name, entry ->
                         when (entry) {
@@ -731,6 +870,7 @@ fun App(
                     },
                     onFocusHandled = { focusLandId = null },
                     onRetryLands = readLands,
+                    onToggleSection = { section -> cuadernoFolds = cuadernoFolds.toggled(section) },
                 )
 
                 AppDestination.LandList -> LandListScreen(
@@ -764,8 +904,14 @@ fun App(
                     },
                     onOpenCuaderno = { land ->
                         focusLandId = land.id
+                        cuadernoFolds = cuadernoFolds.opened(CuadernoSection.PER_LAND)
                         previousSection = AppSection.Cuaderno
                         destination = AppDestination.CuadernoHome
+                    },
+                    onAskAboutLand = { land ->
+                        conversation.onAction(ChatHomeAction.LandContextChosen(land.id))
+                        focusChatQuestion = true
+                        openSection(AppSection.Assistant)
                     },
                 )
 
@@ -819,30 +965,31 @@ fun App(
                 AppDestination.AllLandsDetail -> {
                     val controller = allLands
                     val gastosController = gastos
-                    if (controller != null && gastosController != null) {
+                    val ingresosController = ingresos
+                    if (controller != null && gastosController != null && ingresosController != null) {
                         AllLandsDetailScreen(
                             state = controller.state,
-                            general = gastosController.listState,
+                            sharedGastos = gastosController.listState,
+                            sharedIngresos = ingresosController.listState,
                             onAction = { action ->
                                 controller.onAction(action)
                                 if (action is AllLandsAction.SelectCampaign) {
-                                    gastosController.onAction(
-                                        GastosAction.SelectCampaign(action.choice),
-                                    )
+                                    gastosController.onAction(GastosAction.SelectCampaign(action.choice))
+                                    ingresosController.onAction(IngresosAction.SelectCampaign(action.choice))
                                 }
                             },
-                            onGeneralAction = { action ->
+                            onGastosAction = { action ->
                                 gastosController.onAction(action)
-                                when (action) {
-                                    GastosAction.StartAdd -> if (gastosController.formState != null) {
-                                        destination = AppDestination.AddGeneralGasto
-                                    }
-
-                                    is GastosAction.StartEdit -> if (gastosController.formState != null) {
-                                        destination = AppDestination.EditGeneralGasto
-                                    }
-
-                                    else -> Unit
+                                if (action is GastosAction.StartEdit && gastosController.formState != null) {
+                                    sharedFormReturn = AppDestination.AllLandsDetail
+                                    destination = AppDestination.EditSharedGasto
+                                }
+                            },
+                            onIngresosAction = { action ->
+                                ingresosController.onAction(action)
+                                if (action is IngresosAction.StartEdit && ingresosController.formState != null) {
+                                    sharedFormReturn = AppDestination.AllLandsDetail
+                                    destination = AppDestination.EditSharedIngreso
                                 }
                             },
                         )
@@ -892,14 +1039,14 @@ fun App(
                     }
                 }
 
-                // The one general gasto form: the shared gasto form with `landId == null`, so the
-                // same validation and write store an ordinary gasto that belongs to no land.
-                AppDestination.AddGeneralGasto,
-                AppDestination.EditGeneralGasto,
+                // The gasto form of several lands: the same form and write, opened from the all-lands
+                // section or detail, so it returns to the screen it came from.
+                AppDestination.AddSharedGasto,
+                AppDestination.EditSharedGasto,
                 -> gastos?.let { controller ->
                     val form = controller.formState
                     if (form == null) {
-                        LaunchedEffect(controller) { destination = AppDestination.AllLandsDetail }
+                        LaunchedEffect(controller) { destination = sharedFormReturn }
                     } else {
                         GastoFormScreen(
                             state = form,
@@ -907,7 +1054,26 @@ fun App(
                             onSave = { controller.onFormAction(GastoFormAction.Save) },
                             onCancel = {
                                 controller.cancelForm()
-                                destination = AppDestination.AllLandsDetail
+                                destination = sharedFormReturn
+                            },
+                        )
+                    }
+                }
+
+                AppDestination.AddSharedIngreso,
+                AppDestination.EditSharedIngreso,
+                -> ingresos?.let { controller ->
+                    val form = controller.formState
+                    if (form == null) {
+                        LaunchedEffect(controller) { destination = sharedFormReturn }
+                    } else {
+                        IngresoFormScreen(
+                            state = form,
+                            onAction = controller::onFormAction,
+                            onSave = { controller.onFormAction(IngresoFormAction.Save) },
+                            onCancel = {
+                                controller.cancelForm()
+                                destination = sharedFormReturn
                             },
                         )
                     }

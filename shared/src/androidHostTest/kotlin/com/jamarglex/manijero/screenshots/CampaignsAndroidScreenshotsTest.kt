@@ -1,6 +1,7 @@
 package com.jamarglex.manijero.screenshots
 
 import com.jamarglex.manijero.cuaderno.CampaignsState
+import com.jamarglex.manijero.cuaderno.NewCampaignLabelProblem
 import com.jamarglex.manijero.cuaderno.CuadernoDate
 import com.jamarglex.manijero.cuaderno.Campaña
 import com.jamarglex.manijero.cuaderno.ui.CampaignsScreen
@@ -26,6 +27,28 @@ class CampaignsAndroidScreenshotsTest : AndroidScreenshotTestSupport() {
                 CampaignsScreen(state = campaignsState(), onAction = {})
             }
         }
+
+    /** The add form at 360 dp and 2x text with a refused (already stored) first year. */
+    @Test
+    @Config(qualifiers = "es-rES-w360dp-h2300dp-mdpi")
+    fun campaignsAddFormLargeText() =
+        capture("campaigns_add_form_large_text", fontScale = 2f) {
+            ManijeroTheme(darkTheme = false) {
+                CampaignsScreen(state = addFormState(), onAction = {})
+            }
+        }
+
+    private fun addFormState(): CampaignsState = campaignsState().copy(
+        adding = true,
+        newYear = "2026",
+        labelProblem = NewCampaignLabelProblem.TAKEN,
+        startDay = "1",
+        startMonth = "3",
+        startYear = "2026",
+        endDay = "28",
+        endMonth = "2",
+        endYear = "2027",
+    )
 
     private fun campaignsState(): CampaignsState {
         val ended = Campaña(

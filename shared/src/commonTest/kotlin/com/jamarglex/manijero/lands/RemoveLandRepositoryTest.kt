@@ -116,14 +116,14 @@ class RemoveLandRepositoryTest {
      */
     private fun assertValidEmptyActiveSnapshot(snapshot: String) {
         val lines = snapshot.lineSequence().toList()
-        assertEquals("land-store-v2", lines.firstOrNull(), "the store header must survive")
+        assertEquals("land-store-v3", lines.firstOrNull(), "the store header must survive")
         assertEquals("active", lines.getOrNull(1), "the active section marker must survive")
         assertEquals("removed", lines.getOrNull(2), "the removed section marker must survive")
         assertEquals(emptyList(), activeLines(snapshot), "no active record may remain")
         assertEquals(
             1,
-            lines.subList(3, lines.size).size,
-            "the removed record must be kept after the removed marker",
+            lines.subList(3, lines.size).size - 1,
+            "the removed record must be kept after the removed marker (then the absences marker)",
         )
         assertTrue(snapshot.isNotEmpty())
     }

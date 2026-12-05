@@ -3,6 +3,7 @@ package com.jamarglex.manijero.cuaderno
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.jamarglex.manijero.lands.Land
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
@@ -10,8 +11,8 @@ import kotlinx.coroutines.launch
 /**
  * Composition-scoped owner of the `Gastos` list and its one form.
  *
- * It reads the store once per refresh, filters only the named land's records of the viewed campaña,
- * and writes only on an explicit save, delete, category create, or rename. Every new campaign is
+ * It reads the store once per refresh, filters the records of the viewed campaña that include the
+ * named land (or, on the all-lands list, the records of two or more lands), and writes only on an explicit save, delete, category create, or rename. Every new campaign is
  * created before the record that needs it, and a new category only together with an otherwise valid
  * gasto. `Done` is the only result presented as saved; every refusal keeps the typed values and
  * writes nothing else. Nothing here logs or reads a clock after the screen opened.
@@ -20,12 +21,16 @@ import kotlinx.coroutines.launch
  * controller has reread the store and set its notice.
  *
  * [onChanged] is the freshness hook: every `Done` write re-reads the all-lands overview through the
- * composition root, so a general gasto is counted there the moment it is saved or removed.
+ * composition root, so a shared gasto is counted there the moment it is saved or removed.
+ *
+ * [landsProvider] is the active land list (`null` when it cannot be read): a form's checklist is
+ * built from it, and an unreadable list reads like an unreadable store, with no form offered.
  */
 internal class GastosController(
     private val repository: CuadernoRepository,
     private val clock: CuadernoClock,
     private val scope: CoroutineScope,
+    private val landsProvider: () -> List<Land>? = { emptyList() },
     private val onSaved: () -> Unit = {},
     private val onChanged: () -> Unit = {},
 ) {
@@ -45,15 +50,21 @@ internal class GastosController(
     }
 
     /**
-     * Opens the general list: the same `Gastos` surface filtered to the records that belong to no
-     * land (`landId == null`). [selected] is the campaña the caller was viewing, so the detail, the
-     * card and this list all read the same campaña until one of them chooses another.
+     * Opens the all-lands list: the same `Gastos` surface filtered to the gastos of two or more
+     * lands. [selected] is the campaña the caller was viewing, so the detail, the card and this list
+     * all read the same campaña until one of them chooses another.
      */
-    fun openGeneral(selected: CampaignChoice? = null) {
+    fun openShared(selected: CampaignChoice? = null) {
         formState = null
         val today = clock.today()
-        listState = GastosListState(today = today, general = true)
+        listState = GastosListState(today = today, shared = true)
         refresh(selected = selected, notice = null)
+    }
+
+    /** Opens the all-lands list and its add form at once: the entry of the Cuaderno section. */
+    fun startSharedAdd(selected: CampaignChoice? = null) {
+        openShared(selected)
+        startAdd()
     }
 
     /** The single entry point from the list. */
@@ -95,9 +106,22 @@ internal class GastosController(
 
     private fun startAdd() {
         if (listState.apiState != GastosApiState.READY) return
+        val lands = landsProvider() ?: run {
+            refresh(selected = listState.selected, notice = null)
+            return
+        }
+        // Adding needs an active land to tick; the screen explains why, so no form opens without one.
+        if (lands.isEmpty()) return
         listState = listState.copy(notice = null, deleteId = null, deleteFailed = false)
+        val options = pickerOptions(lands)
+        val landId = listState.landId
         formState = GastoFormState.newFor(
-            landId = listState.landId,
+            // One land's screen ticks that land; the all-lands entry ticks by the record's date.
+            picker = if (landId != null) {
+                LandPickerState.forLand(options, landId)
+            } else {
+                LandPickerState.forAllLands(options, listState.today)
+            },
             landName = listState.landName,
             today = listState.today,
             campaigns = listState.campaigns,
@@ -111,30 +135,36 @@ internal class GastosController(
             refresh(selected = listState.selected, notice = null)
             return
         }
-        val gasto = snapshot.gastos.firstOrNull { it.id == gastoId } ?: run {
-            listState = buildListState(snapshot, listState.selected, listState.notice)
+        val effective = readEffective() ?: run {
+            refresh(selected = listState.selected, notice = null)
             return
         }
-        // The row must belong to the list being shown: the same land, or no land for the general
-        // list. A stale row can therefore never open a form for another land or for a land at all.
-        val belongs = if (listState.general) {
-            gasto.landId == null
-        } else {
-            gasto.landId == listState.landId
+        // The form edits the stored gasto, never a part: `snapshot` is raw, `effective` only decides
+        // whether the row is still on the list being shown.
+        val gasto = snapshot.gastos.firstOrNull { it.id == gastoId } ?: run {
+            listState = buildListState(effective, listState.selected, listState.notice)
+            return
         }
-        if (!belongs) {
-            listState = buildListState(snapshot, listState.selected, listState.notice)
+        // The row must belong to the list being shown: it includes the viewed land, or has two or
+        // more lands on the all-lands list. A stale row can therefore never open someone else's form.
+        if (effective.gastos.none { it.id == gastoId && it.belongsTo(listState) }) {
+            listState = buildListState(effective, listState.selected, listState.notice)
+            return
+        }
+        val lands = landsProvider() ?: run {
+            refresh(selected = listState.selected, notice = null)
             return
         }
         listState = listState.copy(campaigns = snapshot.campaigns, categories = snapshot.categories)
         formState = GastoFormState.fromGasto(
             gasto = gasto,
+            picker = LandPickerState.forRecord(pickerOptions(lands, gasto.shares), gasto.shares, gasto.split),
             landName = listState.landName,
             today = listState.today,
             campaigns = snapshot.campaigns,
             categories = snapshot.categories,
         )
-        listState = listState.copy(landId = gasto.landId, notice = null, deleteId = null, deleteFailed = false)
+        listState = listState.copy(notice = null, deleteId = null, deleteFailed = false)
     }
 
     private fun askDelete(gastoId: String) {
@@ -293,7 +323,7 @@ internal class GastosController(
                 formState = working.copy(showProblems = true, storageFailed = true)
                 return@launch
             }
-            val fresh = readSnapshot()
+            val fresh = readEffective()
             if (fresh == null) {
                 formState = working.copy(showProblems = true, storageFailed = true)
                 return@launch
@@ -348,22 +378,31 @@ internal class GastosController(
                 categoryFailed = false,
                 showProblems = false,
             )
-            if (fresh != null) {
+            val effective = readEffective()
+            if (effective != null) {
                 // Rows were resolved against the old names, so the list is rebuilt from the rename.
-                listState = buildListState(fresh, listState.selected, listState.notice)
+                listState = buildListState(effective, listState.selected, listState.notice)
             }
         }
     }
 
+    /** The stored records, the only ones a form or a write may start from. */
     private fun readSnapshot(): CuadernoSnapshot? = try {
         repository.snapshot()
     } catch (_: Exception) {
         null
     }
 
+    /** The records with every spread gasto as its yearly parts, for rows and totals only. */
+    private fun readEffective(): CuadernoSnapshot? = try {
+        repository.effectiveSnapshot()
+    } catch (_: Exception) {
+        null
+    }
+
     private fun refresh(selected: CampaignChoice?, notice: GastosNotice?) {
-        val snapshot = readSnapshot()
-        listState = if (snapshot == null) {
+        val snapshot = readEffective()
+        listState = if (snapshot == null || landsProvider() == null) {
             listState.copy(
                 apiState = GastosApiState.UNREADABLE,
                 campaigns = emptyList(),
@@ -391,25 +430,26 @@ internal class GastosController(
             emptyList()
         } else {
             snapshot.gastos
-                .filter { gasto ->
-                    gasto.campaignId == campaignId &&
-                        if (listState.general) gasto.landId == null else gasto.landId == listState.landId
-                }
-                .sortedByDescending { it.date }
+                .filter { gasto -> gasto.campaignId == campaignId && gasto.belongsTo(listState) }
+                .newestFirst { it.date }
                 .map { gasto ->
-                    GastoRowState(gasto, categoryLabel(gasto.categoryId, snapshot.categories))
+                    GastoRowState(
+                        gasto = gasto,
+                        categoryLabel = categoryLabel(gasto.categoryId, snapshot.categories),
+                        amountCents = listState.landId?.let(gasto::shareOf) ?: gasto.totalCents,
+                    )
                 }
         }
         return GastosListState(
             landId = listState.landId,
             landName = listState.landName,
-            general = listState.general,
+            shared = listState.shared,
             today = listState.today,
             campaigns = snapshot.campaigns,
             categories = snapshot.categories,
             selected = resolved,
             rows = rows,
-            totalCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.gasto.totalCents },
+            totalCents = rows.takeIf { it.isNotEmpty() }?.sumOf { it.amountCents },
             apiState = GastosApiState.READY,
             notice = notice,
             deleteId = null,
@@ -446,3 +486,10 @@ internal class GastosController(
         null
     }
 }
+
+/**
+ * Whether this gasto belongs on the list [state] shows: it includes the land, or (all-lands list) is
+ * shared by two or more lands or still unassigned.
+ */
+private fun Gasto.belongsTo(state: GastosListState): Boolean =
+    if (state.shared) isShared || isUnassigned else state.landId?.let(::includes) == true
